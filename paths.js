@@ -1,0 +1,68 @@
+import {obstacles} from './apartment.js';
+
+export const gardenStart=7;
+export const destinations = [
+  {name:'Tour'},
+  {name:'Terrasse',x:-4.27,z:6.97,yaw:.42},
+  {name:'Salon',x:-2.98,z:4.59,yaw:.04},
+  {name:'Salle de bain',x:0,z:-1.24,yaw:0},
+  {name:'Suite',x:-3.25,z:-1.45,yaw:-1.15},
+  {name:'Chambre',x:3.24,z:-1.42,yaw:1.15},
+  {name:'Cuisine',x:1.52,z:4.27,yaw:1.02},
+  {name:'Jardins',x:-21.5,z:16.3,yaw:.03},
+  {name:'Pergola',x:-19.41,z:4.67,yaw:1.3},
+  {name:'Bassin',x:-26.12,z:10.3,yaw:0}
+];
+
+export function location(x,z) {
+  if(z>5) return 1;
+  if(z>-.27) return x<1.32 ? 2 : 6;
+  if(x < -1.93) return 4;
+  return x>2 ? 5 : 3;
+}
+export function walkable(x,z,pad=.2) {
+  return Math.abs(x)<7.27-pad && z> -4.67+pad && z<7.27-pad &&
+    !obstacles.some(([a,b,c,d])=> x>a-pad && x<b+pad && z>c-pad && z<d+pad);
+}
+function clear(a,b,allowed) {
+  const steps=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.05);
+  for(let i=1;i<=steps;i++) {
+    const t=i/steps;
+    if(!allowed(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t)) return false;
+  }
+  return true;
+}
+// Search a 10 cm grid, then remove waypoints with clear lines of sight.
+export function pathTo(start,end,allowed=walkable) {
+  const resolution=allowed===walkable?10:4;
+  if(!allowed(end.x,end.z)) return null;
+  if(clear(start,end,allowed)) return [start,end];
+  const queue=[start];
+  const visited=new Set();
+  const steps=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
+  for(let i=0;i<queue.length;i++) {
+    const current=queue[i];
+    if(Math.hypot(end.x-current.x,end.z-current.z)<.26 && clear(current,end,allowed)) {
+      const points=[end];
+      let node=current;
+      while(node) {
+        if (!node.parent || !clear(points.at(-1),node.parent,allowed)) points.push(node);
+        node=node.parent;
+      }
+      return points.reverse();
+    }
+    for(const [dx,dz] of steps) {
+      const x=Math.round(current.x*resolution)+dx;
+      const z=Math.round(current.z*resolution)+dz;
+      const id=x*512+z;
+      if(visited.has(id)) continue;
+      visited.add(id);
+      if(allowed(x/resolution,z/resolution,.25)) queue.push({x:x/resolution,z:z/resolution,parent:current});
+    }
+  }
+  return null;
+}
+
+
+
+

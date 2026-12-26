@@ -1,0 +1,208 @@
+import * as T from 'three';
+import {world,shadow,box,tube,part,mat,plain,black,brass,wood,stone,light,batch,canvasMap} from './model.js';
+import {grove} from './trees.js';
+import {model,finish,furnish} from './library.js';
+
+const [pot,grass,paving,deck,fern,shrub,anthurium,cafe,sofa,flower,bush]=await Promise.all([
+  model('potted_plant_04'),finish('grass',0x89bf5b,1,1),finish('pavers',0xffffff,1,1),
+  finish('deck',0xfcebdc,1,1),model('fern_02'),model('shrub_03'),
+  model('anthurium_botany_01'),model('outdoor_table_chair_set_01'),model('sofa_02'),model('flower_empodium'),model('shrub_02')
+]);
+paving.color.multiplyScalar(2.35);
+const grounds=new T.Group();
+const planting=new T.Group();
+const shadeStructure=new T.Group();
+world.add(grounds,planting,shadeStructure);
+export const groundLevel=.79;
+export const gardenObstacles=[];
+function block(x,z,w,d) {
+  gardenObstacles.push([x-w/2,x+w/2,z-d/2,z+d/2]);
+}
+block(0,0,22.8,17.2);
+
+function surface(m,x,z,w,d,y,repeat) {
+  const g=new T.PlaneGeometry(w,d);
+  const uv=g.attributes.uv;
+  for(let i=0;i<uv.count;i++) {
+    uv.setXY(i,(x+(uv.getX(i)-.5)*w)/repeat,(-z+(uv.getY(i)-.5)*d)/repeat);
+  }
+  part(grounds,g,m,x,y,z).rotation.x=-Math.PI/2;
+}
+surface(grass,0,0,66,46,.755,3.5);
+surface(paving,0,0,25,22,.766,3);
+for(const side of [-1,1]) {
+  surface(paving,0,side*18,64,2.6,.782,3);
+  surface(paving,0,side*10,61.8,2.65,.782,3);
+  surface(paving,side*21.5,0,2.65,40,.786,3);
+  surface(paving,side*30.8,0,2.65,36,.786,3);
+  surface(paving,side*21,0,20,1.8,.781,3);
+  surface(paving,0,side*16,3,14,.787,3);
+}
+const curb=mat(0xe6d8bf);
+const water=mat(0x1e9da7,canvasMap(512,(ctx,size)=>{
+  ctx.fillStyle='#9fc9d3';
+  ctx.fillRect(0,0,size,size);
+  for(let i=0;i<6000;i++) {
+    ctx.fillStyle=i%2?'#ffffff54':'#005f7650';
+    ctx.fillRect((i*12.34)%size,Math.abs(Math.sin(i*42.7))*size,2+13*Math.sin(i),1.15);
+  }
+}),.16);
+function basin(x,z) {
+  block(x,z,5.44,6.68);
+  box(grounds,stone,x,.845,z,5.44,.19,6.68);
+  box(grounds,water,x,.954,z,5.22,.024,6.44);
+  for(let i=0;i<38;i++) {
+    const ripple=part(grounds,new T.TorusGeometry(.75+i*.054,.003,4,68),0x83c4ce,x,.969,z);
+    ripple.rotation.x=Math.PI/2;
+    ripple.scale.set(.86,1.1,1);
+  }
+  for(const sign of [-1,1]) {
+    box(grounds,curb,x+sign*2.64,.96,z,.18,.11,6.7);
+    box(grounds,curb,x,.96,z+sign*3.26,5.45,.11,.18);
+    box(grounds,light,x+sign*2.52,.988,z,.023,.026,6.29);
+  }
+  for(let i=-1;i<=1;i++) {
+    const center=z+i*1.9;
+    tube(grounds,brass,x,1.014,center,.14,.095);
+    const jet=mat(0xa9e9f7,null,.14);
+    jet.transparent=true;
+    jet.opacity=.72;
+    for(let k=0;k<12;k++){
+      const a=k*Math.PI/6;
+      const r=.39+.15*Math.sin(k*6.4);
+      const path=new T.QuadraticBezierCurve3(
+        new T.Vector3(0,0,0),new T.Vector3(0,1.24+.34*Math.sin(k*7),0),
+        new T.Vector3(Math.cos(a)*r,0,Math.sin(a)*r));
+      part(grounds,new T.TubeGeometry(path,16,.012,5,false),jet,x,.986,center);
+    }
+    for(let k=0;k<4;k++) {
+      const ring=new T.TorusGeometry(.47+k*.092,.006,4,48);
+      part(grounds,ring,jet,x,.971,center).rotation.x=Math.PI/2;
+    }
+  }
+}
+basin(-26.1,4.9);
+basin(26.1,-4.9);
+function pergola(x,z) {
+  surface(deck,x,z,7.1,6.8,.807,3.7);
+  for(const sign of [-1,1]) {
+    for(const edge of [-1,1]) {
+      const px=x+sign*3.24,pz=z+edge*2.98;
+      box(shadeStructure,wood,px,2.27,pz,.22,3,.22);
+      box(shadeStructure,black,px,1.02,pz,.25,.44,.25);
+      box(shadeStructure,light,px,1.28,pz,.227,.06,.227);
+      block(px,pz,.26,.26);
+    }
+    box(shadeStructure,wood,x,3.74,z+sign*3,7.1,.23,.21);
+    box(shadeStructure,light,x,3.62,z+sign*3,6.39,.018,.03);
+    box(shadeStructure,wood,x+sign*3.24,3.74,z,.21,.23,6.8);
+  }
+  for(let i=-14;i<=14;i++) box(shadeStructure,wood,x+i*.24,3.95,z,.116,.23,6.79);
+  for(let i=0;i<12;i++) box(shadeStructure,wood,x+2.96,2.22,z-2.66+i*.215,.063,2.84,.125);
+  furnish(shadeStructure,sofa,x+2.12,.817,z-1.22,-Math.PI/2,[1.32,1.23,1.23]);
+  block(x+2.15,z-1.22,1.33,2.55);
+  tube(shadeStructure,stone,x+.83,1.03,z-1.2,.38,.47,.34);
+  tube(shadeStructure,wood,x+.83,1.29,z-1.2,.58,.065);
+  block(x+.83,z-1.2,1.16,1.16);
+  furnish(shadeStructure,cafe,x-1.82,.817,z+1.27,.18,[1,1,1]);
+  block(x-1.82,z+1.27,1.26,2.13);
+  furnish(shadeStructure,pot,x+.83,1.326,z-1.2,0,[.81,.81,.81]);
+  for(const sign of [-1,1]) {
+    const px=x+sign*2.72, pz=z-sign*2.49;
+    furnish(shadeStructure,pot,px,.811,pz,0,[2.8,3.4,2.8]);
+    block(px,pz,.68,.68);
+  }
+  shadow(grounds,x+2.12,z-1.22,2,3.9,.813);
+  shadow(grounds,x+.83,z-1.2,1.76,1.76,.813);
+  shadow(grounds,x-1.82,z+1.27,2,3.4,.813);
+  for(const px of [x-1.82,x+.83]) {
+    tube(shadeStructure,black,px,3.44,z,.009,.85);
+    tube(shadeStructure,wood,px,2.99,z,.34,.36,.13);
+    tube(shadeStructure,light,px,2.81,z,.312,.022);
+  }
+}
+pergola(-16.27,4.65);
+pergola(16.27,-4.65);
+const collections=new Map();
+function plant(source,i,x,z,size,angle) {
+  const mesh=source.children[i%source.children.length];
+  if(!collections.has(mesh)) collections.set(mesh,[]);
+  const transform=new T.Matrix4().makeRotationY(angle);
+  transform.scale(new T.Vector3(size,size,size));
+  transform.setPosition(x,.837,z);
+  collections.get(mesh).push(transform);
+}
+function border(x,z,width,depth) {
+  const side=width>depth;
+  const n=Math.floor(Math.max(width,depth)/.51);
+  block(x,z,width,depth);
+  box(grounds,curb,x,.795,z,width+.18,.115,depth+.18);
+  box(grounds,0x48352a,x,.852,z,width,.04,depth);
+  for(let i=0;i<n;i++) {
+    const offset=(i+.5-n*.5)*.51;
+    const shift=.18*Math.sin(i*9+x);
+    const px=x+(side?offset:shift),pz=z+(side?shift:offset);
+    plant(i%3===2?anthurium:fern,i,px,pz,1.36+.28*Math.sin(i+x),i*2.4+z);
+    for(let j=-1;j<=1;j+=2) {
+      plant(flower,i+(j+1),px+(side?.1:j*.38),pz+(side?j*.38:.1),1.38+.53*Math.sin(x+i),i+j);
+    }
+    if(i%4===1) plant(bush,i%3,px,pz,.82+.23*Math.cos(i),i*2.12);
+    if(i%2===0) plant(shrub,i+1,px+.09,pz-.12,2.1+.62*Math.cos(x+i),i*1.41);
+  }
+}
+for(const side of [-1,1]) {
+  for(const x of [-26,-14,-7,7,14,26]) border(x,side*20.25,5.9,1.1);
+  for(const x of [-15,-7,7,15]) border(x,side*15.63,5.64,1.14);
+  for(const z of [-13.6,-5.4,5.4,13.6]) border(side*28.95,z,1,5.65);
+  for(const z of [-13.6,13.6]) border(side*19.29,z,1.09,4.16);
+  border(side*16.24,side*7.72,6.3,1.14);
+  border(side*16.24,side*2.16,6.3,1.14);
+  for(const x of [-15.6,-10.4,-5.2,5.2,10.4,15.6]) {
+    block(x,side*13,.57,.57);
+    for(let i=0;i<6;i++) plant(fern,i,x+.6*Math.sin(i),side*13+.6*Math.cos(i),.91,i);
+  }
+}
+for(const dir of [-1,1]) for(const [x,z] of [[25.9,13.4],[27,-14.65],[15.7,5],[18,21.3],[8.5,21.3],[30,20.9]]) block(dir*x,dir*z,.43,.43);
+const trees=[];
+for(const sign of [-1,1]) {
+  for(const [x,z] of [[25.5,14.4],[28.85,5.35],[16.8,4.85],[14,20.6],[28.4,-15.6]]) {
+    trees.push([sign*x,sign*z]);
+    block(sign*x,sign*z,.6,.6);
+    for(let i=0;i<7;i++) {
+      plant(fern,i,sign*x+.7*Math.cos(i*.9),sign*z+.7*Math.sin(i*.9),1.6,i);
+    }
+  }
+  border(sign*24.12,sign*13.73,1.07,4.7);
+  border(sign*23.72,-sign*13.62,1.1,4.6);
+  border(sign*14.17,sign*5.4,1.1,4.9);
+}
+planting.add(grove(shadeStructure,trees));
+const lampShell=plain(0xffdfa5);
+for(const side of [-1,1]) {
+  for(let i=-4;i<=4;i++) {
+    const x=side*23.16,z=i*4;
+    box(grounds,black,x,1.08,z,.155,.62,.155);
+    box(grounds,lampShell,x,1.403,z,.139,.085,.139);
+    box(grounds,black,x,1.46,z,.16,.028,.16);
+    block(x,z,.17,.17);
+  }
+}
+for(const [mesh,transforms] of collections) {
+  const material=mesh.material.clone();
+  material.side=T.DoubleSide;
+  material.transparent=false;
+  material.alphaTest=.34;
+  material.emissive.setRGB(.021,.037,.009);
+  material.color.multiplyScalar(1.33);
+  const row=new T.InstancedMesh(mesh.geometry,material,transforms.length);
+  transforms.forEach((matrix,i)=>row.setMatrixAt(i,matrix));
+  row.castShadow=row.receiveShadow=true;
+  planting.add(row);
+}
+batch(grounds);
+for(const mesh of grounds.children) mesh.receiveShadow=true;
+batch(shadeStructure,true);
+export function gardenWalkable(x,z,pad=.2) {
+  return Math.abs(x)<32.56-pad && Math.abs(z)<22.2-pad &&
+    !gardenObstacles.some(([a,b,c,d])=>x>a-pad && x<b+pad && z>c-pad && z<d+pad);
+}

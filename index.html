@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Soléna Résidences — Visite 3D</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div id="tour" aria-label="Résidence en 3D"></div>
+<div id="levels"></div>
+<button id="marker" aria-label="Visiter cet étage"></button>
+<div class="shade"></div>
+<header>
+  <button id="home" aria-label="Vue extérieure">
+    <svg viewBox="0 0 44 48" width="44" height="48" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 44V18L22 4l20 14v26M8 44V21l14-10 14 10v23M14 44V24l8-6 8 6v20M20 44V27l2-2 2 2v17"/></svg>
+    <span>SOLÉNA<small>RÉSIDENCES</small></span>
+  </button>
+  <div class="place"><i data-icon="pin"></i> Dubai Marina, Émirats arabes unis</div>
+  <button class="glass" id="info"><i data-icon="info"></i> La résidence</button>
+  <button class="glass circle" id="full" aria-label="Plein écran"><i data-icon="full"></i></button>
+</header>
+<section id="panel">
+  <h1>Choisissez votre étage</h1>
+  <div class="picker">
+    <button id="down" class="circle" aria-label="Étage inférieur"><i data-icon="minus"></i></button>
+    <output id="floor"></output>
+    <button id="up" class="circle" aria-label="Étage supérieur"><i data-icon="plus"></i></button>
+  </div>
+  <div class="details"><span><i data-icon="bed"></i> 2 chambres</span><span><i data-icon="area"></i> 148 m²</span></div>
+  <button id="enter">Visiter l’appartement <i data-icon="arrow"></i></button>
+  <button id="garden"><i data-icon="leaf"></i> Explorer les jardins</button>
+</section>
+<section id="inside">
+  <button class="glass" id="back">← &nbsp; Retour à la tour</button>
+  <div class="caption"><span id="number"></span><h2 id="room"></h2></div>
+  <div id="zoom"><button class="glass circle" id="near" aria-label="Zoom avant"><i data-icon="plus"></i></button><button class="glass circle" id="far" aria-label="Zoom arrière"><i data-icon="minus"></i></button></div>
+  <div id="points"></div>
+  <button id="walk" class="glass circle" aria-label="Maintenir pour avancer">↑</button>
+  <div id="hint">Glissez pour regarder · Cliquez au sol pour avancer</div>
+</section>
+<nav aria-label="Points de visite"></nav>
+<div id="status" role="status">Préparation de la visite 3D…</div>
+<dialog>
+<button id="close" class="circle" aria-label="Fermer">×</button>
+<h2>Soléna Résidences</h2>
+<p>Dubai Marina · Dubaï</p>
+<p>Découvrez l’appartement témoin de 148 m², avec séjour et cuisine ouverte, deux chambres, salle de bain et terrasse sur la marina.</p>
+<p>Sélectionnez l’un des 14 étages sur la façade ou avec les touches ↑ et ↓. La caméra rejoint la terrasse du niveau choisi. Chaque étage reprend le même aménagement. Au rez-de-jardin, suivez les allées jusqu’au bassin et à la pergola.</p>
+<p>Sur la terrasse, cliquez sur Salon pour entrer. Choisissez ensuite une pièce ou cliquez au sol pour avancer. Glissez pour regarder autour de vous. Pour marcher, utilisez les flèches, ZQSD ou WASD. Sur mobile, maintenez la flèche à l’écran.</p>
+<small>Projet fictif · Maquette 3D interactive</small>
+</dialog>
+</main>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

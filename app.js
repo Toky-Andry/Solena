@@ -1,0 +1,437 @@
+import * as THREE from 'three';
+import {world,base} from './model.js';
+import {groundLevel,gardenWalkable} from './garden.js';
+import {band,setFloor,focusLight} from './tower.js';
+import {gardenStart,walkable,location,destinations,pathTo} from './paths.js';
+
+const get = selector => document.querySelector(selector);
+const icons = {
+  leaf:'M4 20 17 7M5 17C-1 4 14 5 21 2c0 13-5 20-16 15Z',
+  bed: 'M2 19V5m20 14v-8a3 3 0 0 0-3-3h-8v6M2 14h20M9 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+  area: 'M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6M8 16l8-8M8 12v4h4m0-8h4v4',
+  full: 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
+  plus: 'M5 12h14M12 5v14', minus: 'M5 12h14',
+  arrow: 'M3 12h18m-7-7 7 7-7 7',
+  info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.5',
+  pin: 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0'
+};
+for (const icon of document.querySelectorAll('i')) {
+  icon.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[icon.dataset.icon]+'"/></svg>';
+}
+
+
+const main=get('main');
+const tour=get('#tour');
+const status=get('#status');
+const nav=get('nav');
+const dialog=get('dialog');
+const canvas=document.createElement('canvas');
+const context=canvas.getContext('webgl2',{antialias:true,alpha:false});
+if(!context) {
+  status.textContent='La visite nécessite WebGL 2. Ouvrez le fichier dans Chrome ou Edge avec l’accélération graphique activée.';
+  throw Error('WebGL 2 indisponible');
+}
+const renderer=new THREE.WebGLRenderer({canvas,context,antialias:true});
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate=false;
+tour.append(canvas);
+const camera=new THREE.PerspectiveCamera(42,1,.045,500);
+const clamp=THREE.MathUtils.clamp;
+const mix=THREE.MathUtils.lerp;
+const ease=t=>t*t*(3-2*t);
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const keys=new Set();
+let level=10;
+let room=0;
+let outsideLight=false;
+function lighting(outdoor) {
+  if(outdoor===outsideLight) return;
+  outsideLight=outdoor;
+  focusLight(level,outdoor);
+  renderer.shadowMap.needsUpdate=true;
+}
+function canWalk(x,z) {
+  return room>=gardenStart?gardenWalkable(x,z):walkable(x,z);
+}
+let flight=null;
+let drag=null;
+let timer;
+let hintTimer;
+let pose=outside();
+function label(n) {
+  return n+(n===1?'er':'e')+' étage';
+}
+function outside() {
+  const narrow=innerWidth<=800 || innerWidth/innerHeight<=1.1;
+  const scale=narrow ? Math.max(1.48,.67*innerHeight/innerWidth) : 1;
+  return {x:-45*scale,y:38,z:90*scale,yaw:Math.atan(.5),pitch:-.145/scale,fov:45,
+    shift:narrow?0:.16,lift:narrow?.095:0};
+}
+function inside(point) {
+  const outdoor=destinations.indexOf(point)>=gardenStart;
+  return {x:point.x,y:(outdoor?groundLevel:base(level))+1.49,z:point.z,yaw:point.yaw,pitch:outdoor?-.12:-.09,
+    fov:innerWidth<innerHeight?81:point===destinations[1]?77:66,shift:0,lift:0};
+}
+function blend(a,b,t) {
+  const result={};
+  for(const key of Object.keys(a)) result[key]=mix(a[key],b[key],t);
+  const turn=b.yaw-a.yaw;
+  result.yaw=a.yaw+Math.atan2(Math.sin(turn),Math.cos(turn))*t;
+  return result;
+}
+function project(x,y,z) {
+  const v=new THREE.Vector3(x,y,z).project(camera);
+  return {x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2,visible:Math.abs(v.z)<1};
+}
+function positionFloors() {
+  Array.from(get('#levels').children).forEach((item,i)=>{
+    const y=base(i+1);
+    const center=project(0,y+1.5,7);
+    const top=project(0,y+3.35,7);
+    const left=project(-9.7,y,5);
+    const right=project(9.7,y,5);
+    Object.assign(item.style,{left:center.x+'px',top:center.y+'px',
+      width:(right.x-left.x)*.91+'px',height:Math.abs(top.y-center.y)*1.81+'px'});
+    if(level===i+1) {
+      get('#marker').style.top=center.y+'px';
+      const max=innerWidth-get('#marker').offsetWidth-10;
+      get('#marker').style.left=Math.min(max,right.x+innerWidth*.025)+'px';
+    }
+  });
+}
+const anchors=[
+  [8,-18.8,1.45,6.4,[7,9]],
+  [9,-25.35,1.14,6.7,[7,8]],
+  [7,-21.5,1.12,14.5,[8,9]],
+  [2,-2.95,1.22,3.95,[1]],
+  [3,0,1.54,-.27,[2,6]],
+  [4,-5.8,1.54,-.27,[2]],
+  [5,3.25,1.54,-.27,[6]],
+  [6,3.95,1.5,2.56,[2,1]],
+  [2,0,1.44,-.27,[3]],
+  [2,-5.8,1.44,-.27,[4]],
+  [6,3.25,1.44,-.27,[5]],
+  [1,-2.9,1.36,5.5,[2]],
+  [2,-2.9,1.3,2.3,[6]]
+].map(([id,x,y,z,rooms])=>{
+  const button=document.createElement('button');
+  button.textContent=destinations[id].name;
+  button.onclick=()=>visit(id);
+  get('#points').append(button);
+  return {x,y,z,rooms,button};
+});
+function positionPoints() {
+  const placed=[];
+  for(const {x,y,z,rooms,button} of anchors) {
+    const point=project(x,(room>=gardenStart?groundLevel:base(level))+y,z);
+    button.hidden=!rooms.includes(room) || !point.visible || point.x<64 ||
+      point.x>innerWidth-64 || point.y<innerHeight*.19 || point.y>innerHeight*.76 ||
+      placed.some(p=>Math.abs(p.x-point.x)<130 && Math.abs(p.y-point.y)<44);
+    if(!button.hidden) {
+      placed.push(point);
+      button.style.left=point.x+'px';
+      button.style.top=point.y+'px';
+    }
+  }
+}
+function draw() {
+  const w=innerWidth,h=innerHeight;
+  camera.position.set(pose.x,pose.y,pose.z);
+  camera.rotation.set(pose.pitch,-pose.yaw,0,'YXZ');
+  camera.fov=pose.fov;
+  camera.setViewOffset(w,h,w*pose.shift,h*pose.lift,w,h);
+  lighting(pose.z>18 || Math.abs(pose.x)>11.6 || pose.y<4.7);
+  renderer.render(world,camera);
+  if(!flight) room ? positionPoints() : positionFloors();
+}
+function resize() {
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,1900/innerWidth));
+  renderer.setSize(innerWidth,innerHeight);
+  if(!room) pose=outside();
+  draw();
+}
+function selectLevel(n) {
+  level=clamp(n,1,14);
+  setFloor(level);
+  outsideLight=false;
+  renderer.shadowMap.needsUpdate=true;
+  get('#floor').value=String(level).padStart(2,'0');
+  get('#marker').textContent=label(level);
+  get('#down').disabled=level===1;
+  get('#up').disabled=level===14;
+  Array.from(get('#levels').children).forEach((button,i)=>button.ariaPressed=i+1===level);
+  draw();
+}
+function showRoom(id) {
+  room=id;
+  band.visible=!id;
+  main.classList.toggle('visiting',!!id);
+  get('#number').textContent=id>=gardenStart?'Rez-de-jardin':label(level);
+  get('#room').textContent=destinations[id].name;
+  for(const [i,button] of Array.from(nav.children).entries()) {
+    button.hidden=id>=gardenStart ? i>1 && i<gardenStart : i>gardenStart;
+    button.classList.toggle('active',i===id);
+    button.ariaPressed=i===id;
+  }
+  nav.children[id].scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function message(text) {
+  status.textContent=text;
+  clearTimeout(timer);
+  timer=setTimeout(()=>status.textContent='',2200);
+}
+
+// A single continuous flight over the rail, followed by walking at eye height.
+function approach(reverse=false,garden=false) {
+  const entry=inside(destinations[garden?gardenStart:1]);
+  const start=outside();
+  const points=garden?[
+    start,
+    {...entry,x:-35,y:21,z:53,yaw:.37,pitch:-.28,fov:54},
+    {...entry,x:-23.8,y:8.4,z:29,yaw:.145,pitch:-.31,fov:62},
+    entry
+  ]:[
+    start,
+    {...entry,x:-19,y:mix(start.y,entry.y+1,.8),z:37,yaw:.47,pitch:-.05,fov:50,shift:.035,lift:0},
+    {...entry,x:-7.9,y:entry.y+.52,z:15,yaw:.41,pitch:-.095,fov:59},
+    entry
+  ];
+  const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p.x,p.y,p.z)));
+  return {duration:3200,frame(time) {
+    const t=ease(reverse?1-time:time);
+    const index=Math.min(2,Math.floor(t*3));
+    const state=blend(points[index],points[index+1],t*3-index);
+    const v=curve.getPoint(t);
+    return {...state,x:v.x,y:v.y,z:v.z};
+  }};
+}
+function walk(start,end,backward=false) {
+  const allowed=start.y<4.7?gardenWalkable:walkable;
+  const points=pathTo(start,end,allowed);
+  if(!points) return null;
+  const track=new THREE.CurvePath();
+  const vector=p=>new THREE.Vector3(p.x,0,p.z);
+  let previous=vector(points[0]);
+  for(let i=1;i<points.length;i++) {
+    const corner=vector(points[i]);
+    if(i===points.length-1) {
+      track.add(new THREE.LineCurve3(previous,corner));
+      break;
+    }
+    const next=vector(points[i+1]);
+    const radius=Math.min(.27,previous.distanceTo(corner)*.35,corner.distanceTo(next)*.35);
+    const a=corner.clone().lerp(previous,radius/previous.distanceTo(corner));
+    const b=corner.clone().lerp(next,radius/corner.distanceTo(next));
+    const arc=new THREE.QuadraticBezierCurve3(a,corner,b);
+    if(arc.getPoints(12).every(p=>allowed(p.x,p.z))) {
+      track.add(new THREE.LineCurve3(previous,a));
+      track.add(arc);
+      previous=b;
+    } else {
+      track.add(new THREE.LineCurve3(previous,corner));
+      previous=corner;
+    }
+  }
+  const length=track.getLength();
+  // Track the turn continuously, even as the path crosses the ±π boundary.
+  let previousTurn=0;
+  return {duration:clamp(620+length*390,740,5800),frame(time) {
+    const t=ease(time);
+    const state=blend(start,end,t);
+    if(length<.01) return state;
+    const position=track.getPoint(t);
+    state.x=position.x;
+    state.z=position.z;
+    if(length>2.5 && !backward) {
+      const ahead=track.getPoint(Math.min(1,t+1.25/length));
+      const heading=Math.atan2(ahead.x-position.x,position.z-ahead.z);
+      const influence=ease(Math.min(1,time*3,(1-time)*2.6))*.76;
+      const delta=heading-state.yaw-previousTurn;
+      previousTurn+=Math.atan2(Math.sin(delta),Math.cos(delta));
+      state.yaw+=previousTurn*influence;
+    }
+    return state;
+  }};
+}
+let pending=null;
+function play(parts,target) {
+  if(parts.some(p=>!p)) return message('Passage bloqué. Choisissez un espace libre.');
+  keys.clear();
+  clearTimeout(hintTimer);
+  get('#hint').hidden=true;
+  flight={parts,target,start:null};
+  main.classList.add('moving','visiting');
+  band.visible=false;
+  requestAnimationFrame(advance);
+}
+function advance(now) {
+  if(!flight) return;
+  const part=flight.parts[0];
+  flight.start??=now;
+  const time=reduced.matches?1:Math.min(1,(now-flight.start)/part.duration);
+  pose=part.frame(time);
+  if(time===1) {
+    flight.parts.shift();
+    flight.start=null;
+    if(!flight.parts.length) {
+      const id=flight.target;
+      flight=null;
+      main.classList.remove('moving');
+      showRoom(id);
+      if(!id) pose=outside();
+      if(id===2) {
+        get('#hint').hidden=false;
+        hintTimer=setTimeout(()=>get('#hint').hidden=true,4200);
+      }
+      draw();
+      const next=pending;
+      pending=null;
+      if(next!==null && next!==room) visit(next);
+      return;
+    }
+  }
+  draw();
+  requestAnimationFrame(advance);
+}
+function visit(id) {
+  if(flight) {
+    pending=id;
+    return;
+  }
+  if(!room && !id) return;
+  const parts=[];
+  const fromGarden=room>=gardenStart;
+  const toGarden=id>=gardenStart;
+  const leaving=room && (!id || fromGarden!==toGarden);
+  const entering=id && (!room || fromGarden!==toGarden);
+  let start=pose;
+  if(leaving) {
+    const exit=inside(destinations[fromGarden?gardenStart:1]);
+    if(Math.hypot(start.x-exit.x,start.z-exit.z)>.01 || Math.abs(start.yaw-exit.yaw)>.01) {
+      parts.push(walk(start,exit,true));
+    }
+    parts.push(approach(true,fromGarden));
+  }
+  if(entering) {
+    parts.push(approach(false,toGarden));
+    start=inside(destinations[toGarden?gardenStart:1]);
+  }
+  if(id && (!entering || id!==(toGarden?gardenStart:1))) {
+    parts.push(walk(start,inside(destinations[id]),id===1 || (id===2 && room>=3 && room<=5)));
+  }
+  play(parts,id);
+}
+for(let i=1;i<=14;i++) {
+  const button=document.createElement('button');
+  button.ariaLabel=label(i);
+  button.onclick=()=>selectLevel(i);
+  get('#levels').append(button);
+}
+destinations.forEach(({name},i)=>{
+  const button=document.createElement('button');
+  button.textContent=name;
+  button.onclick=()=>visit(i);
+  nav.append(button);
+});
+get('#down').onclick=()=>selectLevel(level-1);
+get('#up').onclick=()=>selectLevel(level+1);
+get('#garden').onclick=()=>visit(gardenStart);
+get('#enter').onclick=get('#marker').onclick=()=>visit(1);
+get('#home').onclick=get('#back').onclick=()=>visit(0);
+get('#info').onclick=()=>dialog.showModal();
+get('#close').onclick=()=>dialog.close();
+const full=get('#full');
+full.hidden=!document.fullscreenEnabled;
+full.onclick=()=>document.fullscreenElement?document.exitFullscreen():main.requestFullscreen();
+document.onfullscreenchange=()=>full.ariaLabel=document.fullscreenElement?'Quitter le plein écran':'Plein écran';
+
+function zoom(delta) {
+  if(!room || flight) return;
+  pose.fov=clamp(pose.fov+delta,40,92);
+  draw();
+}
+get('#near').onclick=()=>zoom(-6);
+get('#far').onclick=()=>zoom(6);
+tour.onwheel=e=>zoom(Math.sign(e.deltaY)*3);
+tour.onpointerdown=e=>{
+  if(!room || flight) return;
+  canvas.setPointerCapture(e.pointerId);
+  drag={x:e.clientX,y:e.clientY,yaw:pose.yaw,pitch:pose.pitch};
+  get('#hint').hidden=true;
+};
+tour.onpointermove=e=>{
+  if(!drag || flight) return;
+  const scale=pose.fov*Math.PI/180/innerHeight;
+  pose.yaw=drag.yaw+(drag.x-e.clientX)*scale;
+  pose.pitch=clamp(drag.pitch+(e.clientY-drag.y)*scale,-1.22,1.22);
+  draw();
+};
+tour.onpointerup=e=>{
+  if(!drag || flight || Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6) return;
+  const ray=new THREE.Raycaster();
+  ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},camera);
+  const point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),room>=gardenStart?-groundLevel:-base(level)),new THREE.Vector3());
+  if(!point || !canWalk(point.x,point.z)) return message('Cliquez sur une zone libre au sol.');
+  play([walk(pose,{...pose,x:point.x,z:point.z})],room>=gardenStart?room:location(point.x,point.z));
+};
+canvas.onlostpointercapture=()=>drag=null;
+let lastStep=0;
+function step(now) {
+  if(!keys.size || flight || dialog.open) {
+    keys.clear();
+    lastStep=0;
+    return;
+  }
+  const speed=Math.min(.045,(now-lastStep)/1000)*2.15;
+  lastStep=now;
+  const held=(...names)=>Number(names.some(name=>keys.has(name)));
+  const forward=held('w','z','arrowup')-held('s','arrowdown');
+  const right=held('d','arrowright')-held('a','q','arrowleft');
+  const x=pose.x+speed*(Math.sin(pose.yaw)*forward+Math.cos(pose.yaw)*right);
+  const z=pose.z+speed*(-Math.cos(pose.yaw)*forward+Math.sin(pose.yaw)*right);
+  if(canWalk(x,pose.z)) pose.x=x;
+  if(canWalk(pose.x,z)) pose.z=z;
+  const id=room>=gardenStart?room:location(pose.x,pose.z);
+  if(id!==room) showRoom(id);
+  draw();
+  requestAnimationFrame(step);
+}
+function press(key) {
+  if(!lastStep) {
+    lastStep=performance.now();
+    requestAnimationFrame(step);
+  }
+  keys.add(key);
+}
+get('#walk').onpointerdown=e=>{
+  e.currentTarget.setPointerCapture(e.pointerId);
+  press('w');
+};
+get('#walk').onlostpointercapture=()=>keys.delete('w');
+window.onblur=()=>keys.clear();
+document.onkeydown=e=>{
+  if(dialog.open) return;
+  const key=e.key.toLowerCase();
+  if(key==='escape') visit(0);
+  if(flight) return;
+  if(!room) {
+    if(key==='arrowup') selectLevel(level+1);
+    if(key==='arrowdown') selectLevel(level-1);
+  } else if(['w','a','s','d','z','q','arrowup','arrowdown','arrowleft','arrowright'].includes(key)) {
+    e.preventDefault();
+    press(key);
+  }
+};
+document.onkeyup=e=>keys.delete(e.key.toLowerCase());
+window.onresize=resize;
+selectLevel(level);
+resize();
+status.textContent='';
+
+
+
+
+
+
+
