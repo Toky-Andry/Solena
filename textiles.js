@@ -33,18 +33,34 @@ export function cushion(m,x,y,z,angle,width=.54,height=.5,tilt=.13) {
 }
 
 export function bedspread(m,x,z,w,d,h,drop,side) {
-  const cloth=new T.PlaneGeometry(w,d,46,76);
+  // Wrap the foot and long edges over the mattress, leaving the corners loose.
+  const runner=w<1;
+  const cloth=new T.PlaneGeometry(w,d,64,94);
   const {position,uv}=cloth.attributes;
   for(let i=0;i<position.count;i++) {
     const u=uv.getX(i)*2-1, v=uv.getY(i)*2-1;
-    const fall=Math.max(0,Math.abs(v)-.76)/.24;
-    const ripple=.012*Math.sin(13*u+v*3)+.006*Math.sin(27*v-6*u);
-    const edge=fall*(.021*Math.sin(22*u)+.018*Math.cos(9*u+7*v));
+    const along=u*side;
+    const foot=Math.max(0,(-along-.72)/.28);
+    const fall=Math.max(0,(Math.abs(v)-.73)/.27);
+    const pleat=Math.sin(19*v+along*3)+.42*Math.sin(43*v-along*6);
+    const ripple=.012*Math.sin(13*u+v*3)+.008*Math.sin(27*v-6*u)+.008*pleat;
+    const edge=fall*(.029*Math.sin(22*u)+.019*Math.cos(9*u+7*v));
+    const reach=u*w*.5-side*foot*(runner?.75:.29)*(1-.6*foot+.06*pleat);
     const depth=v*d/2-Math.sign(v)*fall*fall*.137+edge;
-    position.setXYZ(i,u*w*.5,depth,ripple-drop*fall*fall+.045*Math.exp(-80*(u*side-.8)**2));
+    const sag=Math.hypot(fall*fall,foot*foot);
+    const hem=Math.exp(-1600*(Math.abs(v)-.96)**2);
+    const roll=Math.exp(-54*(along-.8)**2);
+    position.setXYZ(i,reach,depth,ripple-drop*sag+.061*roll+.008*hem);
+
   }
   cloth.computeVertexNormals();
   const sheet=m.clone();
+  // Keep UVs normalized for the light atlas. Tile only the fabric maps.
+  for(const key of ['map','bumpMap','normalMap','roughnessMap']) {
+    if(!sheet[key]) continue;
+    sheet[key]=sheet[key].clone();
+    sheet[key].repeat.multiply(new T.Vector2(2*w,2*d));
+  }
   sheet.side=T.DoubleSide;
   part(flat,cloth,sheet,x,h,z).rotation.x=-Math.PI/2;
 }

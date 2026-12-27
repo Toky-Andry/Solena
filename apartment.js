@@ -226,6 +226,17 @@ for(let j=0;j<13;j++) {
     ball(white,...tip,.056);
   }
 }
+function turned(material,x,y,z,profile) {
+  const points=profile.map(([r,h])=>new T.Vector2(r,h));
+  return part(flat,new T.LatheGeometry(points,48),material,x,y,z);
+}
+const enamel=mat(0x234841,null,.23);
+const steel=mat(0xdad6c9,null,.28,.72);
+function candle(x,y,z) {
+  drum(enamel,x,y+.049,z,.051,.098);
+  drum(ivory,x,y+.098,z,.046,.004);
+  ball(light,x,y+.12,z,.009,.022,.009);
+}
 // Kitchen
 for(let i=0;i<24;i++) b(wood,3.775,.49,1.19+i*.115,.058,.88,.082,.013);
 for(const z of [2.28,2.77]) {
@@ -255,7 +266,39 @@ for(let j=0;j<7;j++) {
   b(brass,6.28,.83,z,.02,.028,.35);
 }
 b(islandStone,6.47,.955,2.29,.71,.06,4.75);
-b(black,6.34,1.46,.41,.19,1.02,.95);
+b(black,6.34,1.46,.41,.19,1.02,.95,.016);
+b(steel,6.235,1.872,.41,.022,.154,.933);
+for(const z of [.09,.73]) drum(black,6.202,1.869,z,.049,.058).rotation.z=Math.PI/2;
+b(black,6.219,1.87,.41,.018,.092,.27);
+for(let i=0;i<4;i++) b(light,6.208,1.87,.362+i*.032,.006,.025,.012);
+b(mat(0x131a20,null,.09,.18),6.239,1.38,.41,.02,.54,.78,.009);
+for(const y of [1.17,1.31,1.45]) b(steel,6.227,y,.41,.006,.004,.68);
+b(steel,6.235,1,.41,.017,.05,.92);
+for(let i=0;i<2;i++) {
+  const z=1.91+i*.28;
+  b(wood,6.56-i*.06,1.211,z,.04,.45,.315,.019).rotation.z=-.14;
+  b(wood,6.52-i*.06,1.47,z,.039,.134,.072,.017);
+}
+for(const z of [3.05,3.21]) {
+  turned(enamel,6.37,.985,z,[[0,0],[.058,0],[.061,.2],[.028,.23],[.02,.31],[0,.31]]);
+  drum(brass,6.37,1.298,z,.022,.052);
+  drum(ivory,6.37,1.103,z,.062,.09);
+}
+// A footed ceramic bowl and individual lemons on the island.
+turned(enamel,4.21,1.029,3.51,[[0,0],[.09,0],[.09,.026],[.19,.068],[.236,.146],[.224,.15],[.18,.081],[.07,.043],[0,.043]]);
+for(let i=0;i<7;i++) {
+  const a=i*Math.PI/3,r=i===6?0:.118;
+  const x=4.21+r*Math.cos(a),z=3.51+r*Math.sin(a),y=i===6?1.236:1.162+.012*Math.sin(i);
+  ball(i%3?0xefaf24:0xffcd38,x,y,z,.058,.057,.078).rotation.y=-a;
+  ball(0x47522a,x+.029,y+.054,z,.052,.006,.019).rotation.z=.36;
+}
+for(let i=0;i<2;i++) {
+  const x=3.96+i*.23,z=1.89-i*.19;
+  drum(porcelain,x,1.038,z,.093,.014);
+  turned(porcelain,x,1.044,z,[[0,0],[.033,0],[.052,.076],[.048,.076],[.043,.064],[0,.064]]);
+  drum(0x452411,x,1.111,z,.045,.004);
+  part(flat,new T.TorusGeometry(.023,.006,8,22),porcelain,x-.05,1.088,z);
+}
 b(brass,6.23,1.79,.41,.04,.042,.79);
 solid(6.84,2.3,1.43,4.86);
 b(wood,4.33,.5,2.51,1.09,.92,2.78);
@@ -274,7 +317,7 @@ for(const z of [1.61,2.51,3.41]) {
   drum(light,4.27,2.105,z,.22,.012);
 }
 furnish(flat,houseplant,6.38,.99,3.66,0,[1.37,1.37,1.37]);
-vase(4.21,1.03,1.59,.78);
+furnish(flat,houseplant,4.26,1.03,1.37,1.8,[1.48,1.48,1.48]);
 
 
 // Both bedrooms have their own entrance and a clear aisle at the foot of the bed.
@@ -282,6 +325,18 @@ function bedroom(side) {
   const head=side*7.23;
   const center=side*6.03;
   const duvet=side===1 ? slate : flax;
+  // A pair of different bedside arrangements.
+  for(let i=0;i<2;i++) {
+    const x=side*6.43,z=-1.22+.02*i,y=.637+i*.039;
+    for(const dy of [0,.034]) b(i?enamel:rust,x,y+dy,z,.24,.005,.174).rotation.y=.16*i;
+    b(ivory,x,y+.017,z,.236,.03,.17).rotation.y=.16*i;
+  }
+  candle(side*6.43,.714,-1.21);
+  furnish(flat,houseplant,side*6.46,.636,-4.405,side,[.89,.89,.89]);
+  for(const z of [-4.23,-1.09]) {
+    b(black,side*6.296,.407,z,.006,.009,.57);
+    b(brass,side*6.286,.26,z,.022,.016,.245);
+  }
   b(rug,side*5.71,.03,-2.66,3.14,.03,3.73);
 
   b(wood,head,.85,-2.66,.17,1.7,4.25);
@@ -289,9 +344,9 @@ function bedroom(side) {
   b(light,head-side*.09,1.71,-2.66,.035,.024,4.23);
   b(wood,center,.24,-2.66,2.27,.36,2.19,.08);
   b(porcelain,center,.49,-2.66,2.22,.29,2.12,.11);
-  b(duvet,center-side*.27,.63,-2.66,1.76,.21,2.21,.1);
+  b(duvet,center-side*.25,.62,-2.66,1.72,.19,2.18,.094);
   bedspread(duvet,center-side*.27,-2.66,1.8,2.72,.754,.41,side);
-  bedspread(side===1?flax:rust,center-side*.75,-2.66,.59,2.78,.794,.47,side);
+  bedspread(side===1?flax:rust,center-side*.75,-2.66,.59,2.78,.817,.47,side);
   for(let i=0;i<16;i++) b(wood,head-side*.05,2.36,-4.58+i*.255,.09,1.27,.246);
   for(const offset of [-1,1]) {
     const pz=-2.66+offset*1.57;
@@ -347,7 +402,31 @@ b(brass,.95,1.29,-1.93,.03,2.56,.03);
 solid(.95,-2.71,.03,1.56);
 drum(brass,1.43,2.67,-2.43,.018,.56);
 drum(brass,1.43,2.38,-2.43,.215,.035);
-plant(flat,-1.45,0,-4,.82);
+furnish(flat,houseplant,-1.42,.014,-4.08,1.4,[3.5,4.3,3.5]);
+const water=mat(0x77bfba,null,.08,.14);
+drum(water,0,.499,-4.04,.44,.009).scale.x=2.02;
+for(let i=0;i<7;i++) b(wood,-.51+i*.042,.656,-4.04,.037,.023,1.066,.006);
+for(const z of [-4.47,-3.61]) b(wood,-.384,.641,z,.296,.016,.048);
+candle(-.4,.668,-3.79);
+candle(-.46,.668,-3.94);
+for(let i=0;i<3;i++) {
+  const x=-.39+(i===2?0:i?.062:-.062),y=i===2?.823:.727;
+  drum(flax,x,y,-4.251,.059,.264).rotation.x=Math.PI/2;
+  for(const r of [.022,.042]) part(flat,new T.TorusGeometry(r,.0024,6,24),linen,x,y,-4.118);
+}
+drum(brass,1.09,.039,-4,.099,.049);
+drum(brass,.839,.917,-4,.031,.085);
+line(brass,[1.09,.81,-4],[1.09,.81,-3.89],.031);
+drum(brass,1.09,.858,-3.89,.012,.12);
+b(marble,1.635,1.012,-2.95,.311,.05,.744,.018);
+for(let i=0;i<3;i++) {
+  const z=-3.14+i*.191;
+  drum(i===1?ivory:enamel,1.606,1.15,z,.062,.226);
+  drum(brass,1.606,1.287,z,.027,.048);
+  b(brass,1.577,1.313,z,.088,.013,.018);
+}
+b(steel,1.492,.016,-2.46,.082,.005,.89);
+for(let i=0;i<16;i++) b(black,1.492,.02,-2.84+i*.05,.054,.005,.007);
 for(let j=0;j<3;j++) {
   drum(j===0?black:stone,-1.32,1.002+j*.015,-2.21+j*.119,.045,.196+.03*j);
   drum(brass,-1.32,1.115+j*.03,-2.21+j*.119,.031,.04);
@@ -405,5 +484,7 @@ for(const side of [-1,1]) {
   for(const z of [-4.23,-1.09]) glow(6.61*side,1.11,z,1.56,1.38,.61);
 }
 for(const z of [1.61,2.51,3.41]) glow(4.27,2.083,z,.96,.48,.85);
+glow(-.4,.788,-3.79,.24,.33,.66);
+glow(-.46,.788,-3.94,.23,.31,.63);
 glow(-6.08,1.45,1.08,1.52,1.1,.65);
 glow(-2.9,.28,.26,3.87,.27,.4);

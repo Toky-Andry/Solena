@@ -4,6 +4,7 @@ import {groundLevel,gardenWalkable} from './garden.js';
 import {band,setFloor,focusLight} from './tower.js';
 import {gardenStart,walkable,location,destinations,pathTo} from './paths.js';
 
+import {seconds} from './fountain.js';
 import {gsap} from 'gsap';
 import {opening} from './entrance.js';
 
@@ -138,7 +139,21 @@ function positionPoints() {
     }
   }
 }
+// Animate the fountains only during a garden visit. Keep interior views idle.
+let poolFrame=0,poolRequest=0;
+reduced.addEventListener('change',schedulePool);
+function schedulePool(){
+  if(!poolRequest && room>=gardenStart && !reduced.matches) poolRequest=requestAnimationFrame(animatePool);
+}
+function animatePool(now) {
+  poolRequest=0;
+  if(room<gardenStart || reduced.matches) return;
+  if(!flight && !drag && !keys.size && now-poolFrame>41) draw();
+  schedulePool();
+}
 function draw() {
+  poolFrame=performance.now();
+  if(!reduced.matches) seconds.value=poolFrame*.001;
   const w=innerWidth,h=innerHeight;
   camera.position.set(pose.x,pose.y,pose.z);
   camera.rotation.set(pose.pitch,-pose.yaw,0,'YXZ');
@@ -168,6 +183,7 @@ function selectLevel(n) {
 }
 function showRoom(id) {
   room=id;
+  schedulePool();
   band.visible=!id;
   main.classList.toggle('visiting',!!id);
   get('#number').textContent=id>=gardenStart?'Rez-de-jardin':label(level);

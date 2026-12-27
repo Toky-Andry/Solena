@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {world,shadow,box,tube,part,mat,plain,black,brass,wood,stone,light,batch,canvasMap} from './model.js';
+import {world,carpet,shadow,box,tube,part,mat,plain,black,brass,wood,stone,light,batch,canvasMap} from './model.js';
+import {pool} from './fountain.js';
 import {grove} from './trees.js';
 import {model,finish,furnish} from './library.js';
 
@@ -39,23 +40,16 @@ for(const side of [-1,1]) {
   surface(paving,0,side*16,3,14,.787,3);
 }
 const curb=mat(0xe6d8bf);
-const water=mat(0x1e9da7,canvasMap(512,(ctx,size)=>{
-  ctx.fillStyle='#9fc9d3';
-  ctx.fillRect(0,0,size,size);
-  for(let i=0;i<6000;i++) {
-    ctx.fillStyle=i%2?'#ffffff54':'#005f7650';
-    ctx.fillRect((i*12.34)%size,Math.abs(Math.sin(i*42.7))*size,2+13*Math.sin(i),1.15);
-  }
-}),.16);
+const jet=mat(0xc2e8ec,null,.09);
+jet.transparent=true;
+jet.opacity=.55;
+jet.depthWrite=false;
+const steelJet=mat(0x585852,null,.21,.67);
+const droplet=new T.SphereGeometry(1,6,5);
 function basin(x,z) {
   block(x,z,5.44,6.68);
   box(grounds,stone,x,.845,z,5.44,.19,6.68);
-  box(grounds,water,x,.954,z,5.22,.024,6.44);
-  for(let i=0;i<38;i++) {
-    const ripple=part(grounds,new T.TorusGeometry(.75+i*.054,.003,4,68),0x83c4ce,x,.969,z);
-    ripple.rotation.x=Math.PI/2;
-    ripple.scale.set(.86,1.1,1);
-  }
+  part(grounds,new T.PlaneGeometry(5.22,6.44),pool,x,.966,z).rotation.x=-Math.PI/2;
   for(const sign of [-1,1]) {
     box(grounds,curb,x+sign*2.64,.96,z,.18,.11,6.7);
     box(grounds,curb,x,.96,z+sign*3.26,5.45,.11,.18);
@@ -64,9 +58,6 @@ function basin(x,z) {
   for(let i=-1;i<=1;i++) {
     const center=z+i*1.9;
     tube(grounds,brass,x,1.014,center,.14,.095);
-    const jet=mat(0xa9e9f7,null,.14);
-    jet.transparent=true;
-    jet.opacity=.72;
     for(let k=0;k<12;k++){
       const a=k*Math.PI/6;
       const r=.39+.15*Math.sin(k*6.4);
@@ -75,14 +66,19 @@ function basin(x,z) {
         new T.Vector3(Math.cos(a)*r,0,Math.sin(a)*r));
       part(grounds,new T.TubeGeometry(path,16,.012,5,false),jet,x,.986,center);
     }
-    for(let k=0;k<4;k++) {
-      const ring=new T.TorusGeometry(.47+k*.092,.006,4,48);
-      part(grounds,ring,jet,x,.971,center).rotation.x=Math.PI/2;
+    tube(grounds,steelJet,x,1.089,center,.06,.08,.048);
+    // A broken plume at the crown softens the ends of the jets.
+    tube(grounds,jet,x,1.43,center,.037,.67,.018);
+    for(let k=0;k<14;k++){
+      const a=2.4*k,h=1.69+.13*Math.sin(k*6.91);
+      const r=.03+.064*k/14;
+      part(grounds,droplet,jet,x+r*Math.cos(a),h,center+r*Math.sin(a)).scale.set(.014,.044,.014);
     }
   }
 }
 basin(-26.1,4.9);
 basin(26.1,-4.9);
+const woven=mat(0xd8ad7a,carpet);
 function pergola(x,z) {
   surface(deck,x,z,7.1,6.8,.807,3.7);
   for(const sign of [-1,1]) {
@@ -112,9 +108,18 @@ function pergola(x,z) {
     furnish(shadeStructure,pot,px,.811,pz,0,[2.8,3.4,2.8]);
     block(px,pz,.68,.68);
   }
-  shadow(grounds,x+2.12,z-1.22,2,3.9,.813);
-  shadow(grounds,x+.83,z-1.2,1.76,1.76,.813);
-  shadow(grounds,x-1.82,z+1.27,2,3.4,.813);
+  // A low woven mat and warm table lanterns under the pergola.
+  surface(woven,x+1.04,z-1.18,2.92,3.18,.816,1.5);
+  for(const offset of [-.28,.28]){
+    const px=x+.79,pz=z-1.2+offset;
+    tube(shadeStructure,black,px,1.343,pz,.074,.027);
+    tube(shadeStructure,light,px,1.42,pz,.051,.133);
+    tube(shadeStructure,brass,px,1.51,pz,.076,.024);
+    for(let i=0;i<8;i++) tube(shadeStructure,brass,px+.069*Math.cos(i*.7854),1.423,pz+.069*Math.sin(i*.7854),.004,.164);
+  }
+  shadow(grounds,x+2.12,z-1.22,2,3.9,.818);
+  shadow(grounds,x+.83,z-1.2,1.76,1.76,.818);
+  shadow(grounds,x-1.82,z+1.27,2,3.4,.818);
   for(const px of [x-1.82,x+.83]) {
     tube(shadeStructure,black,px,3.44,z,.009,.85);
     tube(shadeStructure,wood,px,2.99,z,.34,.36,.13);
@@ -124,12 +129,12 @@ function pergola(x,z) {
 pergola(-16.27,4.65);
 pergola(16.27,-4.65);
 const collections=new Map();
-function plant(source,i,x,z,size,angle) {
+function plant(source,i,x,z,size,angle,y=.856) {
   const mesh=source.children[i%source.children.length];
   if(!collections.has(mesh)) collections.set(mesh,[]);
   const transform=new T.Matrix4().makeRotationY(angle);
   transform.scale(new T.Vector3(size,size,size));
-  transform.setPosition(x,.837,z);
+  transform.setPosition(x,y,z);
   collections.get(mesh).push(transform);
 }
 function border(x,z,width,depth) {
@@ -146,6 +151,8 @@ function border(x,z,width,depth) {
     for(let j=-1;j<=1;j+=2) {
       plant(flower,i+(j+1),px+(side?.1:j*.38),pz+(side?j*.38:.1),1.38+.53*Math.sin(x+i),i+j);
     }
+    plant(fern,i+1,px+(side?.23:.16),pz+(side?.15:.23),1.72+.41*Math.cos(z+i),i*3.67);
+    if(i%3===1) plant(bush,i%3,px-.19,pz-.12,1.32+.21*Math.sin(i),i*1.12);
     if(i%4===1) plant(bush,i%3,px,pz,.82+.23*Math.cos(i),i*2.12);
     if(i%2===0) plant(shrub,i+1,px+.09,pz-.12,2.1+.62*Math.cos(x+i),i*1.41);
   }
@@ -175,6 +182,26 @@ for(const sign of [-1,1]) {
   border(sign*24.12,sign*13.73,1.07,4.7);
   border(sign*23.72,-sign*13.62,1.1,4.6);
   border(sign*14.17,sign*5.4,1.1,4.9);
+}
+// Frame the promenade with groups of flowering shrubs between the palms.
+for(const sign of [-1,1]) {
+  for(const x of [-21.5,21.5]) {
+    for(const side of [-1,1]) {
+      const px=x+side*1.85;
+      for(const z of [12.08,14.59]) {
+        const pz=z*sign;
+        tube(grounds,stone,px,1.11,pz,.28,.69,.432);
+        tube(grounds,brass,px,1.446,pz,.439,.034);
+        tube(grounds,0x493126,px,1.469,pz,.407,.016);
+        block(px,pz,.82,.82);
+        shadow(grounds,px,pz,1.71,1.71,.772);
+        for(let i=0;i<7;i++){
+          const source=i%2?fern:anthurium;
+          plant(source,i,px+.22*Math.cos(i*2.4),pz+.22*Math.sin(i*2.4),1.17+.28*Math.cos(i),i*2.4,1.452);
+        }
+      }
+    }
+  }
 }
 planting.add(grove(shadeStructure,trees));
 const lampShell=plain(0xffdfa5);
