@@ -22,7 +22,7 @@ const poolMap=canvasMap(128,(ctx,size)=>{
   ctx.fillStyle=gradient;
   ctx.fillRect(0,0,size,size);
 });
-const pool=new T.MeshBasicMaterial({opacity:.35,map:poolMap,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+const pool=new T.MeshBasicMaterial({opacity:.22,map:poolMap,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
 function uplight(group,x,y,z,w,h,rotation=0) {
   const glow=part(group,new T.PlaneGeometry(w,h),pool,x,y,z);
   glow.rotation.y=rotation;
@@ -65,23 +65,40 @@ function panel(n,i,dir) {
 }
 // One Blender profile, repeated across floors with a gentle variation in depth.
 const balcony=await model('balcony');
+// Linear timber boards under the overhang, with filtered seams at a distance.
+const soffit=mat(0xd4b28b);
+soffit.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 slab;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\nslab=position;');
+  shader.fragmentShader='varying vec3 slab;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    float plank=slab.x*6.;
+    float aa=max(.009,fwidth(plank));
+    float gap=1.-smoothstep(.012,.021+aa,abs(fract(plank)-.5));
+    float grain=sin(slab.z*3.+sin(plank*19.))*sin(plank*79.);
+    float board=fract(sin(floor(plank+.5)*71.12)*435.2);
+    diffuseColor.rgb*=1.-(.38*gap+.11*board+.062*grain)*(1.-smoothstep(.12,.65,aa));`);
+};
 const finishes={
   Porcelain:mat(0xfff8eb,null,.33),
   Bronze:trim,
   Cove:champagne,
-  Soffit:mat(0xc9a788)
+  Soffit:soffit
 };
 function slabMatrix(n) {
   const wave=(1+Math.cos(n*.91))*.5;
   const matrix=new T.Matrix4().makeScale(1+.044*wave,1,1+.065*wave);
   return matrix.setPosition(.36*Math.sin(n*.91),base(n),0);
 }
+const sunScreens=[];
 balcony.updateMatrixWorld(true);
 balcony.traverse(piece=>{
   if(!piece.isMesh) return;
   const geometry=piece.geometry.clone().applyMatrix4(piece.matrixWorld);
   const stack=new T.InstancedMesh(geometry,finishes[piece.material.name],14);
   for(let n=1;n<=14;n++) stack.setMatrixAt(n-1,slabMatrix(n));
+  if(piece.material.name==='Porcelain') sunScreens.push(stack);
+  stack.receiveShadow=true;
   world.add(stack);
 });
 const facade=new T.Group();
@@ -90,6 +107,8 @@ batch(facade);
 for(const {geometry,material} of facade.children) {
   const repeated=new T.InstancedMesh(geometry,material,14);
   for(let n=1;n<=14;n++) repeated.setMatrixAt(n-1,new T.Matrix4().makeTranslation(0,base(n),0));
+  sunScreens.push(repeated);
+  repeated.receiveShadow=true;
   world.add(repeated);
 }
 await architecture(podium,'portico');
@@ -123,7 +142,17 @@ for (let n=1;n<=14;n++) {
     box(structure,trim,dir*9.57,y+.046,0,.074,.084,10.8);
 
   }
+  // Staggered timber privacy screens outside the unoccupied units.
+  for(const dir of [-1,1]){
+    const x=dir*(n%3===0?-5.94:5.94);
+    for(let j=-4;j<=4;j++){
+      const fin=box(skin,soffit,x+j*.164,1.49,dir*5.51,.064,2.98,.32);
+      fin.rotation.y=dir*.49;
+    }
+    for(const h of [.095,2.88]) box(skin,trim,x,h,dir*5.51,1.55,.056,.36);
+  }
   batch(skin);
+  sunScreens.push(...skin.children.filter(m=>m.material===frame || m.material===soffit));
   for (const dir of [-1,1]) {
     box(structure,glass,0,y+.55,dir*7.32,15.5,1.08,.02);
     box(structure,frame,0,y+1.1,dir*7.32,15.5,.045,.04);
@@ -161,34 +190,65 @@ plate(structure,champagne,13.6,9.7,base(15)+1.19,.06,1.6);
 batch(structure);
 
 const bark=mat(0xcdb599,await surface('bark'));
-const leaves=[0x536c2c,0x364f19,0x829533].map(color=>{
-  const material=mat(color);
-  material.side=T.DoubleSide;
-  return material;
-});
-function palm(x,y,z) {
-  for(let i=0;i<17;i++) {
-    const angle=i*2.4+x;
-    const frond=new T.PlaneGeometry(1,1,44,2);
-    const {position,uv}=frond.attributes;
-    for(let j=0;j<position.count;j++) {
-      const u=uv.getX(j), v=uv.getY(j)*2-1;
-      const width=Math.sin(Math.PI*u)**.6*(j%2?.37:.19);
-      const rise=(1.52+i%5*.64)*u-2.7*u*u;
-      position.setXYZ(j,(2.34-i%5*.22)*u+Math.abs(v)*width*.44,rise-width*Math.abs(v)*.72,v*width);
+// Curved feather palms. Each pinna tapers and droops independently of the rachis.
+const leaf=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
+function palm(x,y,z){
+  const points=[],colors=[],indices=[];
+  for(let i=0;i<16;i++){
+    const angle=i*2.39996+x+.14*Math.sin(i+z);
+    const crown=i/15, length=2.18-.94*crown+.19*Math.cos(i*7+x);
+    const rise=1.42+2.49*crown;
+    function vertex(u,offset,drop,tint){
+      const r=length*u;
+      points.push(r*Math.cos(angle)-offset*Math.sin(angle),
+        rise*u-2.62*u*u-drop,r*Math.sin(angle)+offset*Math.cos(angle));
+      colors.push(.17*tint,.32*tint,.047*tint);
+      return points.length/3-1;
     }
-    frond.computeVertexNormals();
-    part(podium,frond,leaves[i%3],x,y,z).rotation.y=angle;
+    const shade=.56+.32*crown+.16*Math.cos(i+x);
+    for(let j=0;j<18;j++){
+      const u=j/18;
+      const a=vertex(u,-.022,0,shade), b=vertex(u,.022,0,shade);
+      const c=vertex(u+1/18,-.022,0,shade), d=vertex(u+1/18,.022,0,shade);
+      indices.push(a,b,c,c,b,d);
+      for(const sign of [-1,1]){
+        const width=.43*Math.sin(Math.PI*(u+.022))**.57;
+        const h=.21+.06*Math.sin(j*5+sign+i);
+        const mid=vertex(u+.094,sign*width*.61,width*.13,shade*1.22);
+        const tip=vertex(u+h,sign*width,width*.69,shade*1.63);
+        const edge=vertex(u+.151,sign*width*.59,width*.17,shade);
+        indices.push(a,mid,c,mid,edge,c,mid,tip,edge);
+      }
+    }
   }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  part(podium,g,leaf,x,y,z);
 }
 plate(podium,stone,68,48,.08,.66,3);
 plate(podium,champagne,68.12,48.12,.59,.06,3);
 plate(podium,trim,68.2,48.2,-.5,.65,3);
 plate(podium,ivory,27,22,4.03,.44,2.8);
-plate(podium,light,26.9,21.9,3.95,.08,2.7);
+plate(podium,soffit,26.9,21.9,3.95,.08,2.7);
+for(const side of [-1,1]){
+  for(let j=-6;j<=6;j++){
+    const x=j*1.85;
+    box(podium,champagne,x,3.899,side*9.12,.105,.022,.105);
+    box(podium,trim,x,2.34,side*7.19,.075,3.18,.126);
+  }
+  for(let j=-4;j<=4;j++){
+    box(podium,champagne,side*11.44,3.899,j*1.87,.12,.022,.12);
+    box(podium,frame,side*9.55,2.32,j*2.04,.11,3.19,.084);
+  }
+  box(podium,trim,side*9.57,3.39,0,.1,.072,14.28);
+  box(podium,trim,0,3.39,side*7.22,18.92,.072,.098);
+}
 for(const side of [-1,1]) {
-  for(let j=-4;j<=4;j++) box(podium,windows[j%2?1:3],j*2.1,2.35,side*7.1,2.1,3.29,.08);
-  for(let j=-3;j<=3;j++) box(podium,windows[j%2?1:3],side*9.46,2.35,j*2.04,.09,3.29,2.04);
+  for(let j=-4;j<=4;j++) box(podium,windows[(j+4+(side>0?1:0))%4],j*2.1,2.35,side*7.1,2.1,3.29,.08);
+  for(let j=-3;j<=3;j++) box(podium,windows[(j+4+(side>0?1:0))%4],side*9.46,2.35,j*2.04,.09,3.29,2.04);
   box(podium,champagne,0,.79,side*7.41,19,.085,.17);
   box(podium,champagne,side*9.6,.79,0,.17,.085,14.3);
   for(let j=-7;j<=7;j++) {
@@ -234,7 +294,8 @@ for(const dir of [-1,1]) {
 }
 batch(podium);
 for(const part of podium.children) {
-  part.castShadow=!part.material.transparent && part.material.isMeshStandardMaterial;
+  part.castShadow=!part.material.transparent && (part.material.isMeshStandardMaterial || part.material===leaf);
+  part.receiveShadow=part.castShadow;
 }
 const glow = plain(0xffdf80);
 export const band = new T.Group();
@@ -251,11 +312,14 @@ export function setFloor(level) {
   focusLight(level,false);
 }
 export function focusLight(level,outdoor) {
-  const width=outdoor?38:12;
+  for(const mesh of sunScreens) mesh.castShadow=outdoor;
+  sun.shadow.radius=outdoor?2.6:1.25;
+  sun.shadow.intensity=outdoor?.86:1;
+  const width=outdoor?42:12;
   Object.assign(sun.shadow.camera,{left:-width,right:width,bottom:-width,top:width,far:outdoor?140:55});
   sun.shadow.camera.updateProjectionMatrix();
   sun.target.position.set(0,outdoor?0:base(level),0);
-  if(outdoor) sun.position.set(33,50,41);
+  if(outdoor) sun.position.set(-38,54,29);
   else sun.position.set(10,base(level)+7,20);
   sun.shadow.needsUpdate = true;
 }

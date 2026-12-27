@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import {setEstateDetail} from './estate.js';
 import {world,base} from './model.js';
-import {groundLevel,gardenWalkable,gardens} from './garden.js';
+import {groundLevel,gardenWalkable,gardens,planting} from './garden.js';
 import {band,apartmentDetail,setFloor,focusLight,podium} from './tower.js';
 import {gardenStart,walkable,location,destinations,pathTo} from './paths.js';
 
 import {seconds} from './fountain.js';
 import {gsap} from 'gsap';
 import {opening} from './entrance.js';
+
+import {preparePlants,updatePlants} from './plant-detail.js';
+await preparePlants(planting);
 
 /** @param {HTMLElement} main */
 export function mountVisit(main) {
@@ -137,7 +140,7 @@ function schedulePool(){
 function animatePool(now) {
   poolRequest=0;
   if(room<gardenStart || reduced.matches) return;
-  if(!flight && !drag && !keys.size && now-poolFrame>30) draw();
+  if(!flight && !drag && !keys.size && now-poolFrame>12) draw();
   schedulePool();
 }
 // Only step down after sustained slow frames. Keep CSS coordinates, camera
@@ -187,6 +190,7 @@ function draw() {
   setEstateDetail(pose.y);
   apartmentDetail(level,pose.y>4.5,interior);
   gardens.visible=podium.visible=!interior;
+  if(gardens.visible) updatePlants(camera);
   renderer.render(world,camera);
   if(!flight) room ? positionPoints() : positionFloors();
 }

@@ -5,53 +5,61 @@ const {pathToFileURL}=require('node:url');
 const assert=require('node:assert/strict');
 
 const walk=process.argv.includes('--walk');
-async function measure(browser,file,garden) {
+const all=process.argv.includes('--all');
+async function measure(browser,file) {
   const p=await browser.newPage({viewport:{width:960,height:600},reducedMotion:'reduce'});
   try {
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>{if(m.type()==='error') errors.push(m.text().slice(0,300));});
-    await p.goto(pathToFileURL(file).href);
+    await p.goto(file.startsWith('http://127.0.0.1:')?file:pathToFileURL(file).href);
     await p.waitForSelector('#levels button');
-    await p.click(garden?'#garden':'#enter');
+    await p.click('#enter');
     await p.waitForSelector('main:not(.moving)');
-    await p.locator('nav button').nth(garden?7:2).click();
-    await p.waitForSelector('main:not(.moving)');
-    assert.equal(await p.locator('#room').textContent(),garden?'Jardins':'Salon');
-    if(walk){
-      await p.emulateMedia({reducedMotion:'no-preference'});
-      await p.keyboard.down('w');
-    }else{
-      await p.mouse.move(490,295);
-      await p.mouse.down();
-    }
-    const report=await p.evaluate(async(walk)=>{
-      const canvas=document.querySelector('#tour canvas');
-      const tour=document.querySelector('#tour');
-      const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
-      const times=[];
-      let last=await frame();
-      for(let j=0;j<75;j++){
-        if(!walk) tour.dispatchEvent(new PointerEvent('pointermove',{
-          clientX:490+100*Math.sin(j*.2),clientY:295
-        }));
-        const now=await frame();
-        if(j>=15) times.push(now-last);
-        if(!walk && (canvas.width!==960 || canvas.height!==600)) throw Error('Unexpected canvas size');
-        last=now;
+    for(const id of all?[1,2,3,4,5,6,7,8,9]:[2,7]){
+      await p.emulateMedia({reducedMotion:'reduce'});
+      const button=p.locator('nav button').nth(id);
+      await button.click();
+      await p.waitForSelector('main:not(.moving)');
+      const room=await p.locator('#room').textContent();
+      assert.equal(room,await button.textContent());
+      if(walk){
+        await p.emulateMedia({reducedMotion:'no-preference'});
+        await p.keyboard.down('w');
+      }else{
+        await p.mouse.move(490,295);
+        await p.mouse.down();
       }
-      times.sort((a,b)=>a-b);
-      const mean=times.reduce((a,b)=>a+b)/times.length;
-      return {width:canvas.width,meanMs:mean,medianMs:times[30],p90Ms:times[54],fps:1000/mean};
-    },walk);
-    assert.deepEqual(errors,[]);
-    console.log(file,garden?"Jardins":"Salon",report);
+      const report=await p.evaluate(async(walk)=>{
+        const canvas=document.querySelector('#tour canvas');
+        const tour=document.querySelector('#tour');
+        const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+        const times=[];
+        let last=await frame();
+        for(let j=0;j<135;j++){
+          if(!walk) tour.dispatchEvent(new PointerEvent('pointermove',{
+            clientX:490+100*Math.sin(j*.2),clientY:295
+          }));
+          const now=await frame();
+          if(j>=15) times.push(now-last);
+          if(!walk && (canvas.width!==960 || canvas.height!==600)) throw Error('Unexpected canvas size');
+          last=now;
+        }
+        times.sort((a,b)=>a-b);
+        const mean=times.reduce((a,b)=>a+b)/times.length;
+        return {width:canvas.width,meanMs:mean,medianMs:times[60],p90Ms:times[108],fps:1000/mean};
+      },walk);
+      assert.deepEqual(errors,[]);
+      if(walk) await p.keyboard.up('w');
+      else await p.mouse.up();
+      console.log(file,room,Math.round(report.fps*10)/10,'fps',report.width,'px',report.p90Ms.toFixed(1),'ms p90');
+    }
   } finally {await p.close();}
 }
 (async()=>{
   const browser=await chromium.launch({channel:'chrome'});
   try {
-    const files=process.argv.slice(2).filter(x=>x!=='--walk');
-    for(const file of files.length?files:['Solena.html']) for(const garden of [false,true]) await measure(browser,file,garden);
+    const files=process.argv.slice(2).filter(x=>!x.startsWith('--'));
+    for(const file of files.length?files:['Solena.html']) await measure(browser,file);
   } finally {await browser.close();}
 })();

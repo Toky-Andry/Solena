@@ -36,7 +36,11 @@ Pour régénérer le profil des balcons et les coussins du canapé, lancez `blen
 
 Le relief proche, la route et les places de stationnement sont modélisés dans `estate.js`. Le fond montagneux utilise [Alps Field](https://polyhaven.com/a/alps_field). La forêt combine trois vues de [Tree Small 02](https://polyhaven.com/a/tree_small_02) calculées dans Blender et répétées à différentes échelles. Ces deux ressources Poly Haven sont sous licence CC0. Le nombre de vues affichées varie avec l’altitude. Les plantations proches sont regroupées par zone pour écarter celles hors champ.
 
+Les palmes sont construites foliole par foliole. Le navigateur réutilise la carte des ombres pendant les déplacements et la recalcule quand la zone éclairée change. Dans chaque massif, le moteur conserve le maillage original à moins de quatre mètres et utilise deux niveaux simplifiés au-delà de quatre et douze mètres. Ces ajustements de rendu concernent le navigateur et la version hors connexion.
+
 ## Crédits
+
+La simplification utilise meshoptimizer inclus dans Three.js, sous [licence MIT](./MESHOPT-LICENSE.txt).
 
 Certains modèles glTF et une partie des textures proviennent de [Poly Haven](https://polyhaven.com/license) sous licence CC0. Les nouveaux modèles sont le [fauteuil](https://polyhaven.com/a/mid_century_lounge_chair), la [table d’appoint](https://polyhaven.com/a/side_table_01), les [suspensions](https://polyhaven.com/a/modern_ceiling_lamp_01), le [canapé](https://polyhaven.com/a/sofa_03) et la [plante en pot](https://polyhaven.com/a/potted_plant_02). Les textures ont été compressées et le gravier de la plante a été remplacé par une surface simple. Le moteur [Three.js](https://threejs.org/) est distribué sous [licence MIT](./THREE-LICENSE.txt).
 
@@ -74,4 +78,4 @@ npm run offline
 npm run build
 ```
 
-Pour mesurer la rotation dans le salon et les jardins, exécutez `node architecture/benchmark.cjs Solena.html`. Ce test Chrome chronomètre 60 intervalles après 15 images de chauffe, à 960 × 600 pixels sans résolution adaptative. Vous pouvez passer plusieurs fichiers HTML en arguments pour comparer les versions sur la même machine. Ajoutez `--walk` pour mesurer la marche avec la résolution adaptative. La largeur du rendu en fin de mesure est indiquée dans le rapport.
+Pour mesurer la rotation dans le salon et les jardins, exécutez `node architecture/benchmark.cjs Solena.html`. Ce test Chrome chronomètre 120 intervalles après 15 images de chauffe, à 960 × 600 pixels sans résolution adaptative. Vous pouvez passer plusieurs fichiers HTML en arguments pour comparer les versions sur la même machine. Ajoutez `--walk` pour mesurer la marche avec la résolution adaptative. L’option `--all` inclut les neuf destinations. Le rapport indique la largeur finale du rendu et le 90e centile des intervalles entre images. Une commande de test sur le serveur local est `node architecture/benchmark.cjs --walk --all http://127.0.0.1:3014/`.

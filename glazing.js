@@ -7,7 +7,7 @@ export function glazing(interior=null) {
   const rail=!interior;
   return new T.ShaderMaterial({
     uniforms:{sky:{value:alps},room:{value:interior || alps}},
-    transparent:rail,depthWrite:!rail,side:rail?T.DoubleSide:T.FrontSide,
+    forceSinglePass:true,transparent:rail,depthWrite:!rail,side:rail?T.DoubleSide:T.FrontSide,
     vertexShader:`varying vec3 point;
       varying vec3 face;
       varying vec2 coord;
@@ -36,8 +36,11 @@ varying vec3 point;
           gl_FragColor=vec4(reflection,.078+.68*grazing);
         `:`
           vec3 interior=texture2D(room,coord).rgb;
-          float shade=smoothstep(0.,.38,1.-coord.y);
-          vec3 color=mix(interior*(.56+.73*shade),reflection,.19+.57*grazing);
+          float shade=smoothstep(0.,.54,1.-coord.y);
+          float edge=min(coord.x,1.-coord.x);
+          float reveal=.71+.29*smoothstep(0.,.088,edge);
+          reflection*=mix(vec3(.46,.41,.36),vec3(.91,.98,1.),shade);
+          vec3 color=reveal*mix(interior*(.43+.77*shade),reflection,.26+.57*grazing);
           gl_FragColor=vec4(color,1.);
         `}
         #include <colorspace_fragment>

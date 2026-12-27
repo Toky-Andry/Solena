@@ -5,8 +5,8 @@ const [leaves,bark]=await Promise.all(['leaves','bark'].map(surface));
 leaves.anisotropy=1;
 const trunk=mat(0xfff3dd,bark);
 const leaf=new T.MeshStandardMaterial({map:leaves,side:T.DoubleSide,alphaTest:.32});
-leaf.color.multiplyScalar(1.65);
-leaf.emissive.setRGB(.021,.036,.008);
+leaf.color.multiplyScalar(1.47);
+leaf.emissive.setRGB(.009,.015,.003);
 const blade=new T.PlaneGeometry(1,.58,3,2);
 const {position,uv}=blade.attributes;
 for(let i=0;i<position.count;i++) {
@@ -32,8 +32,8 @@ export function grove(group,sites) {
     shadow(group,x,z,5,4,.78);
     for(let i=0;i<9;i++) {
       const a=i*2.4+x;
-      const radius=1.12+.46*Math.cos(i*52);
-      const joint=fork.clone().add(new T.Vector3(Math.cos(a)*radius,.92+i*.205,Math.sin(a)*radius));
+      const radius=1.18+.48*Math.cos(i*52+x);
+      const joint=fork.clone().add(new T.Vector3(Math.cos(a)*radius,1.04+i*(.237+.057*Math.sin(x)),Math.sin(a)*radius));
       limb(fork,joint,.083,.032);
       for(let j=0;j<6;j++) {
         const theta=a+.58*j-1.5;
@@ -56,7 +56,8 @@ export function grove(group,sites) {
   rows.forEach((row,i)=>{
     canopy.setMatrixAt(i,row);
     const tone=.5+.5*Math.sin(i*4.7+row.elements[12]);
-    canopy.setColorAt(i,new T.Color(.56+.49*tone,.75+.31*tone,.55+.43*tone));
+    const exposure=T.MathUtils.clamp(.22+.24*(row.elements[13]-2.35),.28,1.17);
+    canopy.setColorAt(i,new T.Color(.56+.49*tone,.75+.31*tone,.55+.43*tone).multiplyScalar(exposure));
   });
   breeze(leaf,.041);
   canopy.castShadow=canopy.receiveShadow=true;

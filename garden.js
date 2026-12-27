@@ -15,7 +15,7 @@ sofa.traverse(piece=>{
 });
 paving.color.multiplyScalar(2.35);
 const grounds=new T.Group();
-const planting=new T.Group();
+export const planting=new T.Group();
 const shadeStructure=new T.Group();
 export const gardens=new T.Group();
 gardens.add(grounds,planting,shadeStructure);
@@ -231,7 +231,7 @@ function sectors(items,point){
   const groups=new Map();
   for(const item of items){
     const [x,z]=point(item);
-    const key=Math.floor(x/17)+','+Math.floor(z/17);
+    const key=Math.floor(x/9)+','+Math.floor(z/9);
     if(!groups.has(key)) groups.set(key,[]);
     groups.get(key).push(item);
   }

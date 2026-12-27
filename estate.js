@@ -134,6 +134,29 @@ for(let i=0;i<2100;i++){
   const h=7+random()*11+4*Math.cos(x*.22);
   tree(x,z,h);
 }
+// Scatter an irregular understory beyond the paths, leaving the driveway clear.
+const thicket=new T.Group();
+const understory=new T.MeshBasicMaterial({map:top,side:T.DoubleSide,alphaTest:.41,vertexColors:true});
+const spray=new T.PlaneGeometry(1,1);
+spray.setAttribute('color',new T.Float32BufferAttribute([
+  .95,1.19,.79, .82,1.11,.7, .21,.34,.16, .26,.39,.16
+],3));
+for(const {x,z,h} of trees){
+  if(h<6 || Math.hypot(x,z)>78) continue;
+  for(let j=0;j<6;j++){
+    const px=x+random()*7-3.5,pz=z+random()*7-3.5;
+    if(Math.abs(px)<35 && Math.abs(pz)<25 || Math.abs(road(px)-pz)<6 ||
+       (Math.abs(px)<36 && pz>23 && pz<57)) continue;
+    const size=.85+random()**2*3.4, angle=random()*Math.PI;
+    for(const a of [angle,angle+Math.PI/2]){
+      const bush=part(thicket,spray,understory,px,height(px,pz)+size*.24,pz);
+      bush.scale.set(size*1.4,size,1);
+      bush.rotation.set(-.26,a,0,'YXZ');
+    }
+  }
+}
+batch(thicket);
+site.add(thicket);
 // Front-to-back coverage reduces fragment shading behind the nearest trees.
 trees.sort((a,b)=>a.x*a.x+a.z*a.z-b.x*b.x-b.z*b.z);
 const layers=[];
@@ -152,13 +175,15 @@ for(const [i,map] of [front,side,top].entries()){
   const obj=new T.Object3D();
   trees.forEach(({x,z,h,y,angle,hue},j)=>{
     obj.rotation.set(i===2?-Math.PI/2:0,angle+(i===1?Math.PI/2:0),0,'YXZ');
-    obj.scale.setScalar(h*1.36);
+    const width=h*(1.07+.57*hue);
+    obj.scale.set(width,i===2?width:h*1.36,1);
     obj.position.set(x,y+h*(i===2?.703:.482),z);
     obj.updateMatrix();
     mesh.setMatrixAt(j,obj.matrix);
-    mesh.setColorAt(j,new T.Color(.7+hue*.48,.84+hue*.34,.57+.41*hue));
+    mesh.setColorAt(j,new T.Color(.54+hue*.75,.76+hue*.54,.51+.28*(1-hue)));
   });
   mesh.renderOrder=80+i;
+  mesh.castShadow=i===0;
   layers.push(mesh);
   site.add(mesh);
 }
