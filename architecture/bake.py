@@ -54,6 +54,7 @@ def light(block):
     p=block[:,:3]+n*.004
     sky=np.zeros(len(p),np.float32)
     ambient=sky.copy()
+    contact=sky.copy()
     count=40
     for i in range(count):
         y=(i+.5)*2/count-1
@@ -61,6 +62,7 @@ def light(block):
         d=unit(n+np.array([radius*np.cos(i*2.4),y,radius*np.sin(i*2.4)],np.float32))
         dist=rays(p,d)
         sky+=(dist>18)
+        contact+=np.exp(-dist*5.5)
         ambient+=1-np.exp(-dist*2)
     sky/=count
     ambient/=count
@@ -111,14 +113,18 @@ def light(block):
         bulb((-1.48,1.83,z),.43,2)
         bulb((-1.29,.19,z),.14,1.1,soft=.08)
     bulb((-6.11,1.46,1.08),.85,2.7)
-    return rgb
+    return rgb,contact/count
 points=surface[used]
 result=np.zeros((size,size,3),np.float32)
 values=[]
 for i in range(0,len(points),120000):
     print(i,flush=True)
     values.append(light(points[i:i+120000]))
-result[used]=np.concatenate(values)
+lighting,contact=zip(*values)
+result[used]=np.concatenate(lighting)
+mask=np.zeros((size,size),np.float32)
+mask[used]=np.concatenate(contact)
+np.save(".tools/contact.npy",mask)
 
 nearest=distance_transform_edt(~used,return_distances=False,return_indices=True)
 # Diffuse radiosity via cosine-weighted secondary rays. At each hit,

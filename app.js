@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {world,base} from './model.js';
-import {groundLevel,gardenWalkable} from './garden.js';
-import {band,setFloor,focusLight} from './tower.js';
+import {groundLevel,gardenWalkable,gardens} from './garden.js';
+import {band,setFloor,focusLight,podium} from './tower.js';
 import {gardenStart,walkable,location,destinations,pathTo} from './paths.js';
 
 import {seconds} from './fountain.js';
@@ -139,8 +139,35 @@ function animatePool(now) {
   if(!flight && !drag && !keys.size && now-poolFrame>41) draw();
   schedulePool();
 }
+// Only step down after sustained slow frames. Keep CSS coordinates, camera
+// projection and hit testing independent of the drawing buffer resolution.
+let fullRatio=1, slowFrames=0, lastMotion=0, restoreTimer=0;
+function resolution(now) {
+  if(reduced.matches || !(flight || drag || keys.size)) {
+    slowFrames=0;
+    lastMotion=0;
+    if(renderer.getPixelRatio()!==fullRatio) renderer.setPixelRatio(fullRatio);
+    return;
+  }
+  const elapsed=now-lastMotion;
+  lastMotion=now;
+  if(elapsed>110) slowFrames=0;
+  else if(elapsed>23) slowFrames++;
+  else if(elapsed>0) slowFrames=Math.max(0,slowFrames-1);
+  if(slowFrames>=5 && renderer.getPixelRatio()===fullRatio) renderer.setPixelRatio(fullRatio*.79);
+  if(renderer.getPixelRatio()!==fullRatio){
+    clearTimeout(restoreTimer);
+    restoreTimer=setTimeout(()=>{
+      if(flight || keys.size || renderer.getPixelRatio()===fullRatio) return;
+      renderer.setPixelRatio(fullRatio);
+      slowFrames=0;
+      draw();
+    },170);
+  }
+}
 function draw() {
   poolFrame=performance.now();
+  resolution(poolFrame);
   if(!reduced.matches) seconds.value=poolFrame*.001;
   const w=innerWidth,h=innerHeight;
   camera.position.set(pose.x,pose.y,pose.z);
@@ -148,11 +175,16 @@ function draw() {
   camera.fov=pose.fov;
   camera.setViewOffset(w,h,w*pose.shift,h*pose.lift,w,h);
   lighting(pose.z>18 || Math.abs(pose.x)>11.6 || pose.y<4.7);
+  // From the upper apartments the continuous balcony slab completely
+  // masks the site at ground level. Restore it before crossing the sill.
+  const interior=pose.y>31 && Math.abs(pose.z)<4.8 && Math.abs(pose.x)<7.4;
+  gardens.visible=podium.visible=!interior;
   renderer.render(world,camera);
   if(!flight) room ? positionPoints() : positionFloors();
 }
 function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,1900/innerWidth));
+  fullRatio=Math.min(devicePixelRatio,1.6,1900/innerWidth);
+  renderer.setPixelRatio(fullRatio);
   renderer.setSize(innerWidth,innerHeight);
   if(!room) pose=outside();
   draw();
@@ -443,6 +475,7 @@ status.textContent='';
 main.setAttribute('aria-busy','false');
 return () => {
   events.abort();
+  clearTimeout(restoreTimer);
   keys.clear();
   flight=null;
   cancelAnimationFrame(poolRequest);

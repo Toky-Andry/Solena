@@ -48,7 +48,7 @@ export function addReflections(shader,texture,mode) {
   const reflection=mode==='screen' ? `
     vec3 ray=reflect(normalize(vViewPosition*-1.),normal);
     vec3 image=sampleRoom(localPoint,inverseTransformDirection(ray,viewMatrix),1.2);
-    outgoingLight=outgoingLight*.42+image*vec3(.055,.082,.13);
+    outgoingLight=outgoingLight*.42+image*vec3(.031,.042,.062);
   ` : `
     vec3 ray=reflect(-normalize(vViewPosition),normal);
     float grazing=pow(1.-abs(dot(normal,normalize(vViewPosition))),4.);

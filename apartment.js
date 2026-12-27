@@ -4,7 +4,7 @@ import {counterChair,nightstand,tableLamp as lamp} from './furniture';
 import * as T from 'three';
 import {unwrap,lightApartment} from './lighting.js';
 import {curtain,cushion,bedspread} from './textiles.js';
-import {onyx,elm,denim,painting,carpet,surface,flat,box,oval,tube,part,rod,mat,plain,wood,oak,stone,marble,brass,black,linen,light,glass,fabric,tile,batch,illuminate,canvasMap} from './model.js';
+import {onyx,elm,denim,painting,carpet,surface,flat,box,oval,tube,part,rod,mat,plain,wood,oak,stone,marble,brass,black,linen,light,glass,fabric,tile,batch,shadow,canvasMap} from './model.js';
 
 import {model,finish,furnish} from './library.js';
 
@@ -18,7 +18,7 @@ const [armchair,sideTable,pendant,alocasia,coffeeTable,terraceSofa,houseplant,fl
 
 pendant.traverse(piece=>{
   if(piece.isMesh && piece.material.name.endsWith('_glass')) {
-    piece.material.emissive.setRGB(.84,.54,.26);
+    piece.material.emissive.setRGB(.58,.38,.2);
   }
 });
 // The optimized GLB omits the gravel mesh. Use a recessed soil disc.
@@ -41,6 +41,20 @@ const oakWall = mat(0xf7dfca,tile(elm,2,1));
 const porcelain = mat(0xfffafa,null,.18);
 const mirror = mat(0x93abba,null,.08,.25);
 const white = plain(0xfff8e0);
+// Frosted globes lose brightness at the silhouette. Keep this independent
+// of the diffuse atlas: these are sources, not shaded surfaces.
+const opal=plain(0xfff6e9);
+opal.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 globeNormal;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>','#include <begin_vertex>\nglobeNormal=normalMatrix*normal;'
+  );
+  shader.fragmentShader='varying vec3 globeNormal;\n'+shader.fragmentShader.replace(
+    '#include <opaque_fragment>',`
+      vec3 n=normalize(globeNormal);
+      outgoingLight*=.39+.45*abs(n.z)-.14*n.y;
+      #include <opaque_fragment>`
+  );
+};
 
 const rug = mat(0xfff9f2,carpet,.95);
 const bathStone = mat(0xfff8f3,tile(onyx,1.5,1),.24);
@@ -66,7 +80,7 @@ cove(4.54,2.35,5,4.5);
 cove(-4.65,-2.6,4.9,4);
 cove(0,-2.6,3.4,4);
 cove(4.7,-2.6,4.85,4);
-for(const [x,z] of [[-2.95,2.18],[4.7,2.45],[0,-2.7],[-4.55,-2.6],[4.65,-2.7]]) illuminate(x,2.15,z,1.25);
+
 for(const x of [-7.1,-2.65,2.25,5.34]) curtain(x,-4.78);
 for(const x of [-7.22,-6.7,6.23,6.77]) curtain(x,4.85);
 function vase(x,y,z,s,m=stone) {
@@ -170,12 +184,12 @@ for(let j=0;j<13;j++) {
   const a = j*2.4, reach=.46+.34*Math.sin(j*13);
   const end = [-2.88+reach*Math.cos(a),2.33+.21*Math.sin(j*5),2.42+reach*Math.sin(a)];
   line(brass,[-2.88,2.31,2.42],end,.017);
-  ball(white,...end,.071);
+  ball(opal,...end,.071);
   ball(brass,end[0],end[1]+.068,end[2],.033,.02,.033);
   if(j%2===0) {
     const tip=[end[0]+.17*Math.sin(a),end[1]-.18,end[2]+.14*Math.cos(a)];
     line(brass,end,tip,.009);
-    ball(white,...tip,.056);
+    ball(opal,...tip,.056);
   }
 }
 function turned(material,x,y,z,profile) {
@@ -395,6 +409,25 @@ for(const x of [-1.86,1.86]) b(light,x,2.76,-2.63,.019,.019,4.41);
 unwrap(flat);
 batch(flat,true);
 await lightApartment(flat,surface);
+// Soft grounding beneath the movable pieces on top of the rug and stone.
+const contacts=new T.Group();
+shadow(contacts,0,-4.04,2.72,1.49,.016);
+shadow(contacts,-2.86,2.4,2.29,2.08,.047);
+shadow(contacts,-4.46,2.45,1.88,4.22,.047);
+for(const z of [1.58,3.18]) shadow(contacts,-1.28,z,1.42,1.36,.047);
+for(const z of [1.61,2.51,3.41]) {
+  shadow(contacts,3.27,z,1.18,1.15,.016);
+  for(const x of [-.21,.21]) for(const dz of [-.205,.205])
+    shadow(contacts,3.27+x,z+dz,.19,.17,.017);
+}
+for(const side of [-1,1]) {
+  shadow(contacts,side*6.03,-2.66,3.57,3.89,.047);
+  for(const z of [-4.23,-1.09]) shadow(contacts,side*6.61,z,1.16,1.06,.047);
+}
+batch(contacts);
+contacts.children[0].material=contacts.children[0].material.clone();
+contacts.children[0].material.opacity=.68;
+flat.add(contacts);
 
 const halo=canvasMap(128,(ctx,s)=>{
   const gradient=ctx.createRadialGradient(64,64,0,64,64,64);
@@ -415,12 +448,12 @@ function glow(x,y,z,width,height,intensity) {
 }
 for(let j=0;j<13;j++) {
   const a=j*2.4, reach=.46+.34*Math.sin(j*13);
-  glow(-2.88+reach*Math.cos(a),2.33+.21*Math.sin(j*5),2.42+reach*Math.sin(a),.67,.67,.39);
+  glow(-2.88+reach*Math.cos(a),2.33+.21*Math.sin(j*5),2.42+reach*Math.sin(a),.62,.62,.19);
 }
 for(const side of [-1,1]) {
-  for(const z of [-4.23,-1.09]) glow(6.61*side,1.11,z,1.56,1.38,.61);
+  for(const z of [-4.23,-1.09]) glow(6.61*side,1.11,z,1.56,1.38,.36);
 }
-for(const z of [1.61,2.51,3.41]) glow(4.27,2.205,z,1.04,.86,.51);
+for(const z of [1.61,2.51,3.41]) glow(4.27,2.205,z,1.04,.86,.23);
 glow(-.4,.788,-3.79,.24,.33,.66);
 glow(-.46,.788,-3.94,.23,.31,.63);
 glow(-6.08,1.45,1.08,1.52,1.1,.65);

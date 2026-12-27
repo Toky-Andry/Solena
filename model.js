@@ -170,7 +170,8 @@ const sky = new T.Mesh(new T.SphereGeometry(420,64,32),new T.ShaderMaterial({
     }`
 }));
 sky.frustumCulled = false;
-sky.renderOrder = -5;
+// Shade the horizon only where opaque geometry left the depth buffer empty.
+sky.renderOrder = 1000;
 world.add(sky);
 world.add(new T.HemisphereLight(0xfff5ed,0xf6d4bb,1.33));
 export const sun = new T.DirectionalLight(0xffe3bd,2.25);
@@ -180,8 +181,3 @@ sun.shadow.mapSize.set(2048,2048);
 sun.shadow.normalBias = .015;
 sun.shadow.bias = -.00018;
 world.add(sun,sun.target);
-export function illuminate(x,y,z,power,color=0xffc17a,distance=7) {
-  const lamp = new T.PointLight(color,power,distance,2);
-  lamp.position.set(x,y,z);
-  flat.add(lamp);
-}

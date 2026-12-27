@@ -40,7 +40,7 @@ Certains modèles glTF et une partie des textures proviennent de [Poly Haven](ht
 
 Le [fichier Blender](architecture/Solena.blend) inclut la tour, le hall, les jardins, le mobilier et six caméras. Ouvrez la scène **Résidence** pour le rendu Cycles. La scène **Étage type • édition** donne accès aux objets de l’appartement à l’échelle métrique. La tour utilise des collections liées. Seul le dixième étage affiche son mobilier dans la vue de travail pour alléger la scène.
 
-Le site charge les éléments Blender dans `assets/architecture.glb`, `assets/facade.glb` et `assets/portico.glb`. Il conserve le changement d’étage, les baies animées, les meubles et les jardins interactifs dans Three.js. Le site et le fichier Blender ont des éclairages distincts. Pour le web, le calcul hors ligne utilise Embree, deux rebonds diffus et cinq captures de réflexion. Il n’est pas nécessaire d’installer Blender pour visiter le site.
+Le site charge les éléments Blender dans `assets/architecture.glb`, `assets/facade.glb` et `assets/portico.glb`. Il conserve le changement d’étage, les baies animées, les meubles et les jardins interactifs dans Three.js. Pour le web, Cycles calcule une carte de lumière diffuse sur les triangles de la visite. Embree complète cette carte avec deux rebonds diffus, les sources d’appoint et les ombres de contact. Le navigateur réutilise la texture composée et cinq captures de réflexion. Le soleil reste dynamique. La résolution peut baisser pendant un déplacement lent à afficher, puis revient à sa valeur initiale à l’arrêt. Il n’est pas nécessaire d’installer Blender pour visiter le site.
 
 ### Régénérer le modèle et les textures
 
@@ -59,11 +59,15 @@ Lancez ensuite ces étapes dans l’ordre. La première exporte les murs et leur
 blender -b --factory-startup --python-exit-code 1 --python architecture/residence.py
 node architecture/export.cjs
 python architecture/bake.py
-node architecture/lightmap.cjs
-node architecture/probes.cjs
 node architecture/furniture.cjs
 node architecture/furniture.cjs --garden
 blender -b --factory-startup --python-exit-code 1 --python architecture/residence.py -- assemble
+blender -b architecture/Solena.blend --python-exit-code 1 --python architecture/cycles.py
+python architecture/compose.py
+node architecture/lightmap.cjs
+node architecture/probes.cjs
 npm run offline
 npm run build
 ```
+
+Pour mesurer la rotation dans le salon, exécutez `node architecture/benchmark.cjs Solena.html`. Ce test Chrome chronomètre 60 intervalles après 15 images de chauffe, à 960 × 600 pixels sans résolution adaptative. Vous pouvez passer plusieurs fichiers HTML en arguments pour comparer les versions sur la même machine.

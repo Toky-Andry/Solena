@@ -1,0 +1,51 @@
+// Measure actual animation-frame intervals while rotating in the salon.
+// Reduced motion skips scripted travel and keeps resolution fixed.
+const {chromium}=require('../.tools/node_modules/playwright');
+const {pathToFileURL}=require('node:url');
+const assert=require('node:assert/strict');
+
+async function measure(browser,file) {
+  const p=await browser.newPage({viewport:{width:960,height:600},reducedMotion:'reduce'});
+  try {
+    const errors=[];
+    p.on('pageerror',e=>errors.push(e.message));
+    p.on('console',m=>{if(m.type()==='error') errors.push(m.text().slice(0,300));});
+    await p.goto(pathToFileURL(file).href);
+    await p.waitForSelector('#levels button');
+    await p.click('#enter');
+    await p.waitForSelector('main:not(.moving)');
+    await p.locator('nav button').nth(2).click();
+    await p.waitForSelector('main:not(.moving)');
+    assert.equal(await p.locator('#room').textContent(),'Salon');
+    await p.mouse.move(490,295);
+    await p.mouse.down();
+    const report=await p.evaluate(async()=>{
+      const canvas=document.querySelector('#tour canvas');
+      const tour=document.querySelector('#tour');
+      const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+      const times=[];
+      let last=await frame();
+      for(let j=0;j<75;j++){
+        tour.dispatchEvent(new PointerEvent('pointermove',{
+          clientX:490+100*Math.sin(j*.2),clientY:295
+        }));
+        const now=await frame();
+        if(j>=15) times.push(now-last);
+        if(canvas.width!==960 || canvas.height!==600) throw Error('Unexpected canvas size');
+        last=now;
+      }
+      times.sort((a,b)=>a-b);
+      const mean=times.reduce((a,b)=>a+b)/times.length;
+      return {meanMs:mean,medianMs:times[30],p90Ms:times[54],fps:1000/mean};
+    });
+    assert.deepEqual(errors,[]);
+    console.log(file,report);
+  } finally {await p.close();}
+}
+(async()=>{
+  const browser=await chromium.launch({channel:'chrome'});
+  try {
+    const files=process.argv.slice(2);
+    for(const file of files.length?files:['Solena.html']) await measure(browser,file);
+  } finally {await browser.close();}
+})();

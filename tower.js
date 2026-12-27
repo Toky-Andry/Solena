@@ -6,7 +6,7 @@ import {model} from './library.js';
 import {glazing,windows} from './glazing.js';
 const glass=glazing();
 const champagne=plain(0xffca80);
-const podium = new T.Group();
+export const podium = new T.Group();
 const structure = new T.Group();
 world.add(podium,structure);
 const ivory = mat(0xfff7ea);

@@ -101,7 +101,7 @@ export async function lightApartment(group,texture) {
     if(!mesh.material?.isMeshStandardMaterial) continue;
     const material=mesh.material=mesh.material.clone();
     material.lightMap=lighting;
-    material.lightMapIntensity=4*Math.PI;
+    material.lightMapIntensity=3.25*Math.PI;
     const mode=material.metalness===.25?'mirror':material.roughness<.48?'polished':'matte';
     const woven=material.name==='woven';
     material.customProgramCacheKey=()=>woven?'woven':mode;
@@ -123,12 +123,15 @@ export async function lightApartment(group,texture) {
           vec3 thread=texture2D(map,p.zy).rgb*weight.x
                      +texture2D(map,p.xz).rgb*weight.y
                      +texture2D(map,p.xy).rgb*weight.z;
-          diffuseColor.rgb*=mix(thread,vec3(.033,.075,.17),.55);
+          diffuseColor.rgb*=mix(thread,vec3(.032,.05,.082),.39);
         `);
       }
       if(mode!=='matte') addReflections(shader,probes,mode);
       // Smooth the highlight shoulder so white ceramics keep their detail.
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        outgoingLight=max(vec3(0.),outgoingLight-.52*reflectedLight.directDiffuse);
+        float luminance=dot(outgoingLight,vec3(.2126,.7152,.0722));
+        outgoingLight*=.81*(1.-.41/(1.+24.*luminance));
         vec3 above=max(outgoingLight-vec3(.72),vec3(0.));
         outgoingLight=min(outgoingLight,vec3(.72))+.28*above/(.28+above);
         #include <opaque_fragment>`);

@@ -16,7 +16,9 @@ paving.color.multiplyScalar(2.35);
 const grounds=new T.Group();
 const planting=new T.Group();
 const shadeStructure=new T.Group();
-world.add(grounds,planting,shadeStructure);
+export const gardens=new T.Group();
+gardens.add(grounds,planting,shadeStructure);
+world.add(gardens);
 export const groundLevel=.79;
 export const gardenObstacles=[];
 function block(x,z,w,d) {
