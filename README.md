@@ -35,3 +35,35 @@ Pour régénérer le profil des balcons et les coussins du canapé, lancez `blen
 ## Crédits
 
 Certains modèles glTF et une partie des textures proviennent de [Poly Haven](https://polyhaven.com/license) sous licence CC0. Les nouveaux modèles sont le [fauteuil](https://polyhaven.com/a/mid_century_lounge_chair), la [table d’appoint](https://polyhaven.com/a/side_table_01), les [suspensions](https://polyhaven.com/a/modern_ceiling_lamp_01), le [canapé](https://polyhaven.com/a/sofa_03) et la [plante en pot](https://polyhaven.com/a/potted_plant_02). Les textures ont été compressées et le gravier de la plante a été remplacé par une surface simple. Le moteur [Three.js](https://threejs.org/) est distribué sous [licence MIT](./THREE-LICENSE.txt).
+
+## Architecture Blender et éclairage
+
+Le [fichier Blender](architecture/Solena.blend) inclut la tour, le hall, les jardins, le mobilier et six caméras. Ouvrez la scène **Résidence** pour le rendu Cycles. La scène **Étage type • édition** donne accès aux objets de l’appartement à l’échelle métrique. La tour utilise des collections liées. Seul le dixième étage affiche son mobilier dans la vue de travail pour alléger la scène.
+
+Le site charge les éléments Blender dans `assets/architecture.glb`, `assets/facade.glb` et `assets/portico.glb`. Il conserve le changement d’étage, les baies animées, les meubles et les jardins interactifs dans Three.js. Le site et le fichier Blender ont des éclairages distincts. Pour le web, le calcul hors ligne utilise Embree, deux rebonds diffus et cinq captures de réflexion. Il n’est pas nécessaire d’installer Blender pour visiter le site.
+
+### Régénérer le modèle et les textures
+
+La géométrie paramétrique est définie dans `architecture/residence.py`. Une modification manuelle du fichier Blender n’est pas répercutée automatiquement dans le navigateur. Les commandes suivantes reconstruisent les fichiers générés, y compris le fichier Blender. Conservez séparément vos modifications manuelles avant de les lancer.
+
+Depuis la racine, avec Blender 4.5, Chrome et les dépendances du projet installées, préparez les outils de calcul.
+
+```sh
+npm install --prefix .tools playwright@1.66.1 sharp@0.35.6
+python -m pip install --target .tools/bake numpy scipy embreex
+```
+
+Lancez ensuite ces étapes dans l’ordre. La première exporte les murs et leurs limites de déplacement à partir des mêmes dimensions.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python architecture/residence.py
+node architecture/export.cjs
+python architecture/bake.py
+node architecture/lightmap.cjs
+node architecture/probes.cjs
+node architecture/furniture.cjs
+node architecture/furniture.cjs --garden
+blender -b --factory-startup --python-exit-code 1 --python architecture/residence.py -- assemble
+npm run offline
+npm run build
+```

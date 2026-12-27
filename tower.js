@@ -1,3 +1,4 @@
+import {architecture} from './architecture/materials.js';
 import * as T from 'three';
 import {world, flat, base, height, sun, box, oval, tube, part, mat, plain, light, black, stone, batch, canvasMap, shadow, surface} from './model.js';
 
@@ -74,6 +75,15 @@ balcony.traverse(piece=>{
   for(let n=1;n<=14;n++) stack.setMatrixAt(n-1,slabMatrix(n));
   world.add(stack);
 });
+const facade=new T.Group();
+await architecture(facade,'facade');
+batch(facade);
+for(const {geometry,material} of facade.children) {
+  const repeated=new T.InstancedMesh(geometry,material,14);
+  for(let n=1;n<=14;n++) repeated.setMatrixAt(n-1,new T.Matrix4().makeTranslation(0,base(n),0));
+  world.add(repeated);
+}
+await architecture(podium,'portico');
 const skins = [];
 for (let n=1;n<=14;n++) {
   const y = base(n);
@@ -102,7 +112,7 @@ for (let n=1;n<=14;n++) {
     }
     box(structure,trim,0,y+.046,dir*7.32,15.5,.084,.075);
     box(structure,trim,dir*9.57,y+.046,0,.074,.084,10.8);
-    for(let j=0;j<7;j++) box(skin,trim,dir*7.65,1.5,dir*(3.31+j*.124),.17,2.98,.058);
+
   }
   batch(skin);
   for (const dir of [-1,1]) {
@@ -121,7 +131,7 @@ for (let n=1;n<=14;n++) {
       }
       const corner = new T.CylinderGeometry(1.9,1.9,1.08,12,1,true,Math.atan2(side,dir)-Math.PI/4,Math.PI/2);
       part(structure,corner,glass,x,y+.55,z);
-      box(structure,ivory,side*7.65,y+1.5,dir*4.7,.36,3,.36);
+
     }
     const x = dir*(8.4+.4*Math.sin(n));
     const z = dir*Math.cos(n)*4;
@@ -142,7 +152,7 @@ plate(structure,ivory,20,15.6,base(15)-.37,.47,2.2);
 plate(structure,frame,12,9,base(15),1.25,1.6);
 plate(structure,ivory,14,10,base(15)+1.25,.22,1.6);
 plate(structure,champagne,13.6,9.7,base(15)+1.19,.06,1.6);
-for(let i=0;i<24;i++) box(structure,trim,i*.45-5.2,base(15)+.61,4.53,.115,1.19,.15);
+
 batch(structure);
 
 const bark=mat(0xcdb599,await surface('bark'));
@@ -185,13 +195,13 @@ for (let i=-6;i<=6;i++) {
   groundLight(i*1.85,.763,8.44,4.4,7.6);
   uplight(podium,i*1.85,1.41,8.33,3,3.2);
   uplight(podium,i*1.85,3.53,8.33,2.9,1.5);
-  box(podium,trim,i*1.85,2.36,8,.34,3.4,.46);
-  box(podium,light,i*1.85,2.36,8.24,.045,3.4,.03);
+
+
 }
 for (const dir of [-1,1]) {
   for(let i=-4;i<=4;i++) {
-    box(podium,trim,dir*10.5,2.36,i*1.9,.42,3.4,.33);
-    box(podium,light,dir*10.725,2.36,i*1.9,.045,3.4,.07);
+
+
     groundLight(dir*10.8,.77,i*1.9,7.4,5);
     uplight(podium,dir*10.9,1.68,i*1.9,3.9,3.3,dir*Math.PI/2);
   }

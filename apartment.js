@@ -1,3 +1,5 @@
+import {architecture} from './architecture/materials.js';
+import colliders from './architecture/colliders.json';
 import {counterChair,nightstand,tableLamp as lamp} from './furniture';
 import * as T from 'three';
 import {unwrap,lightApartment} from './lighting.js';
@@ -35,11 +37,11 @@ const slate = mat(0xc6ddff,tile(denim,2,2));
 const rust = mat(0xc16c3d,fabric);
 const velvet = mat(0xffffff,tile(denim,2,2));
 const oakWall = mat(0xf7dfca,tile(elm,2,1));
-const grout = mat(0xa39687);
+
 const porcelain = mat(0xfffafa,null,.18);
 const mirror = mat(0x93abba,null,.08,.25);
 const white = plain(0xfff8e0);
-const floor = mat(0xfff8ed,onyx,.18);
+
 const rug = mat(0xfff9f2,carpet,.95);
 const bathStone = mat(0xfff8f3,tile(onyx,1.5,1),.24);
 
@@ -47,28 +49,10 @@ export const obstacles = [];
 function solid(x,z,w,d) {
   obstacles.push([x-w/2,x+w/2,z-d/2,z+d/2]);
 }
-function wall(m,x,z,w,d) {
-  b(m,x,1.5,z,w,3,d);
-  solid(x,z,w,d);
-}
-function doorway(x) {
-  for(const side of [-1,1]) b(wood,x+side*.72,1.26,-.27,.065,2.52,.23);
-  b(wood,x,2.52,-.27,1.51,.075,.23);
-  b(ivory,x,2.775,-.27,1.5,.45,.18);
-}
-function windowFrame(x,z,w,side=false) {
-  const count = Math.ceil(w/1.7);
-  for(let i=0;i<=count;i++) {
-    const v = w*(i/count-.5);
-    b(black,x+(side?0:v),1.48,z+(side?v:0),.055,2.96,.055);
-  }
-  for(const y of [.055,2.92]) b(black,x,y,z,side?.08:w,.09,side?w:.08);
-}
+await architecture(flat,'architecture');
+for(const bounds of colliders) solid(...bounds);
 function cove(x,z,w,d) {
-  b(ivory,x,2.965,z,w,.06,d);
   for (const side of [-1,1]) {
-    b(light,x,2.935,z+side*d/2,w,.025,.042);
-    b(light,x+side*w/2,2.935,z,.042,.025,d);
     for(let i=-1;i<=1;i++) {
       const px=x+w*i*.34, pz=z+side*d*.4;
       drum(black,px,2.922,pz,.06,.028);
@@ -76,14 +60,6 @@ function cove(x,z,w,d) {
     }
   }
 }
-b(grout,0,.003,0,14.8,.006,10);
-for(let i=0;i<10;i++) for(let j=0;j<7;j++) {
-  const piece = b(floor,-6.66+i*1.48,.008,-5+(j+.5)*10/7,1.477,.009,10/7-.003);
-  if((i+j)%2) piece.rotation.y = Math.PI;
-}
-b(ivory,0,2.99,0,15,.04,10);
-b(mat(0xe5c9ac,tile(oak,8,1)),0,2.96,6.25,15,.065,2.5);
-for(let j=0;j<8;j++) b(black,0,2.92,5.05+j*.33,15,.015,.015);
 for(let j=-6;j<=6;j+=2) drum(light,j,2.91,6.2,.063,.024);
 cove(-2.94,2.35,7.9,4.5);
 cove(4.54,2.35,5,4.5);
@@ -91,42 +67,8 @@ cove(-4.65,-2.6,4.9,4);
 cove(0,-2.6,3.4,4);
 cove(4.7,-2.6,4.85,4);
 for(const [x,z] of [[-2.95,2.18],[4.7,2.45],[0,-2.7],[-4.55,-2.6],[4.65,-2.7]]) illuminate(x,2.15,z,1.25);
-wall(stone,-7.41,0,.16,10);
-wall(stone,7.41,0,.16,10);
-wall(oakWall,-1.93,-2.66,.16,4.75);
-wall(oakWall,2,-2.66,.16,4.75);
-for(const [left,right] of [[-7.4,-6.55],[-5.05,-.75],[.75,2.5],[4,7.4]]) {
-  wall(left===-5.05?oakWall:stone,(left+right)/2,-.27,right-left,.18);
-}
-for(const x of [-5.8,0,3.25]) doorway(x);
-for(const [x,w] of [[-6.8,1.2],[6.7,1.4]]) {
-  wall(wood,x,5,w,.13);
-}
-windowFrame(-4.09,-5,3.1);
-windowFrame(0,-5,2.52);
-windowFrame(4.35,-5,3.1);
-for(const [x,w] of [[-6.52,1.77],[-2.24,.61],[-1.58,.65],[1.73,.94],[2.5,.6],[6.65,1.5]]) {
-  wall(bathStone,x,-5,w,.16);
-}
 for(const x of [-7.1,-2.65,2.25,5.34]) curtain(x,-4.78);
 for(const x of [-7.22,-6.7,6.23,6.77]) curtain(x,4.85);
-for(const x of [-6.4,1.52,6.22]) {
-  b(black,x,1.5,5,.09,3,.18);
-  solid(x,5,.09,.18);
-}
-for (const x of [-6.86,6.86]) {
-  solid(x,5,.86,.025);
-}
-b(black,0,2.8,5,14.8,.15,.22);
-b(wood,0,2.91,5.06,14.8,.11,.26);
-for(const x of [-5.78,.93]) {
-  solid(x,5,1.16,.04);
-  for(const side of [-1,1]) b(black,x+side*.58,1.38,5,.064,2.75,.087);
-}
-for(let i=0;i<3;i++) b(black,0,.023,4.93+.072*i,14.8,.018,.024);
-b(wood,0,2.85,5.43,14.8,.15,.75);
-b(light,0,2.768,5.7,14.7,.01,.026);
-b(brass,0,.016,5,14.8,.012,.14);
 function vase(x,y,z,s,m=stone) {
   ball(m,x,y+.155*s,z,.135*s,.16*s,.135*s);
   drum(m,x,y+.3*s,z,.082*s,.12*s,.07*s);

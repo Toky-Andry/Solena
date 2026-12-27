@@ -14,6 +14,33 @@ export function unwrap(group) {
     geometry.setAttribute('uv1',lightUV);
     geometry.computeBoundingBox();
     const size=geometry.boundingBox.getSize(new T.Vector3()).multiply(mesh.scale);
+    // Material UVs may cross tile boundaries. Give the opposing faces
+    // separate charts so the sunny side of a wall cannot light its back.
+    if(source.userData.architecture) {
+      const {position,normal}=geometry.attributes;
+      const extent=size.toArray(),minimum=geometry.boundingBox.min.toArray();
+      const axes=[0,1,2].sort((a,b)=>extent[b]-extent[a]);
+      const thin=extent[axes[2]]<.055;
+      const byFace=new Map();
+      for(let i=0;i<position.count;i+=3) {
+        const n=[normal.getX(i),normal.getY(i),normal.getZ(i)];
+        const axis=thin?axes[2]:n.map(Math.abs).indexOf(Math.max(...n.map(Math.abs)));
+        const [a,b]=axes.filter(k=>k!==axis);
+        const id=2*axis+Number(n[axis]<0);
+        if(!byFace.has(id)) {
+          const chart={lightUV,width:extent[a],height:extent[b],indices:[]};
+          byFace.set(id,chart);
+          charts.push(chart);
+        }
+        const chart=byFace.get(id);
+        for(let k=i;k<i+3;k++) {
+          lightUV.setXY(k,(position.getComponent(k,a)-minimum[a])/extent[a],
+                          (position.getComponent(k,b)-minimum[b])/extent[b]);
+          chart.indices.push(k);
+        }
+      }
+      continue;
+    }
     const faces=geometry.groups.length?geometry.groups:[{start:0,count:lightUV.count}];
     faces.forEach(({start,count},index)=>{
       let width=size.x, height=size.y;
@@ -48,9 +75,11 @@ export function unwrap(group) {
       row=Math.max(row,chart.h+6);
     }
     if(y+row<=size) break;
+    if(density===12) throw Error("Atlas d’éclairage saturé");
   }
-  for(const {lightUV,start,count,w,h,x,y} of charts) {
-    for(let i=start;i<start+count;i++) {
+  for(const {lightUV,start,count,w,h,x,y,indices} of charts) {
+    for(let j=0;j<(indices?.length??count);j++) {
+      const i=indices?indices[j]:start+j;
       lightUV.setXY(i,(x+lightUV.getX(i)*w)/size,(y+lightUV.getY(i)*h)/size);
     }
   }
@@ -98,6 +127,12 @@ export async function lightApartment(group,texture) {
         `);
       }
       if(mode!=='matte') addReflections(shader,probes,mode);
+      // Smooth the highlight shoulder so white ceramics keep their detail.
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 above=max(outgoingLight-vec3(.72),vec3(0.));
+        outgoingLight=min(outgoingLight,vec3(.72))+.28*above/(.28+above);
+        #include <opaque_fragment>`);
+
     };
   }
 }
