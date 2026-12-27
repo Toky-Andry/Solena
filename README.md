@@ -32,9 +32,17 @@ Le démarrage en développement et la compilation copient les modèles et textur
 
 Pour régénérer le profil des balcons et les coussins du canapé, lancez `blender -b --factory-startup --python balcony.py` depuis la racine avec Blender 4.5. Une modification de la géométrie intérieure peut nécessiter de recalculer les textures d’éclairage avant de reconstruire le fichier autonome.
 
+## Chambres par étage
+
+Le sélecteur affiche le nom de l’ambiance de la suite. Les quatorze étages partagent le plan de 148 m² et les collisions. `interiors.js` modifie les têtes de lit, le linge de lit, les luminaires et les tableaux. La chambre secondaire utilise une autre palette de la même collection. Le navigateur réutilise une seule carte de lumière indirecte calculée avec Cycles (jusqu’à 40 échantillons et six rebonds diffus), ainsi que les reflets précalculés au dixième étage. Les variantes de décoration sont appliquées dans le navigateur.
+
 ## Domaine des Collines
 
-Le relief proche, la route et les places de stationnement sont modélisés dans `estate.js`. Le fond montagneux utilise [Alps Field](https://polyhaven.com/a/alps_field). La forêt combine trois vues de [Tree Small 02](https://polyhaven.com/a/tree_small_02) calculées dans Blender et répétées à différentes échelles. Ces deux ressources Poly Haven sont sous licence CC0. Le nombre de vues affichées varie avec l’altitude. Les plantations proches sont regroupées par zone pour écarter celles hors champ.
+Le relief proche, la route et les places de stationnement sont modélisés dans `estate.js`. Le fond montagneux utilise [Alps Field](https://polyhaven.com/a/alps_field). La forêt lointaine combine trois vues de [Tree Small 02](https://polyhaven.com/a/tree_small_02) calculées dans Blender et répétées à différentes échelles. Ces deux ressources Poly Haven sont sous licence CC0. Le nombre de vues affichées varie avec l’altitude. Les plantations proches sont regroupées par zone pour écarter celles hors champ.
+
+Dans le jardin, dix arbres en volume utilisent des troncs et des branches simplifiés à partir de Tree Small 02 et un feuillage géométrique réparti selon le modèle original. Pour régénérer `assets/canopy.glb`, placez les fichiers source 1K `tree_small_02.gltf` et `tree_small_02.bin` dans `.tools/raw/` et lancez `node architecture/tree.mjs`. Chaque arbre passe de 7 300 feuilles à 2 000 au-delà de 17 mètres et retrouve son feuillage complet à moins de 14 mètres.
+
+Les textures de couleur et de normales du [lin](https://polyhaven.com/a/rough_linen), des [pavés](https://polyhaven.com/a/stone_pavers) et du [bois de terrasse](https://polyhaven.com/a/wood_floor_deck) proviennent de Poly Haven en 2K, sous licence CC0.
 
 Les palmes sont construites foliole par foliole. Le navigateur réutilise la carte des ombres pendant les déplacements et la recalcule quand la zone éclairée change. Dans chaque massif, le moteur conserve le maillage original à moins de quatre mètres et utilise deux niveaux simplifiés au-delà de quatre et douze mètres. Ces ajustements de rendu concernent le navigateur et la version hors connexion.
 

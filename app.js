@@ -9,6 +9,8 @@ import {seconds} from './fountain.js';
 import {gsap} from 'gsap';
 import {opening} from './entrance.js';
 
+import {selectInterior} from './interiors.js';
+import {treeDetail} from './trees.js';
 import {preparePlants,updatePlants} from './plant-detail.js';
 await preparePlants(planting);
 
@@ -156,8 +158,8 @@ function resolution(now) {
   const elapsed=now-lastMotion;
   lastMotion=now;
   if(elapsed>110) slowFrames=0;
-  else if(elapsed>23) slowFrames+=Math.min(3,Math.round(elapsed/16.67)-1);
-  else if(elapsed>0) slowFrames=Math.max(0,slowFrames-.12);
+  else if(elapsed>23) slowFrames+=Math.min(3,Math.round(elapsed/16.67)-.65);
+  else if(elapsed>0) slowFrames=Math.max(0,slowFrames-.08);
   if(slowFrames>=3){
     const ratio=renderer.getPixelRatio();
     if(ratio===fullRatio) renderer.setPixelRatio(fullRatio*.82);
@@ -190,7 +192,10 @@ function draw() {
   setEstateDetail(pose.y);
   apartmentDetail(level,pose.y>4.5,interior);
   gardens.visible=podium.visible=!interior;
-  if(gardens.visible) updatePlants(camera);
+  if(gardens.visible){
+    treeDetail(camera);
+    updatePlants(camera);
+  }
   renderer.render(world,camera);
   if(!flight) room ? positionPoints() : positionFloors();
 }
@@ -203,6 +208,7 @@ function resize() {
 }
 function selectLevel(n) {
   level=clamp(n,1,14);
+  get('#ambience').textContent=selectInterior(level);
   setFloor(level);
   outsideLight=false;
   renderer.shadowMap.needsUpdate=true;

@@ -132,3 +132,9 @@ main:not(.visiting) nav,.moving #points,.moving #hint,.moving #walk,.moving #zoo
 }
 main[aria-busy="true"] :is(#panel,#levels,#marker,header button) { visibility:hidden }
 main[aria-busy="true"] #status { top:48% }
+.ambience { grid-column:1/-1; margin:-5px 0 18px; font-size:14px; color:#fff9ed }
+.ambience strong { font-family:Georgia,serif; font-weight:400; font-size:19px; margin-left:6px }
+@media(max-width:800px),(max-aspect-ratio:11/10),(max-height:600px){
+  .ambience { margin:0; font-size:12px }
+  .ambience strong { font-size:16px }
+}

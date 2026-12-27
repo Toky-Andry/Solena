@@ -9,13 +9,14 @@ const js=esbuild.buildSync({stdin:{contents:`
 import * as THREE from 'three';
 import {world} from './model.js';
 import {setFloor,band} from './tower.js';
-import './apartment.js';
+import {selectInterior} from './interiors.js';
 import {estate} from './estate.js';
 world.add(estate);
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
 renderer.setSize(${size},${size});
 const camera=new THREE.PerspectiveCamera(92,1,.035,500);
 setFloor(10);
+selectInterior(10);
 band.visible=false;
 window.frame=(point,side)=>{
  camera.position.set(point[0],point[1]+35,point[2]);

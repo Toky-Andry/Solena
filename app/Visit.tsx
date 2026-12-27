@@ -62,6 +62,7 @@ export default function Visit() {
         <output id="floor"></output>
         <button id="up" className="circle" aria-label="Étage supérieur"><Icon name="plus" /></button>
       </div>
+      <div className="ambience">Ambiance <strong id="ambience" /></div>
       <div className="details"><span><Icon name="bed" /> 2 chambres</span><span><Icon name="area" /> 148 m²</span></div>
       <button id="enter">Visiter l’appartement <Icon name="arrow" /></button>
       <button id="garden"><Icon name="leaf" /> Explorer les jardins</button>
@@ -81,7 +82,7 @@ export default function Visit() {
     <h2>Soléna Résidences</h2>
     <p>Domaine des Collines</p>
     <p>Découvrez l’appartement témoin de 148 m², avec séjour et cuisine ouverte, deux chambres, salle de bain et terrasse ouverte sur la forêt et les montagnes.</p>
-    <p>Sélectionnez l’un des 14 étages sur la façade ou avec les touches ↑ et ↓. La caméra rejoint la terrasse du niveau choisi. Chaque étage reprend le même aménagement. Au rez-de-jardin, suivez les allées jusqu’au bassin et à la pergola.</p>
+    <p>Sélectionnez l’un des 14 étages sur la façade ou avec les touches ↑ et ↓. La caméra rejoint la terrasse du niveau choisi. Les 14 appartements partagent le même plan. Chacun propose une ambiance différente dans les deux chambres. Au rez-de-jardin, suivez les allées jusqu’au bassin et à la pergola.</p>
     <p>Sur la terrasse, cliquez sur Salon pour entrer. Choisissez ensuite une pièce ou cliquez au sol pour avancer. Glissez pour regarder autour de vous. Pour marcher, utilisez les flèches, ZQSD ou WASD. Sur mobile, maintenez la flèche à l’écran.</p>
     <small>Projet fictif · Maquette 3D interactive</small>
     </dialog>

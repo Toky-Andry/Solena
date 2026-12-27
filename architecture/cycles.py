@@ -8,13 +8,13 @@ from pathlib import Path
 root=Path(__file__).resolve().parents[1]/'.tools'
 scene=bpy.context.scene
 scene.render.engine='CYCLES'
-scene.cycles.samples=24
-scene.cycles.max_bounces=5
-scene.cycles.diffuse_bounces=4
+scene.cycles.samples=40
+scene.cycles.max_bounces=7
+scene.cycles.diffuse_bounces=6
 scene.cycles.use_denoising=False
 scene.cycles.use_adaptive_sampling=True
-scene.cycles.adaptive_threshold=.06
-scene.cycles.adaptive_min_samples=6
+scene.cycles.adaptive_threshold=.035
+scene.cycles.adaptive_min_samples=10
 # Use the lights and sky of the Blender file. Direct sunlight stays dynamic.
 for c in scene.collection.children:
     c.hide_render=not c.name.startswith('07 |')

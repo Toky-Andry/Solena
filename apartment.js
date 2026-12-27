@@ -278,10 +278,22 @@ furnish(flat,houseplant,4.26,1.03,1.37,1.8,[1.48,1.48,1.48]);
 
 
 // Both bedrooms have their own entrance and a clear aisle at the foot of the bed.
+const lampFinishes=new Map();
 function bedroom(side) {
+  // Preserve the light atlas layout by assigning finishes before batching
+  // without changing the underlying number or ordering of surfaces.
+  const finish=(source,role)=>{
+    const material=source.clone();
+    material.name='bed/'+side+'/'+role;
+    return material;
+  };
+  const wall=finish(wood,'wall');
+  const panel=finish(flax,'panel');
+  const throwCloth=finish(flax,'throw');
+  const accent=finish(flax,'accent');
   const head=side*7.23;
   const center=side*6.03;
-  const duvet=side===1 ? slate : flax;
+  const duvet=finish(flax,'duvet');
   // A pair of different bedside arrangements.
   for(let i=0;i<2;i++) {
     const x=side*6.43,z=-1.22+.02*i,y=.637+i*.039;
@@ -293,15 +305,15 @@ function bedroom(side) {
 
   b(rug,side*5.71,.03,-2.66,3.14,.03,3.73);
 
-  b(wood,head,.85,-2.66,.17,1.7,4.25);
-  for(let i=0;i<9;i++) b(side===1?velvet:linen,head-side*.12,.93,-3.98+i*.33,.16,1.29,.322,.07);
+  b(wall,head,.85,-2.66,.17,1.7,4.25);
+  for(let i=0;i<9;i++) b(panel,head-side*.12,.93,-3.98+i*.33,.16,1.29,.322,.07);
   b(light,head-side*.09,1.71,-2.66,.035,.024,4.23);
   b(wood,center,.24,-2.66,2.27,.36,2.19,.08);
   b(porcelain,center,.49,-2.66,2.22,.29,2.12,.11);
   b(duvet,center-side*.25,.62,-2.66,1.72,.19,2.18,.094);
   bedspread(duvet,center-side*.27,-2.66,1.8,2.72,.754,.41,side);
-  bedspread(side===1?flax:rust,center-side*.75,-2.66,.59,2.78,.817,.47,side);
-  for(let i=0;i<16;i++) b(wood,head-side*.05,2.36,-4.58+i*.255,.09,1.27,.246);
+  bedspread(throwCloth,center-side*.75,-2.66,.59,2.78,.817,.47,side);
+  for(let i=0;i<16;i++) b(wall,head-side*.05,2.36,-4.58+i*.255,.09,1.27,.246);
   for(const offset of [-1,1]) {
     const pz=-2.66+offset*1.57;
     nightstand(side,pz);
@@ -309,14 +321,24 @@ function bedroom(side) {
   }
   for(const offset of [-1,1]) {
     b(linen,center+side*.77,.79,-2.66+offset*.5,.5,.29,.93,.138).rotation.z=.23*side;
+    const first=flat.children.length;
     lamp(center+side*.58,.636,-2.66+offset*1.57);
+    for(const piece of flat.children.slice(first)){
+      if(!lampFinishes.has(piece.material)){
+        const clone=piece.material.clone();
+        clone.name='bedside lamp';
+        lampFinishes.set(piece.material,clone);
+      }
+      piece.material=lampFinishes.get(piece.material);
+    }
     solid(center+side*.58,-2.66+offset*1.57,.62,.66);
   }
   solid(center,-2.66,2.3,2.25);
   for(const offset of [-1,1]) {
-    cushion(side===1?rust:velvet,center+side*.417,.951,-2.66+offset*.405,-side*1.57,.72,.478,.04*offset);
+    cushion(accent,center+side*.417,.951,-2.66+offset*.405,-side*1.57,.72,.478,.04*offset);
   }
   art(head-side*.115,2.22,-2.66,1.56,.89,-side*Math.PI/2);
+  flat.children.at(-1).material.name=`bed/${side}/art`;
   b(oakWall,side*2.33,1.5,-2.75,.55,2.98,3.77);
   for(let j=0;j<6;j++) {
     b(wood,side*2.62,1.5,-4.32+j*.629,.06,2.95,.62);
