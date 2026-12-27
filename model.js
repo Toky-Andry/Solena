@@ -31,6 +31,7 @@ export function tile(map,x,y) {
   return copy;
 }
 export const plain = color => new T.MeshBasicMaterial({color});
+/** @param {T.Texture | null} [map] */
 export function mat(color, map=null, roughness=.72, metalness=0) {
   const material=new T.MeshStandardMaterial({color,map,roughness,metalness});
   if(map) {

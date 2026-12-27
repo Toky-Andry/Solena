@@ -1,6 +1,6 @@
 # Soléna Résidences
 
-Visite immobilière en 3D réalisée avec Three.js. Choisissez parmi 14 étages pour visiter l’appartement témoin ou explorez les jardins, le bassin et la pergola.
+La V3 utilise Next.js, React et TypeScript. Three.js affiche la résidence en temps réel et GSAP synchronise la caméra avec les baies coulissantes. Choisissez parmi 14 étages pour visiter l’appartement témoin ou explorez les jardins, le bassin et la pergola.
 
 ## Essayer la visite
 
@@ -10,11 +10,27 @@ Faites glisser la souris pour regarder autour de vous. Cliquez sur le sol pour a
 
 ## Développement
 
-Depuis la racine du dépôt, installez les dépendances avec `npm ci`. Lancez un serveur local avec `python -m http.server 5178 --bind 127.0.0.1` puis ouvrez [la version de développement](http://127.0.0.1:5178/).
+La V3 a été testée avec Node.js 24 et npm. Depuis la racine du dépôt, lancez ces commandes.
 
-Après une modification, exécutez `node build.cjs` pour régénérer le fichier autonome. Les textures d’éclairage et de réflexion sont précalculées dans `assets/indirect.webp` et `assets/probes.webp`.
+```sh
+npm ci
+npm run dev -- --hostname 127.0.0.1 --port 3014
+```
 
-La V2 utilise GSAP pour synchroniser la caméra et les baies coulissantes. Pour régénérer le profil des balcons et les coussins du canapé, lancez `blender -b --factory-startup --python balcony.py` depuis la racine avec Blender 4.5. Une modification de la géométrie intérieure peut nécessiter de recalculer les textures d’éclairage avant de reconstruire le fichier autonome.
+Ouvrez [Soléna en local](http://127.0.0.1:3014/). Si le port est occupé par une autre instance, arrêtez-la ou choisissez un autre port.
+
+| Commande | Rôle |
+| --- | --- |
+| `npm run typecheck` | Vérifier le code TypeScript |
+| `npm run build` | Compiler le site Next.js |
+| `npm run start -- --hostname 127.0.0.1 --port 3014` | Servir la compilation de production |
+| `npm run offline` | Reconstruire Solena.html avec toutes ses ressources |
+
+L’interface dans `app/Visit.tsx` est partagée entre Next.js et l’export hors connexion. Le moteur JavaScript dans `app.js` se charge dans le navigateur après le montage du composant. Le mobilier paramétrique dans `furniture.ts` utilise TypeScript.
+
+Le démarrage en développement et la compilation copient les modèles et textures de `assets/` vers `public/assets/`. Si vous changez un fichier pendant le développement, exécutez `node sync-assets.cjs` puis rechargez la page. Les textures d’éclairage et de réflexion sont précalculées dans `assets/indirect.webp` et `assets/probes.webp`.
+
+Pour régénérer le profil des balcons et les coussins du canapé, lancez `blender -b --factory-startup --python balcony.py` depuis la racine avec Blender 4.5. Une modification de la géométrie intérieure peut nécessiter de recalculer les textures d’éclairage avant de reconstruire le fichier autonome.
 
 ## Crédits
 

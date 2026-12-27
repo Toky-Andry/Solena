@@ -130,3 +130,5 @@ main:not(.visiting) nav,.moving #points,.moving #hint,.moving #walk,.moving #zoo
   header { top:2px }
   #panel { top:56%; gap:4px }
 }
+main[aria-busy="true"] :is(#panel,#levels,#marker,header button) { visibility:hidden }
+main[aria-busy="true"] #status { top:48% }

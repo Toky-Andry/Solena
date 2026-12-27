@@ -8,23 +8,11 @@ import {seconds} from './fountain.js';
 import {gsap} from 'gsap';
 import {opening} from './entrance.js';
 
-const get = selector => document.querySelector(selector);
-const icons = {
-  leaf:'M4 20 17 7M5 17C-1 4 14 5 21 2c0 13-5 20-16 15Z',
-  bed: 'M2 19V5m20 14v-8a3 3 0 0 0-3-3h-8v6M2 14h20M9 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
-  area: 'M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6M8 16l8-8M8 12v4h4m0-8h4v4',
-  full: 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
-  plus: 'M5 12h14M12 5v14', minus: 'M5 12h14',
-  arrow: 'M3 12h18m-7-7 7 7-7 7',
-  info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.5',
-  pin: 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0'
-};
-for (const icon of document.querySelectorAll('i')) {
-  icon.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[icon.dataset.icon]+'"/></svg>';
-}
-
-
-const main=get('main');
+/** @param {HTMLElement} main */
+export function mountVisit(main) {
+const get = selector => main.querySelector(selector);
+const events = new AbortController();
+const {signal} = events;
 const tour=get('#tour');
 const status=get('#status');
 const nav=get('nav');
@@ -141,7 +129,7 @@ function positionPoints() {
 }
 // Animate the fountains only during a garden visit. Keep interior views idle.
 let poolFrame=0,poolRequest=0;
-reduced.addEventListener('change',schedulePool);
+reduced.addEventListener('change',schedulePool,{signal});
 function schedulePool(){
   if(!poolRequest && room>=gardenStart && !reduced.matches) poolRequest=requestAnimationFrame(animatePool);
 }
@@ -368,7 +356,7 @@ get('#close').onclick=()=>dialog.close();
 const full=get('#full');
 full.hidden=!document.fullscreenEnabled;
 full.onclick=()=>document.fullscreenElement?document.exitFullscreen():main.requestFullscreen();
-document.onfullscreenchange=()=>full.ariaLabel=document.fullscreenElement?'Quitter le plein écran':'Plein écran';
+document.addEventListener('fullscreenchange',()=>full.ariaLabel=document.fullscreenElement?'Quitter le plein écran':'Plein écran',{signal});
 
 function zoom(delta) {
   if(!room || flight) return;
@@ -433,8 +421,8 @@ get('#walk').onpointerdown=e=>{
   press('w');
 };
 get('#walk').onlostpointercapture=()=>keys.delete('w');
-window.onblur=()=>keys.clear();
-document.onkeydown=e=>{
+window.addEventListener('blur',()=>keys.clear(),{signal});
+document.addEventListener('keydown',e=>{
   if(dialog.open) return;
   const key=e.key.toLowerCase();
   if(key==='escape') visit(0);
@@ -446,9 +434,23 @@ document.onkeydown=e=>{
     e.preventDefault();
     press(key);
   }
-};
-document.onkeyup=e=>keys.delete(e.key.toLowerCase());
-window.onresize=resize;
+},{signal});
+document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()),{signal});
+window.addEventListener('resize',resize,{signal});
 selectLevel(level);
 resize();
 status.textContent='';
+main.setAttribute('aria-busy','false');
+return () => {
+  events.abort();
+  keys.clear();
+  flight=null;
+  cancelAnimationFrame(poolRequest);
+  clearTimeout(timer);
+  clearTimeout(hintTimer);
+  renderer.dispose();
+  canvas.remove();
+  for(const container of [nav,get('#levels'),get('#points')]) container.replaceChildren();
+  main.classList.remove('visiting','moving');
+};
+}

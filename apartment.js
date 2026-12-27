@@ -1,3 +1,4 @@
+import {counterChair,nightstand,tableLamp as lamp} from './furniture';
 import * as T from 'three';
 import {unwrap,lightApartment} from './lighting.js';
 import {curtain,cushion,bedspread} from './textiles.js';
@@ -125,12 +126,7 @@ function art(x,y,z,w,h,angle=0) {
   b(brass,x,y,z,w,.01+h,.047).rotation.y=angle;
   b(mat(0xffffff,image),x+.03*Math.sin(angle),y,z+.03*Math.cos(angle),w-.055,h-.055,.018).rotation.y=angle;
 }
-function lamp(x,y,z) {
-  drum(brass,x,y+.018,z,.14,.036);
-  drum(brass,x,y+.24,z,.014,.48);
-  drum(light,x,y+.475,z,.19,.25,.14);
-  drum(brass,x,y+.605,z,.146,.012);
-}
+
 
 // Living room, with a clear route down both sides of the seating.
 for(let j=0;j<13;j++) b(wood,-4.98+j*.061,1.49,-.145,.034,2.98,.075);
@@ -251,11 +247,7 @@ b(black,6.435,.998,2.7,.45,.025,.74,.01);
 drum(brass,6.59,1.21,2.42,.021,.45);
 line(brass,[6.59,1.425,2.42],[6.32,1.425,2.42],.02);
 drum(brass,6.32,1.39,2.42,.023,.085);
-for(const z of [1.61,2.51,3.41]) {
-  part(flat,new T.TorusGeometry(.169,.014,8,28),brass,3.27,.291,z).rotation.x=Math.PI/2;
-  line(brass,[3.27,.291,z],[3.1,.291,z],.012);
-  b(wood,3.03,.87,z,.068,.275,.425,.031).rotation.z=.12;
-}
+
 b(wood,7,1.5,2.3,.6,3,4.72);
 b(marble,6.68,1.35,2.51,.05,1.02,2.96);
 b(light,6.43,1.797,2.51,.045,.024,2.96);
@@ -307,11 +299,8 @@ b(islandStone,4.26,.982,2.51,1.36,.091,2.88,.024);
 b(black,4.49,1.033,2.51,.65,.012,1.06);
 solid(4.26,2.51,1.36,2.88);
 for(const z of [1.61,2.51,3.41]) {
-  drum(brass,3.27,.39,z,.047,.69);
-
-  drum(black,3.27,.055,z,.26,.04);
-  drum(linen,3.27,.755,z,.26,.11);
-  solid(3.27,z,.5,.5);
+  counterChair(3.27,z);
+  solid(3.27,z,.64,.62);
   drum(black,4.27,2.64,z,.012,.59);
   drum(brass,4.27,2.24,z,.24,.26,.06);
   drum(light,4.27,2.105,z,.22,.012);
@@ -333,10 +322,7 @@ function bedroom(side) {
   }
   candle(side*6.43,.714,-1.21);
   furnish(flat,houseplant,side*6.46,.636,-4.405,side,[.89,.89,.89]);
-  for(const z of [-4.23,-1.09]) {
-    b(black,side*6.296,.407,z,.006,.009,.57);
-    b(brass,side*6.286,.26,z,.022,.016,.245);
-  }
+
   b(rug,side*5.71,.03,-2.66,3.14,.03,3.73);
 
   b(wood,head,.85,-2.66,.17,1.7,4.25);
@@ -350,15 +336,12 @@ function bedroom(side) {
   for(let i=0;i<16;i++) b(wood,head-side*.05,2.36,-4.58+i*.255,.09,1.27,.246);
   for(const offset of [-1,1]) {
     const pz=-2.66+offset*1.57;
-    b(black,center+side*.58,.36,pz,.63,.014,.61);
-    b(brass,center+side*.26,.45,pz,.032,.026,.27);
-    b(marble,center+side*.58,.615,pz,.65,.04,.685,.018);
+    nightstand(side,pz);
     cushion(flax,center+side*.86,1.01,-2.66+offset*.521,-side*1.57,.993,.68,.025*offset);
   }
   for(const offset of [-1,1]) {
     b(linen,center+side*.77,.79,-2.66+offset*.5,.5,.29,.93,.138).rotation.z=.23*side;
-    b(wood,center+side*.58,.32,-2.66+offset*1.57,.62,.57,.66,.045);
-    lamp(center+side*.58,.607,-2.66+offset*1.57);
+    lamp(center+side*.58,.636,-2.66+offset*1.57);
     solid(center+side*.58,-2.66+offset*1.57,.62,.66);
   }
   solid(center,-2.66,2.3,2.25);

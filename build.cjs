@@ -6,9 +6,21 @@ for (const file of fs.readdirSync('assets').filter(name=>/^(?:[a-z]+\.webp|[a-z_
   images['assets/'+file] = 'data:image/webp;base64,'+fs.readFileSync('assets/'+file,'base64');
 }
 const script = esbuild.buildSync({
-  entryPoints:['app.js'],format:'esm',bundle:true,minify:true,write:false
+  stdin:{contents:"import {mountVisit} from './app.js';mountVisit(document.querySelector('main'));",resolveDir:process.cwd()},format:'esm',bundle:true,minify:true,write:false
 }).outputFiles[0].text;
-const page = read('index.html')
+// Render exactly the same React controls for the offline file, without shipping Next.
+const ui = esbuild.buildSync({
+  stdin:{contents:`
+    import {renderToStaticMarkup} from 'react-dom/server';
+    import Visit from './app/Visit';
+    module.exports = renderToStaticMarkup(<Visit/>);
+  `,loader:'tsx',resolveDir:process.cwd()},
+  platform:'node',jsx:'automatic',packages:'external',external:['../app.js'],bundle:true,write:false
+}).outputFiles[0].text;
+const markup={};
+new Function('require','module',ui)(require,markup);
+const page = read('offline-template.html')
+  .replace('<!--visit-->',()=>markup.exports)
   .replace('<link rel="stylesheet" href="style.css">', '<style>'+read('style.css')+'</style>')
 
   .replace('<script type="module" src="app.js"></script>', () =>

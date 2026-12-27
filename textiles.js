@@ -30,6 +30,12 @@ export function cushion(m,x,y,z,angle,width=.54,height=.5,tilt=.13) {
   geometry.computeVertexNormals();
   const item=part(flat,geometry,m,x,y,z);
   item.rotation.set(-.23,angle,tilt,'YXZ');
+  const outline=Array.from({length:64},(_,i)=>{
+    const u=curve(Math.cos(i*Math.PI/32)),v=curve(Math.sin(i*Math.PI/32));
+    return new T.Vector3(width*.5*u*(.91+.13*v*v),height*.5*v*(.94+.1*u*u),0);
+  });
+  const welt=new T.TubeGeometry(new T.CatmullRomCurve3(outline,true),72,.0045,5,true);
+  part(flat,welt,m,x,y,z).rotation.copy(item.rotation);
 }
 
 export function bedspread(m,x,z,w,d,h,drop,side) {
