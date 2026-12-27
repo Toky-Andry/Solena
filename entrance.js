@@ -1,0 +1,42 @@
+import './apartment.js';
+import * as T from 'three';
+import {gsap} from 'gsap';
+import {flat,box,brass,black,part,shadow} from './model.js';
+import {glazing} from './glazing.js';
+import {finish} from './library.js';
+
+// The four sliding panels retract over the two fixed panes on separate tracks.
+const center=-2.425;
+const width=1.3875;
+const slider=gsap.timeline({paused:true});
+const glass=glazing();
+for(const side of [-1,1]) {
+  for(const index of [0,1]) {
+    const pane=new T.Group();
+    pane.position.set(center+side*(index+.5)*width,1.378,5.035+index*.055);
+    part(pane,new T.PlaneGeometry(width,2.704),glass,0,0,0);
+    for(const edge of [-1,1]) {
+      box(pane,black,edge*width/2,0,0,.033,2.731,.048);
+      box(pane,black,0,edge*1.348,0,width,.034,.048);
+    }
+    if(index===0) {
+      const x=-side*(width/2-.055);
+      box(pane,brass,x,-.18,.071,.024,.48,.026,.006);
+      for(const y of [-.38,.02]) box(pane,brass,x,y,.034,.02,.022,.084);
+    }
+    flat.add(pane);
+    slider.to(pane.position,{
+      x:center+side*(3.49+index*.064), duration:1.32,
+      ease:'power2.inOut'
+    },index*.115);
+  }
+}
+export function opening(progress) {
+  slider.progress(T.MathUtils.clamp(progress,0,1));
+}
+
+const deck=await finish('deck',0xf2cfaf,5,1,.8);
+const floor=part(flat,new T.PlaneGeometry(15.4,2.48),deck,0,.012,6.264);
+floor.rotation.x=-Math.PI/2;
+for(const x of [-5.65,4.75]) shadow(flat,x,6.13,3.26,1.76,.019);
+for(const x of [-7.05,6.83]) shadow(flat,x,6.3,1.44,1.56,.02);

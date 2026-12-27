@@ -74,12 +74,29 @@ export async function lightApartment(group,texture) {
     material.lightMap=lighting;
     material.lightMapIntensity=4*Math.PI;
     const mode=material.metalness===.25?'mirror':material.roughness<.48?'polished':'matte';
-    material.customProgramCacheKey=()=>mode;
+    const woven=material.name==='woven';
+    material.customProgramCacheKey=()=>woven?'woven':mode;
     material.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace(
         '#include <lights_fragment_maps>',
         'irradiance = vec3(0.0);\n#include <lights_fragment_maps>'
       );
+      // Project the fabric at a constant scale around the rounded seams.
+      if(woven) {
+        const varyings='varying vec3 weavePosition, weaveNormal;\n';
+        shader.vertexShader=varyings+shader.vertexShader.replace(
+          '#include <begin_vertex>', '#include <begin_vertex>\nweavePosition=position; weaveNormal=normal;'
+        );
+        shader.fragmentShader=varyings+shader.fragmentShader.replace('#include <map_fragment>', `
+          vec3 weight=pow(abs(normalize(weaveNormal)),vec3(5.));
+          weight/=max(.001,dot(weight,vec3(1.)));
+          vec3 p=weavePosition*3.;
+          vec3 thread=texture2D(map,p.zy).rgb*weight.x
+                     +texture2D(map,p.xz).rgb*weight.y
+                     +texture2D(map,p.xy).rgb*weight.z;
+          diffuseColor.rgb*=mix(thread,vec3(.033,.075,.17),.55);
+        `);
+      }
       if(mode!=='matte') addReflections(shader,probes,mode);
     };
   }

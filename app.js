@@ -4,6 +4,9 @@ import {groundLevel,gardenWalkable} from './garden.js';
 import {band,setFloor,focusLight} from './tower.js';
 import {gardenStart,walkable,location,destinations,pathTo} from './paths.js';
 
+import {gsap} from 'gsap';
+import {opening} from './entrance.js';
+
 const get = selector => document.querySelector(selector);
 const icons = {
   leaf:'M4 20 17 7M5 17C-1 4 14 5 21 2c0 13-5 20-16 15Z',
@@ -193,17 +196,22 @@ function approach(reverse=false,garden=false) {
     entry
   ]:[
     start,
-    {...entry,x:-19,y:mix(start.y,entry.y+1,.8),z:37,yaw:.47,pitch:-.05,fov:50,shift:.035,lift:0},
-    {...entry,x:-7.9,y:entry.y+.52,z:15,yaw:.41,pitch:-.095,fov:59},
+    {...entry,x:-19,y:mix(start.y,entry.y+1,.8),z:37,yaw:.395,pitch:-.05,fov:46,shift:.035,lift:0},
+    {...entry,x:-8.5,y:entry.y+.52,z:15,yaw:.34,pitch:-.095,fov:57},
     entry
   ];
   const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p.x,p.y,p.z)));
-  return {duration:3200,frame(time) {
-    const t=ease(reverse?1-time:time);
+  const direction=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p.yaw,p.pitch,p.fov)));
+  const travel=gsap.parseEase('sine.inOut');
+  return {duration:garden?3200:4050,frame(time) {
+    const elapsed=reverse?1-time:time;
+    const t=travel(elapsed);
+    if(!garden) opening((elapsed-.59)/.4);
     const index=Math.min(2,Math.floor(t*3));
     const state=blend(points[index],points[index+1],t*3-index);
     const v=curve.getPoint(t);
-    return {...state,x:v.x,y:v.y,z:v.z};
+    const aim=direction.getPoint(t);
+    return {...state,x:v.x,y:v.y,z:v.z,yaw:aim.x,pitch:aim.y,fov:aim.z};
   }};
 }
 function walk(start,end,backward=false) {
@@ -428,10 +436,3 @@ window.onresize=resize;
 selectLevel(level);
 resize();
 status.textContent='';
-
-
-
-
-
-
-

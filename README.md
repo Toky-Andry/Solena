@@ -14,6 +14,8 @@ Depuis la racine du dépôt, installez les dépendances avec `npm ci`. Lancez un
 
 Après une modification, exécutez `node build.cjs` pour régénérer le fichier autonome. Les textures d’éclairage et de réflexion sont précalculées dans `assets/indirect.webp` et `assets/probes.webp`.
 
+La V2 utilise GSAP pour synchroniser la caméra et les baies coulissantes. Pour régénérer le profil des balcons et les coussins du canapé, lancez `blender -b --factory-startup --python balcony.py` depuis la racine avec Blender 4.5. Une modification de la géométrie intérieure peut nécessiter de recalculer les textures d’éclairage avant de reconstruire le fichier autonome.
+
 ## Crédits
 
-Les modèles glTF et une partie des textures proviennent de [Poly Haven](https://polyhaven.com/license) sous licence CC0. Les noms des fichiers GLB reprennent les identifiants des modèles. Le moteur [Three.js](https://threejs.org/) est distribué sous [licence MIT](./THREE-LICENSE.txt).
+Certains modèles glTF et une partie des textures proviennent de [Poly Haven](https://polyhaven.com/license) sous licence CC0. Les noms des fichiers GLB reprennent les identifiants des modèles. Le moteur [Three.js](https://threejs.org/) est distribué sous [licence MIT](./THREE-LICENSE.txt).

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {world, flat, base, height, sun, box, oval, tube, part, mat, plain, light, black, stone, batch, canvasMap, shadow, surface} from './model.js';
 
+import {model} from './library.js';
 import {glazing,windows} from './glazing.js';
 const glass=glazing();
 const champagne=plain(0xffca80);
@@ -52,6 +53,27 @@ function panel(n,i,dir) {
   const value=seed-Math.floor(seed);
   return windows[value<.42?0:value<.6?1:value<.85?2:3];
 }
+// One Blender profile, repeated across floors with a gentle variation in depth.
+const balcony=await model('balcony');
+const finishes={
+  Porcelain:mat(0xfff8eb,null,.33),
+  Bronze:trim,
+  Cove:champagne,
+  Soffit:mat(0xc9a788)
+};
+function slabMatrix(n) {
+  const wave=(1+Math.cos(n*.91))*.5;
+  const matrix=new T.Matrix4().makeScale(1+.044*wave,1,1+.065*wave);
+  return matrix.setPosition(.36*Math.sin(n*.91),base(n),0);
+}
+balcony.updateMatrixWorld(true);
+balcony.traverse(piece=>{
+  if(!piece.isMesh) return;
+  const geometry=piece.geometry.clone().applyMatrix4(piece.matrixWorld);
+  const stack=new T.InstancedMesh(geometry,finishes[piece.material.name],14);
+  for(let n=1;n<=14;n++) stack.setMatrixAt(n-1,slabMatrix(n));
+  world.add(stack);
+});
 const skins = [];
 for (let n=1;n<=14;n++) {
   const y = base(n);
@@ -73,10 +95,6 @@ for (let n=1;n<=14;n++) {
   }
   box(skin,frame,0,1.5,0,14.8,3,9.9);
 
-  plate(structure,ivory,19.5,15,y-.32,.32,2.1);
-  plate(structure,trim,19.3,14.85,y-.352,.032,2);
-  plate(structure,champagne,19.29,14.84,y-.372,.02,2);
-  plate(structure,trim,19.27,14.82,y-.382,.01,2);
   for(const dir of [-1,1]) {
     for(let j=-3;j<=3;j++) {
       box(structure,champagne,j*2.44,y+2.956,dir*6.12,.115,.035,.115);
@@ -239,10 +257,11 @@ for(const part of podium.children) {
 const glow = plain(0xffdf80);
 export const band = new T.Group();
 world.add(band);
-plate(band,glow,19.62,15.12,-.22,.22,2.1);
+plate(band,glow,20.13,15.64,-.238,.125,2.4);
 export function setFloor(level) {
   skins.forEach((skin,i)=>skin.visible = i+1 !== level);
-  flat.position.y = band.position.y = base(level);
+  flat.position.y=base(level);
+  slabMatrix(level).decompose(band.position,band.quaternion,band.scale);
   focusLight(level,false);
 }
 export function focusLight(level,outdoor) {

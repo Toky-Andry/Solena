@@ -150,22 +150,19 @@ solid(-2.9,.07,3.95,.48);
 vase(-1.34,.63,.07,1.28,black);
 vase(-1.67,.63,.06,.72);
 b(rug,-2.97,.028,2.38,4.65,.028,3.19,.013);
-for(let i=0;i<3;i++) {
-  const z=1.54+i*.91;
-  for(const side of [-1,1]) {
-    b(slate,-4.37,.36,z+side*.442,.825,.026,.021,.009);
-    b(slate,-4.67,.76,z+side*.439,.023,.486,.017,.008).rotation.z=.15;
-  }
+const upholstery=await model('upholstery');
+const seatFabric=velvet.clone(), armFabric=slate.clone();
+for(const fabric of [seatFabric,armFabric]) {
+  fabric.name='woven';
+  fabric.bumpMap=null;
 }
-
+upholstery.traverse(piece=>{
+  if(piece.isMesh) piece.material=piece.name.startsWith('Arm')?armFabric:seatFabric;
+});
+furnish(flat,upholstery,-4.46,0,2.45,0,[1,1,1]);
 b(wood,-4.48,.16,2.45,1.02,.2,2.9,.07);
 b(slate,-4.89,.59,2.45,.27,.8,2.94,.12);
-for(let i=0;i<3;i++) {
-  b(velvet,-4.37,.35,1.54+i*.91,.94,.32,.899,.11);
-  b(velvet,-4.69,.77,1.54+i*.91,.3,.63,.89,.12).rotation.z=.15;
-}
-for(const z of [1.04,3.86]) b(slate,-4.46,.46,z,1.09,.64,.22,.105);
-solid(-4.46,2.45,1.1,3.05);
+solid(-4.46,2.45,1.14,3.16);
 cushion(linen,-4.41,.75,1.46,1.22);
 cushion(rust,-4.39,.77,3.35,1.86);
 cushion(slate,-4.26,.72,2.94,1.64,.57,.37,-.14);
