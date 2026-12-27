@@ -62,8 +62,8 @@ export default function Visit() {
         <output id="floor"></output>
         <button id="up" className="circle" aria-label="Étage supérieur"><Icon name="plus" /></button>
       </div>
-      <div className="ambience">Ambiance <strong id="ambience" /></div>
-      <div className="details"><span><Icon name="bed" /> 2 chambres</span><span><Icon name="area" /> 148 m²</span></div>
+      <div className="ambience"><span id="kind" /> · <strong id="ambience" /></div>
+      <div className="details"><span><Icon name="bed" /><span id="beds" /></span><span><Icon name="area" /><span id="area" /></span></div>
       <button id="enter">Visiter l’appartement <Icon name="arrow" /></button>
       <button id="garden"><Icon name="leaf" /> Explorer les jardins</button>
     </section>
@@ -71,6 +71,7 @@ export default function Visit() {
       <button className="glass" id="back">← &nbsp; Retour à la tour</button>
       <div className="caption"><span id="number"></span><h2 id="room"></h2></div>
       <div id="zoom"><button className="glass circle" id="near" aria-label="Zoom avant"><Icon name="plus" /></button><button className="glass circle" id="far" aria-label="Zoom arrière"><Icon name="minus" /></button></div>
+      <button className="glass" id="stairs" hidden />
       <div id="points"></div>
       <button id="walk" className="glass circle" aria-label="Maintenir pour avancer">↑</button>
       <div id="hint">Glissez pour regarder · Cliquez au sol pour avancer</div>
@@ -81,8 +82,8 @@ export default function Visit() {
     <button id="close" className="circle" aria-label="Fermer">×</button>
     <h2>Soléna Résidences</h2>
     <p>Domaine des Collines</p>
-    <p>Découvrez l’appartement témoin de 148 m², avec séjour et cuisine ouverte, deux chambres, salle de bain et terrasse ouverte sur la forêt et les montagnes.</p>
-    <p>Sélectionnez l’un des 14 étages sur la façade ou avec les touches ↑ et ↓. La caméra rejoint la terrasse du niveau choisi. Les 14 appartements partagent le même plan. Chacun propose une ambiance différente dans les deux chambres. Au rez-de-jardin, suivez les allées jusqu’au bassin et à la pergola.</p>
+    <p>Du 1er au 3e étage, visitez les studios avec coin nuit ouvert. Du 4e au 9e, découvrez les appartements familiaux. Les duplex occupent les étages 10 et 11 puis 12 et 13. Le penthouse du 14e possède une salle de réception.</p>
+    <p>Sélectionnez un niveau sur la façade ou avec ↑ et ↓. Dans un duplex, rejoignez l’escalier puis utilisez le bouton pour changer de niveau. Les surfaces indiquées sont approximatives.</p>
     <p>Sur la terrasse, cliquez sur Salon pour entrer. Choisissez ensuite une pièce ou cliquez au sol pour avancer. Glissez pour regarder autour de vous. Pour marcher, utilisez les flèches, ZQSD ou WASD. Sur mobile, maintenez la flèche à l’écran.</p>
     <small>Projet fictif · Maquette 3D interactive</small>
     </dialog>

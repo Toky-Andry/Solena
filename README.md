@@ -34,7 +34,7 @@ Pour régénérer le profil des balcons et les coussins du canapé, lancez `blen
 
 ## Chambres par étage
 
-Le sélecteur affiche le nom de l’ambiance de la suite. Les quatorze étages partagent le plan de 148 m² et les collisions. `interiors.js` modifie les têtes de lit, le linge de lit, les luminaires et les tableaux. La chambre secondaire utilise une autre palette de la même collection. Le navigateur réutilise une seule carte de lumière indirecte calculée avec Cycles (jusqu’à 40 échantillons et six rebonds diffus), ainsi que les reflets précalculés au dixième étage. Les variantes de décoration sont appliquées dans le navigateur.
+Le sélecteur affiche le nom de l’ambiance de la suite. Les niveaux 1 à 3 sont des studios avec coin nuit ouvert, les niveaux 4 à 9 des logements familiaux. Les deux duplex occupent les paires 10–11 et 12–13. Le niveau 14 accueille un penthouse avec salle de réception. Les surfaces affichées sont des estimations de la maquette. Les variantes dans `plans.js` partagent une structure de base et modifient les cloisons, les zones meublées, les obstacles et les destinations. Chaque duplex a un escalier. Sélectionnez Escalier ou Palier puis le bouton de montée ou descente, ou avancez face aux marches. Ces aménagements sont propres à la visite WebGL, le fichier Blender conserve l’étage type. `interiors.js` modifie les têtes de lit, le linge de lit, les luminaires et les tableaux. La chambre secondaire utilise une autre palette de la même collection. Les surfaces conservées réutilisent une seule carte de lumière indirecte calculée avec Cycles (jusqu’à 40 échantillons et six rebonds diffus), ainsi que les reflets précalculés au dixième étage. Les variantes de décoration sont appliquées dans le navigateur.
 
 ## Domaine des Collines
 
@@ -85,5 +85,7 @@ node architecture/probes.cjs
 npm run offline
 npm run build
 ```
+
+Testez le parcours des quatorze étages et les quatre changements de niveau avec `node architecture/visit-plans.cjs` après l’export hors connexion. Le test de performance utilise le 6e étage par défaut et accepte par exemple `--floor=14`.
 
 Pour mesurer la rotation dans le salon et les jardins, exécutez `node architecture/benchmark.cjs Solena.html`. Ce test Chrome chronomètre 120 intervalles après 15 images de chauffe, à 960 × 600 pixels sans résolution adaptative. Vous pouvez passer plusieurs fichiers HTML en arguments pour comparer les versions sur la même machine. Ajoutez `--walk` pour mesurer la marche avec la résolution adaptative. L’option `--all` inclut les neuf destinations. Le rapport indique la largeur finale du rendu et le 90e centile des intervalles entre images. Une commande de test sur le serveur local est `node architecture/benchmark.cjs --walk --all http://127.0.0.1:3014/`.

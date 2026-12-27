@@ -17,7 +17,7 @@ export function curtain(x,z) {
 }
 
 // Pinch the edges and leave the centre full, with slight folds near the seams.
-export function cushion(m,x,y,z,angle,width=.54,height=.5,tilt=.13) {
+export function cushion(m,x,y,z,angle,width=.54,height=.5,tilt=.13,parent=flat) {
   const geometry=new T.SphereGeometry(1,32,20);
   const positions=geometry.attributes.position;
   const curve=t=>Math.sign(t)*Math.pow(Math.abs(t),.47);
@@ -28,17 +28,17 @@ export function cushion(m,x,y,z,angle,width=.54,height=.5,tilt=.13) {
     positions.setXYZ(i,width*.5*u*(.91+.13*v*v),height*.5*v*(.94+.1*u*u),depth*(.136+pleat-.045*(u*u+v*v)));
   }
   geometry.computeVertexNormals();
-  const item=part(flat,geometry,m,x,y,z);
+  const item=part(parent,geometry,m,x,y,z);
   item.rotation.set(-.23,angle,tilt,'YXZ');
   const outline=Array.from({length:64},(_,i)=>{
     const u=curve(Math.cos(i*Math.PI/32)),v=curve(Math.sin(i*Math.PI/32));
     return new T.Vector3(width*.5*u*(.91+.13*v*v),height*.5*v*(.94+.1*u*u),0);
   });
   const welt=new T.TubeGeometry(new T.CatmullRomCurve3(outline,true),72,.0045,5,true);
-  part(flat,welt,m,x,y,z).rotation.copy(item.rotation);
+  part(parent,welt,m,x,y,z).rotation.copy(item.rotation);
 }
 
-export function bedspread(m,x,z,w,d,h,drop,side) {
+export function bedspread(m,x,z,w,d,h,drop,side,parent=flat) {
   // Wrap the foot and long edges over the mattress, leaving the corners loose.
   const runner=w<1;
   const cloth=new T.PlaneGeometry(w,d,64,94);
@@ -68,5 +68,5 @@ export function bedspread(m,x,z,w,d,h,drop,side) {
     sheet[key].repeat.multiply(new T.Vector2(2*w,2*d));
   }
   sheet.side=T.DoubleSide;
-  part(flat,cloth,sheet,x,h,z).rotation.x=-Math.PI/2;
+  part(parent,cloth,sheet,x,h,z).rotation.x=-Math.PI/2;
 }

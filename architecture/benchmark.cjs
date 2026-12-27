@@ -14,6 +14,8 @@ async function measure(browser,file) {
     p.on('console',m=>{if(m.type()==='error') errors.push(m.text().slice(0,300));});
     await p.goto(file.startsWith('http://127.0.0.1:')?file:pathToFileURL(file).href);
     await p.waitForSelector('#levels button');
+    const level=Number(process.argv.find(v=>v.startsWith('--floor='))?.split('=')[1]||6);
+    await p.locator('#levels button').nth(level-1).click();
     await p.click('#enter');
     await p.waitForSelector('main:not(.moving)');
     for(const id of all?[1,2,3,4,5,6,7,8,9]:[2,7]){

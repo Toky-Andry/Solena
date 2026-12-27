@@ -138,3 +138,24 @@ main[aria-busy="true"] #status { top:48% }
   .ambience { margin:0; font-size:12px }
   .ambience strong { font-size:16px }
 }
+#stairs {position:absolute;top:16%;left:50%;transform:translateX(-50%);background:#17212dbd;white-space:nowrap}
+#stairs[hidden] {display:none}
+.details span span {padding:0}
+.details>span {padding:0 10px}
+.ambience {font-size:13px}
+.ambience strong {margin-left:0;font-size:16px}
+@media(min-width:801px) and (min-aspect-ratio:11/10) and (min-height:601px){
+  #panel {width:304px;padding:23px 22px;border-radius:22px}
+  #panel h1 {font-size:25px}
+  .picker {padding:15px 10px}
+  output {font-size:67px}
+  #panel .circle {width:38px;height:38px}
+  .ambience {margin:0 0 13px}
+  .details {padding:16px 0;font-size:13px}
+  #enter {height:47px;font-size:14px}
+  #garden {margin:5px 0 -9px;height:40px}
+}
+@media(max-height:430px){
+  .ambience,.ambience strong {font-size:12px}
+  #stairs {top:4%}
+}

@@ -90,7 +90,7 @@ for(const x of [-6.61,6.61]) for(const z of [-4.23,-1.09]){
   oval(pendants,opaline,x,1.122,z,.129,.174,.129);
   tube(pendants,brass,x,.948,z,.035,.024);
 }
-batch(pendants);
+splitEast(pendants);
 flat.add(pendants);
 const trims=new T.Group();
 for(const side of [-1,1]){
@@ -99,8 +99,16 @@ for(const side of [-1,1]){
       box(trims,brass,side*7.126,2.36,-2.66+edge*(1.05+.083*j),.022,1.21,.018);
   }
 }
-batch(trims);
+splitEast(trims);
 flat.add(trims);
+// Keep bedside accessories independent when the east bedroom becomes a stairwell.
+function splitEast(group){
+  const east=new T.Group();
+  east.userData.zone='eastBed';
+  for(const piece of [...group.children]) if(piece.position.x>0) east.add(piece);
+  batch(group);batch(east);
+  group.add(east);
+}
 
 export function selectInterior(level){
   trims.visible=level%2===0;

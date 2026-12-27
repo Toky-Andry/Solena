@@ -91,6 +91,16 @@ function slabMatrix(n) {
   return matrix.setPosition(.36*Math.sin(n*.91),base(n),0);
 }
 const sunScreens=[];
+const slabParts=[];
+let partner=0;
+export function stairOpening(other,planes){
+  partner=other;
+  for(const mesh of slabParts){
+    const m=mesh.material;
+    m.clippingPlanes=planes;
+    m.clipIntersection=true;
+  }
+}
 balcony.updateMatrixWorld(true);
 balcony.traverse(piece=>{
   if(!piece.isMesh) return;
@@ -99,6 +109,8 @@ balcony.traverse(piece=>{
   for(let n=1;n<=14;n++) stack.setMatrixAt(n-1,slabMatrix(n));
   if(piece.material.name==='Porcelain') sunScreens.push(stack);
   stack.receiveShadow=true;
+  stack.material=stack.material.clone();
+  slabParts.push(stack);
   world.add(stack);
 });
 const facade=new T.Group();
@@ -303,7 +315,7 @@ world.add(band);
 plate(band,glow,20.13,15.64,-.238,.125,2.4);
 export function apartmentDetail(level,visible,inside){
   flat.visible=visible;
-  for(let i=0;i<skins.length;i++) skins[i].visible=!inside && (i!==level-1 || !visible);
+  for(let i=0;i<skins.length;i++) skins[i].visible=!inside && ((i!==level-1 && i!==partner-1) || !visible);
 }
 export function setFloor(level) {
   skins.forEach((skin,i)=>skin.visible = i+1 !== level);

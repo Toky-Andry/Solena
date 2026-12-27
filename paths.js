@@ -14,15 +14,23 @@ export const destinations = [
   {name:'Bassin',x:-26.12,z:10.3,yaw:0}
 ];
 
+const defaults=destinations.map(p=>({...p}));
+let blocked=obstacles,studio=false;
+export function usePlan(plan){
+  blocked=plan.bounds;
+  studio=plan.studio;
+  for(let i=1;i<=6;i++) Object.assign(destinations[i],defaults[i],plan.rooms[i]);
+}
 export function location(x,z) {
   if(z>5) return 1;
+  if(studio && z>-.27 && x>-.5) return z<3.67 && x<destinations[6].x+.39 ? 5 : 6;
   if(z>-.27) return x<1.32 ? 2 : 6;
   if(x < -1.93) return 4;
   return x>2 ? 5 : 3;
 }
 export function walkable(x,z,pad=.2) {
   return Math.abs(x)<7.27-pad && z> -4.67+pad && z<7.27-pad &&
-    !obstacles.some(([a,b,c,d])=> x>a-pad && x<b+pad && z>c-pad && z<d+pad);
+    !blocked.some(([a,b,c,d])=> x>a-pad && x<b+pad && z>c-pad && z<d+pad);
 }
 function clear(a,b,allowed) {
   const steps=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.05);
@@ -62,7 +70,3 @@ export function pathTo(start,end,allowed=walkable) {
   }
   return null;
 }
-
-
-
-

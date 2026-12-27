@@ -9,6 +9,7 @@ import {seconds} from './fountain.js';
 import {gsap} from 'gsap';
 import {opening} from './entrance.js';
 
+import {changePlan,adjacentVisible} from './plans.js';
 import {selectInterior} from './interiors.js';
 import {treeDetail} from './trees.js';
 import {preparePlants,updatePlants} from './plant-detail.js';
@@ -30,6 +31,7 @@ if(!context) {
   throw Error('WebGL 2 indisponible');
 }
 const renderer=new THREE.WebGLRenderer({canvas,context,antialias:true});
+renderer.localClippingEnabled=true;
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate=false;
@@ -40,7 +42,7 @@ const mix=THREE.MathUtils.lerp;
 const ease=t=>t*t*(3-2*t);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const keys=new Set();
-let level=10;
+let level=10, plan, crossing=false;
 let room=0;
 let outsideLight=false;
 function lighting(outdoor) {
@@ -114,6 +116,7 @@ const anchors=[
   [2,-2.9,1.3,2.3,[6]]
 ].map(([id,x,y,z,rooms])=>{
   const button=document.createElement('button');
+  button.dataset.target=String(id);
   button.textContent=destinations[id].name;
   button.onclick=()=>visit(id);
   get('#points').append(button);
@@ -122,6 +125,10 @@ const anchors=[
 function positionPoints() {
   const placed=[];
   for(const {x,y,z,rooms,button} of anchors) {
+    const id=button.dataset.target;
+    if((plan.hidden.has('kitchen') || plan.hidden.has('eastDoor')) && (id==='5'||id==='6'||rooms.includes(5))){
+      button.hidden=true;continue;
+    }
     const point=project(x,(room>=gardenStart?groundLevel:base(level))+y,z);
     button.hidden=!rooms.includes(room) || !point.visible || point.x<64 ||
       point.x>innerWidth-64 || point.y<innerHeight*.19 || point.y>innerHeight*.76 ||
@@ -190,6 +197,7 @@ function draw() {
   // masks the site at ground level. Restore it before crossing the sill.
   const interior=pose.y>31 && Math.abs(pose.z)<4.8 && Math.abs(pose.x)<7.4;
   setEstateDetail(pose.y);
+  adjacentVisible(pose,crossing);
   apartmentDetail(level,pose.y>4.5,interior);
   gardens.visible=podium.visible=!interior;
   if(gardens.visible){
@@ -210,6 +218,12 @@ function selectLevel(n) {
   level=clamp(n,1,14);
   get('#ambience').textContent=selectInterior(level);
   setFloor(level);
+  plan=changePlan(level);
+  get('#kind').textContent=plan.type;
+  get('#beds').textContent=plan.count;
+  get('#area').textContent='≈ '+plan.area+' m²';
+  for(const [i,button] of Array.from(nav.children).entries()) button.textContent=destinations[i].name;
+  for(const {button} of anchors) button.textContent=destinations[button.dataset.target].name;
   outsideLight=false;
   renderer.shadowMap.needsUpdate=true;
   get('#floor').value=String(level).padStart(2,'0');
@@ -226,6 +240,8 @@ function showRoom(id) {
   main.classList.toggle('visiting',!!id);
   get('#number').textContent=id>=gardenStart?'Rez-de-jardin':label(level);
   get('#room').textContent=destinations[id].name;
+  get('#stairs').hidden=!(id===5 && plan.stairs);
+  get('#stairs').textContent=(plan.stairs?.upper?'↓ Descendre au ':'↑ Monter au ')+label(plan.partner);
   for(const [i,button] of Array.from(nav.children).entries()) {
     button.hidden=id>=gardenStart ? i>1 && i<gardenStart : i>gardenStart;
     button.classList.toggle('active',i===id);
@@ -322,6 +338,7 @@ function play(parts,target) {
   keys.clear();
   clearTimeout(hintTimer);
   get('#hint').hidden=true;
+  get('#stairs').hidden=true;
   flight={parts,target,start:null};
   main.classList.add('moving','visiting');
   band.visible=false;
@@ -340,6 +357,11 @@ function advance(now) {
       const id=flight.target;
       flight=null;
       main.classList.remove('moving');
+      if(crossing){
+        crossing=false;
+        selectLevel(plan.partner);
+        pose=inside(destinations[5]);
+      }
       showRoom(id);
       if(!id) pose=outside();
       if(id===2) {
@@ -356,6 +378,26 @@ function advance(now) {
   draw();
   requestAnimationFrame(advance);
 }
+function takeStairs(){
+  if(flight || !plan.stairs || room!==5) return;
+  const start=inside(destinations[5]);
+  const {upper,z}=plan.stairs;
+  const end={...start,x:upper?2.7:6.78,y:base(plan.partner)+1.49,z};
+  const approachSteps=walk(pose,start);
+  if(!approachSteps) return;
+  crossing=true;
+  get('#stairs').hidden=true;
+  const aligned=Math.hypot(pose.x-start.x,pose.z-start.z)<.04 && Math.abs(pose.yaw-start.yaw)<.05;
+  play([...(aligned?[]:[approachSteps]),{duration:3900,frame(time){
+    const t=ease(Math.min(1,time/.8)),state=blend(start,end,t);
+    const u=clamp((t-.12)/.76,0,1);
+    state.y=mix(start.y,end.y,u);
+    state.pitch+=Math.sin(t*Math.PI)*(upper?-.69:.41);
+    state.yaw+=Math.PI*ease(clamp((time-.74)/.26,0,1));
+    return state;
+  }}],5);
+}
+get('#stairs').onclick=takeStairs;
 function visit(id) {
   if(flight) {
     pending=id;
@@ -452,6 +494,11 @@ function step(now) {
   const right=held('d','arrowright')-held('a','q','arrowleft');
   const x=pose.x+speed*(Math.sin(pose.yaw)*forward+Math.cos(pose.yaw)*right);
   const z=pose.z+speed*(-Math.cos(pose.yaw)*forward+Math.sin(pose.yaw)*right);
+  if(room===5 && plan.stairs && Math.abs(pose.z-plan.stairs.z)<.51 &&
+    (plan.stairs.upper ? pose.x>6.27 && x<6.59 && x<pose.x : pose.x<3.23 && x>2.91 && x>pose.x)){
+    lastStep=0;
+    takeStairs();return;
+  }
   if(canWalk(x,pose.z)) pose.x=x;
   if(canWalk(pose.x,z)) pose.z=z;
   const id=room>=gardenStart?room:location(pose.x,pose.z);

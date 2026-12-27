@@ -60,6 +60,12 @@ const rug = mat(0xfff9f2,carpet,.95);
 const bathStone = mat(0xfff8f3,tile(onyx,1.5,1),.24);
 
 export const obstacles = [];
+const zones=new Map();
+let zoneStart=0;
+function markZone(name){
+  for(const m of flat.children.slice(zoneStart)) zones.set(m,name);
+  zoneStart=flat.children.length;
+}
 function solid(x,z,w,d) {
   obstacles.push([x-w/2,x+w/2,z-d/2,z+d/2]);
 }
@@ -204,6 +210,7 @@ function candle(x,y,z) {
   ball(light,x,y+.12,z,.009,.022,.009);
 }
 // Kitchen
+zoneStart=flat.children.length;
 for(let i=0;i<24;i++) b(wood,3.775,.49,1.19+i*.115,.058,.88,.082,.013);
 for(const z of [2.28,2.77]) {
   part(flat,new T.TorusGeometry(.196,.004,6,36),0x888888,4.48,1.044,z).rotation.x=Math.PI/2;
@@ -278,6 +285,7 @@ furnish(flat,houseplant,4.26,1.03,1.37,1.8,[1.48,1.48,1.48]);
 
 
 // Both bedrooms have their own entrance and a clear aisle at the foot of the bed.
+markZone('kitchen');
 const lampFinishes=new Map();
 function bedroom(side) {
   // Preserve the light atlas layout by assigning finishes before batching
@@ -347,7 +355,9 @@ function bedroom(side) {
   solid(side*2.33,-2.75,.58,3.77);
 }
 bedroom(-1);
+zoneStart=flat.children.length;
 bedroom(1);
+markZone('eastBed');
 // Bath with an open curved porcelain shell and a separate shower.
 b(bathStone,-1.8,1.49,-2.68,.12,2.96,4.55);
 b(bathStone,1.86,1.49,-2.68,.12,2.96,4.55);
@@ -429,7 +439,31 @@ for(const x of [-6.6,6.6]) {
 }
 for(const x of [-1.86,1.86]) b(light,x,2.76,-2.63,.019,.019,4.41);
 unwrap(flat);
+// Split only after the lightmap UVs have been assigned.
+const parts=new Map();
+for(const m of [...flat.children]){
+  let zone=zones.get(m);
+  if(m.name && m.geometry?.boundingBox){
+    const bounds=m.geometry.boundingBox;
+    if(/Distribution|^Linteau(?!_terrasse)|Huisserie|Chambranle|Filet_|Traverse|Sous-face|^Seuil(?!_terrasse)/.test(m.name)){
+      if(bounds.max.x < -5) zone='westDoor';
+      if(bounds.min.x > 2.25) zone='eastDoor';
+    }
+    if(m.name==='Chape'||m.name==='Plafond'||m.name.includes('plafond_Chambre')||
+      (m.name.includes('parquet') && bounds.max.x>2)) zone='slab';
+  }
+  if(!zone) continue;
+  if(!parts.has(zone)) parts.set(zone,new T.Group());
+  parts.get(zone).add(m);
+}
 batch(flat,true);
+for(const [zone,group] of parts){
+  batch(group,true);
+  for(const m of [...group.children]){
+    m.userData.zone=zone;
+    flat.add(m);
+  }
+}
 await lightApartment(flat,surface);
 // Soft grounding beneath the movable pieces on top of the rug and stone.
 const contacts=new T.Group();
@@ -437,14 +471,19 @@ shadow(contacts,0,-4.04,2.72,1.49,.016);
 shadow(contacts,-2.86,2.4,2.29,2.08,.047);
 shadow(contacts,-4.46,2.45,1.88,4.22,.047);
 for(const z of [1.58,3.18]) shadow(contacts,-1.28,z,1.42,1.36,.047);
+const kitchenContacts=new T.Group();
+kitchenContacts.userData.zone='kitchen';
+flat.add(kitchenContacts);
 for(const z of [1.61,2.51,3.41]) {
-  shadow(contacts,3.27,z,1.18,1.15,.016);
+  shadow(kitchenContacts,3.27,z,1.18,1.15,.016);
   for(const x of [-.21,.21]) for(const dz of [-.205,.205])
-    shadow(contacts,3.27+x,z+dz,.19,.17,.017);
+    shadow(kitchenContacts,3.27+x,z+dz,.19,.17,.017);
 }
 for(const side of [-1,1]) {
-  shadow(contacts,side*6.03,-2.66,3.57,3.89,.047);
-  for(const z of [-4.23,-1.09]) shadow(contacts,side*6.61,z,1.16,1.06,.047);
+  const target=side<0?contacts:new T.Group();
+  if(side>0){ target.userData.zone='eastBed';flat.add(target); }
+  shadow(target,side*6.03,-2.66,3.57,3.89,.047);
+  for(const z of [-4.23,-1.09]) shadow(target,side*6.61,z,1.16,1.06,.047);
 }
 batch(contacts);
 contacts.children[0].material=contacts.children[0].material.clone();
@@ -466,6 +505,8 @@ function glow(x,y,z,width,height,intensity) {
   }));
   sprite.position.set(x,y,z);
   sprite.scale.set(width,height,1);
+  if(x>6) sprite.userData.zone='eastBed';
+  if(x===4.27) sprite.userData.zone='kitchen';
   flat.add(sprite);
 }
 for(let j=0;j<13;j++) {
