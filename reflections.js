@@ -1,6 +1,6 @@
 // Box-projected reflection probes, captured from the five furnished rooms.
 // The ray hits the room boundary before we project it into the capture.
-const reflectionShader=`
+export const reflectionShader=`
 uniform sampler2D probes;
 varying vec3 localPoint;
 vec3 sampleRoom(vec3 p,vec3 ray,float blur) {

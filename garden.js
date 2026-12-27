@@ -1,14 +1,17 @@
 import * as T from 'three';
 import {world,carpet,shadow,box,tube,part,mat,plain,black,brass,wood,stone,light,batch,canvasMap} from './model.js';
 import {pool} from './fountain.js';
-import {grove} from './trees.js';
+import {grove,ornamentalGrass} from './trees.js';
 import {model,finish,furnish} from './library.js';
 
 const [pot,grass,paving,deck,fern,shrub,anthurium,cafe,sofa,flower,bush]=await Promise.all([
   model('potted_plant_04'),finish('grass',0x89bf5b,1,1),finish('pavers',0xffffff,1,1),
   finish('deck',0xfcebdc,1,1),model('fern_02'),model('shrub_03'),
-  model('anthurium_botany_01'),model('outdoor_table_chair_set_01'),model('sofa_02'),model('flower_empodium'),model('shrub_02')
+  model('anthurium_botany_01'),model('outdoor_table_chair_set_01'),model('sofa_03'),model('flower_empodium'),model('shrub_02')
 ]);
+sofa.traverse(piece=>{
+  if(piece.isMesh) piece.material.color.multiplyScalar(1.42);
+});
 paving.color.multiplyScalar(2.35);
 const grounds=new T.Group();
 const planting=new T.Group();
@@ -95,7 +98,7 @@ function pergola(x,z) {
   }
   for(let i=-14;i<=14;i++) box(shadeStructure,wood,x+i*.24,3.95,z,.116,.23,6.79);
   for(let i=0;i<12;i++) box(shadeStructure,wood,x+2.96,2.22,z-2.66+i*.215,.063,2.84,.125);
-  furnish(shadeStructure,sofa,x+2.12,.817,z-1.22,-Math.PI/2,[1.32,1.23,1.23]);
+  furnish(shadeStructure,sofa,x+2.12,.817,z-1.22,-Math.PI/2,[.93,.96,1.01]);
   block(x+2.15,z-1.22,1.33,2.55);
   tube(shadeStructure,stone,x+.83,1.03,z-1.2,.38,.47,.34);
   tube(shadeStructure,wood,x+.83,1.29,z-1.2,.58,.065);
@@ -137,6 +140,7 @@ function plant(source,i,x,z,size,angle,y=.856) {
   transform.setPosition(x,y,z);
   collections.get(mesh).push(transform);
 }
+const clumps=[];
 function border(x,z,width,depth) {
   const side=width>depth;
   const n=Math.floor(Math.max(width,depth)/.51);
@@ -147,6 +151,10 @@ function border(x,z,width,depth) {
     const offset=(i+.5-n*.5)*.51;
     const shift=.18*Math.sin(i*9+x);
     const px=x+(side?offset:shift),pz=z+(side?shift:offset);
+    for(const direction of [-1,1]){
+      const edge=direction*(.39+.044*Math.sin(i*7.3));
+      clumps.push([x+(side?offset:edge),z+(side?edge:offset)]);
+    }
     plant(i%3===2?anthurium:fern,i,px,pz,1.36+.28*Math.sin(i+x),i*2.4+z);
     for(let j=-1;j<=1;j+=2) {
       plant(flower,i+(j+1),px+(side?.1:j*.38),pz+(side?j*.38:.1),1.38+.53*Math.sin(x+i),i+j);
@@ -203,7 +211,18 @@ for(const sign of [-1,1]) {
     }
   }
 }
-planting.add(grove(shadeStructure,trees));
+// Stagger the grasses around the pots without narrowing the paved paths.
+for(const side of [-1,1]) for(const x of [-21.5,21.5]) {
+  for(const dir of [-1,1]) for(let j=0;j<18;j++){
+    const t=j/17;
+    const px=x+dir*(1.68+.37*Math.sin(t*Math.PI)+.11*Math.cos(j*2.4));
+    const pz=side*(11.54+4.92*t);
+    if(Math.min(Math.abs(Math.abs(pz)-12.08),Math.abs(Math.abs(pz)-14.59))<.31) continue;
+    clumps.push([px,pz,.76]);
+    if(j%3===0) plant(flower,j,px,pz,1.72+.33*Math.cos(j),j*.91,.764);
+  }
+}
+planting.add(grove(shadeStructure,trees),ornamentalGrass(clumps));
 const lampShell=plain(0xffdfa5);
 for(const side of [-1,1]) {
   for(let i=-4;i<=4;i++) {
@@ -222,7 +241,11 @@ for(const [mesh,transforms] of collections) {
   material.emissive.setRGB(.021,.037,.009);
   material.color.multiplyScalar(1.33);
   const row=new T.InstancedMesh(mesh.geometry,material,transforms.length);
-  transforms.forEach((matrix,i)=>row.setMatrixAt(i,matrix));
+  transforms.forEach((matrix,i)=>{
+    row.setMatrixAt(i,matrix);
+    const tint=.5+.5*Math.cos(matrix.elements[12]*5+matrix.elements[14]*7);
+    row.setColorAt(i,new T.Color(.68+.38*tint,.84+.19*tint,.75+.19*tint));
+  });
   row.castShadow=row.receiveShadow=true;
   planting.add(row);
 }

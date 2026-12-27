@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {marina,surface} from './model.js';
+import {reflectionShader} from './reflections.js';
+import {marina,surface,flat} from './model.js';
 
 // Use the same horizon for the views through the windows and their reflections.
 export function glazing(interior=null) {
@@ -25,15 +26,17 @@ export function glazing(interior=null) {
         vec3 eye=normalize(point-cameraPosition);
         vec3 n=normalize(face);
         vec3 ray=reflect(eye,n);
-        float grazing=pow(1.-abs(dot(eye,n)),3.);
+        float grazing=pow(1.-clamp(abs(dot(eye,n)),0.,1.),5.);
         vec2 lookup=vec2(atan(ray.x,-ray.z)/1.7+.20,clamp(.5+asin(ray.y)*1.12,.01,.99));
-        vec3 reflection=texture2D(sky,lookup).rgb*vec3(.80,.94,1.);
+        vec3 reflection=texture2D(sky,lookup).rgb*vec3(.83,.95,1.);
+        float glint=pow(max(dot(ray,normalize(vec3(.5,.35,1.))),0.),380.);
+        reflection+=vec3(1.,.71,.38)*glint*2.2;
         ${rail ? `
-          gl_FragColor=vec4(reflection,.105+.46*grazing);
+          gl_FragColor=vec4(reflection,.078+.68*grazing);
         `:`
           vec3 interior=texture2D(room,coord).rgb;
           float shade=smoothstep(0.,.38,1.-coord.y);
-          vec3 color=mix(interior*(.56+.73*shade),reflection,.105+.46*grazing);
+          vec3 color=mix(interior*(.56+.73*shade),reflection,.19+.57*grazing);
           gl_FragColor=vec4(color,1.);
         `}
         #include <colorspace_fragment>
@@ -42,3 +45,43 @@ export function glazing(interior=null) {
 }
 export const windows=(await Promise.all(['lounge','sunset','night','dining'].map(surface))).map(glazing);
 
+// The apartment moves between floors. Keep reflections in its local frame
+// even when the individual sliders are moving along their tracks.
+export function apartmentGlass(probes) {
+  return new T.ShaderMaterial({
+    uniforms:{sky:{value:marina},probes:{value:probes},origin:{value:flat.position}},
+    side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
+    vertexShader:`
+      uniform vec3 origin;
+      varying vec3 localPoint;
+      varying vec3 worldPoint;
+      varying vec2 coord;
+      void main(){
+        coord=uv;
+        worldPoint=(modelMatrix*vec4(position,1.)).xyz;
+        localPoint=worldPoint-origin;
+        gl_Position=projectionMatrix*viewMatrix*vec4(worldPoint,1.);
+      }`,
+    fragmentShader:reflectionShader+`
+      uniform sampler2D sky;
+      varying vec3 worldPoint;
+      varying vec2 coord;
+      void main(){
+        vec3 incident=normalize(worldPoint-cameraPosition);
+        vec3 ray=incident*vec3(1.,1.,-1.);
+        float grazing=pow(1.-abs(incident.z),5.);
+        vec3 color;
+        if(ray.z*localPoint.z<0.){
+          color=sampleRoom(localPoint,ray,.48);
+        }else{
+          vec2 uv=vec2(atan(ray.x,-ray.z)/1.7+.20,.5+asin(ray.y)*1.12);
+          color=texture2D(sky,vec2(uv.x,clamp(uv.y,.01,.99))).rgb;
+        }
+        vec2 edge=min(coord,1.-coord);
+        float rim=1.-smoothstep(0.,.004,min(edge.x,edge.y));
+        gl_FragColor=vec4(color*vec3(.91,.98,1.)+vec3(.065,.15,.16)*rim,
+                          min(.86,.103+.67*grazing+.24*rim));
+        #include <colorspace_fragment>
+      }`
+  });
+}

@@ -2,15 +2,28 @@ import {counterChair,nightstand,tableLamp as lamp} from './furniture';
 import * as T from 'three';
 import {unwrap,lightApartment} from './lighting.js';
 import {curtain,cushion,bedspread} from './textiles.js';
-import {onyx,elm,denim,painting,carpet,surface,flat,box,oval,tube,part,rod,mat,plain,wood,oak,stone,marble,brass,black,linen,light,glass,fabric,plant,tile,batch,illuminate,canvasMap} from './model.js';
+import {onyx,elm,denim,painting,carpet,surface,flat,box,oval,tube,part,rod,mat,plain,wood,oak,stone,marble,brass,black,linen,light,glass,fabric,tile,batch,illuminate,canvasMap} from './model.js';
 
 import {model,finish,furnish} from './library.js';
 
-const [armchair,coffeeTable,terraceSofa,houseplant,flax,islandStone]=await Promise.all([
-  model('modern_arm_chair_01'),model('modern_coffee_table_02'),
+const [armchair,sideTable,pendant,alocasia,coffeeTable,terraceSofa,houseplant,flax,islandStone]=await Promise.all([
+  model('mid_century_lounge_chair'),model('side_table_01'),
+  model('modern_ceiling_lamp_01'),model('potted_plant_02'),
+  model('modern_coffee_table_02'),
   model('sofa_02'),model('potted_plant_04'),
   finish('flax',0xfff8ed,2,2),finish('calacatta',0xfff9f1,1,1,.65)
 ]);
+
+pendant.traverse(piece=>{
+  if(piece.isMesh && piece.material.name.endsWith('_glass')) {
+    piece.material.emissive.setRGB(.84,.54,.26);
+  }
+});
+// The optimized GLB omits the gravel mesh. Use a recessed soil disc.
+function planter(x,z,scale,angle) {
+  furnish(flat,alocasia,x,.017,z,angle,[scale,scale,scale]);
+  drum(0x31241a,x,.017+.307*scale,z,.188*scale,.008);
+}
 
 const b = (...args)=>box(flat,...args);
 const ball = (...args)=>oval(flat,...args);
@@ -102,13 +115,11 @@ for(const x of [-6.4,1.52,6.22]) {
   solid(x,5,.09,.18);
 }
 for (const x of [-6.86,6.86]) {
-  b(glass,x,1.45,5,.86,2.9,.025);
   solid(x,5,.86,.025);
 }
 b(black,0,2.8,5,14.8,.15,.22);
 b(wood,0,2.91,5.06,14.8,.11,.26);
 for(const x of [-5.78,.93]) {
-  b(glass,x,1.38,5,1.16,2.75,.01);
   solid(x,5,1.16,.04);
   for(const side of [-1,1]) b(black,x+side*.58,1.38,5,.064,2.75,.087);
 }
@@ -182,7 +193,7 @@ drum(brass,-6.08,1.64,1.08,.249,.235,.094);
 drum(white,-6.08,1.52,1.08,.24,.013);
 solid(-6.51,1.08,.46,.46);
 art(-7.27,1.56,2.18,1.65,1.96,Math.PI/2);
-plant(flat,-6.86,0,3.99,1.34);
+planter(-6.86,3.99,1.64,1.12);
 solid(-6.86,3.99,.48,.48);
 
 
@@ -205,8 +216,11 @@ for(let i=0;i<9;i++) {
   const leaf=ball(0x455733,x,.9,z,.027,.095,.009);
   leaf.rotation.z=Math.cos(i)*1.05;
 }
+furnish(flat,sideTable,-1.17,.044,2.38,-Math.PI/2,[.87,.91,.87]);
+solid(-1.17,2.38,.40,.49);
+furnish(flat,houseplant,-1.17,.544,2.38,.46,[.72,.72,.72]);
 for(const z of [1.58,3.18]) {
-  furnish(flat,armchair,-1.28,.044,z,-Math.PI/2+(z<2?.12:-.12),[1,.95,.94]);
+  furnish(flat,armchair,-1.28,.044,z,-Math.PI/2+(z<2?.12:-.12),[.86,.86,.86]);
   solid(-1.22,z,1.02,.93);
 }
 line(brass,[-2.88,2.94,2.42],[-2.88,2.31,2.42],.018);
@@ -301,9 +315,7 @@ solid(4.26,2.51,1.36,2.88);
 for(const z of [1.61,2.51,3.41]) {
   counterChair(3.27,z);
   solid(3.27,z,.64,.62);
-  drum(black,4.27,2.64,z,.012,.59);
-  drum(brass,4.27,2.24,z,.24,.26,.06);
-  drum(light,4.27,2.105,z,.22,.012);
+  furnish(flat,pendant,4.27,1.875,z,0,[.93,.91,.93]);
 }
 furnish(flat,houseplant,6.38,.99,3.66,0,[1.37,1.37,1.37]);
 furnish(flat,houseplant,4.26,1.03,1.37,1.8,[1.48,1.48,1.48]);
@@ -430,7 +442,7 @@ for (const x of [-5.65,4.75]) {
   solid(x,6.13,2.08,.93);
 }
 for (const x of [-7.06,6.83]) {
-  plant(flat,x,0,6.31,1.32);
+  planter(x,6.31,1.63,x);
   solid(x,6.31,.65,.65);
 }
 for(const x of [-6.6,6.6]) {
@@ -466,7 +478,7 @@ for(let j=0;j<13;j++) {
 for(const side of [-1,1]) {
   for(const z of [-4.23,-1.09]) glow(6.61*side,1.11,z,1.56,1.38,.61);
 }
-for(const z of [1.61,2.51,3.41]) glow(4.27,2.083,z,.96,.48,.85);
+for(const z of [1.61,2.51,3.41]) glow(4.27,2.205,z,1.04,.86,.51);
 glow(-.4,.788,-3.79,.24,.33,.66);
 glow(-.46,.788,-3.94,.23,.31,.63);
 glow(-6.08,1.45,1.08,1.52,1.1,.65);

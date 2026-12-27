@@ -1,15 +1,19 @@
 import './apartment.js';
 import * as T from 'three';
 import {gsap} from 'gsap';
-import {flat,box,brass,black,part,shadow} from './model.js';
-import {glazing} from './glazing.js';
+import {flat,surface,box,brass,black,part,shadow} from './model.js';
+import {apartmentGlass} from './glazing.js';
 import {finish} from './library.js';
 
 // The four sliding panels retract over the two fixed panes on separate tracks.
 const center=-2.425;
 const width=1.3875;
 const slider=gsap.timeline({paused:true});
-const glass=glazing();
+const glass=apartmentGlass(await surface('probes'));
+for(const [x,z,w,h] of [
+  [-4.09,-4.995,3.1,2.9],[0,-4.995,2.52,2.9],[4.35,-4.995,3.1,2.9],
+  [-6.86,5,.86,2.9],[6.86,5,.86,2.9],[-5.78,5,1.16,2.75],[.93,5,1.16,2.75]
+]) part(flat,new T.PlaneGeometry(w,h),glass,x,h/2,z);
 for(const side of [-1,1]) {
   for(const index of [0,1]) {
     const pane=new T.Group();
