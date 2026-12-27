@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import {setEstateDetail} from './estate.js';
 import {world,base} from './model.js';
 import {groundLevel,gardenWalkable,gardens} from './garden.js';
-import {band,setFloor,focusLight,podium} from './tower.js';
+import {band,apartmentDetail,setFloor,focusLight,podium} from './tower.js';
 import {gardenStart,walkable,location,destinations,pathTo} from './paths.js';
 
 import {seconds} from './fountain.js';
@@ -136,7 +137,7 @@ function schedulePool(){
 function animatePool(now) {
   poolRequest=0;
   if(room<gardenStart || reduced.matches) return;
-  if(!flight && !drag && !keys.size && now-poolFrame>41) draw();
+  if(!flight && !drag && !keys.size && now-poolFrame>30) draw();
   schedulePool();
 }
 // Only step down after sustained slow frames. Keep CSS coordinates, camera
@@ -152,9 +153,14 @@ function resolution(now) {
   const elapsed=now-lastMotion;
   lastMotion=now;
   if(elapsed>110) slowFrames=0;
-  else if(elapsed>23) slowFrames++;
-  else if(elapsed>0) slowFrames=Math.max(0,slowFrames-1);
-  if(slowFrames>=5 && renderer.getPixelRatio()===fullRatio) renderer.setPixelRatio(fullRatio*.79);
+  else if(elapsed>23) slowFrames+=Math.min(3,Math.round(elapsed/16.67)-1);
+  else if(elapsed>0) slowFrames=Math.max(0,slowFrames-.12);
+  if(slowFrames>=3){
+    const ratio=renderer.getPixelRatio();
+    if(ratio===fullRatio) renderer.setPixelRatio(fullRatio*.82);
+    else if(ratio>fullRatio*.68) renderer.setPixelRatio(fullRatio*.68);
+    slowFrames=0;
+  }
   if(renderer.getPixelRatio()!==fullRatio){
     clearTimeout(restoreTimer);
     restoreTimer=setTimeout(()=>{
@@ -178,6 +184,8 @@ function draw() {
   // From the upper apartments the continuous balcony slab completely
   // masks the site at ground level. Restore it before crossing the sill.
   const interior=pose.y>31 && Math.abs(pose.z)<4.8 && Math.abs(pose.x)<7.4;
+  setEstateDetail(pose.y);
+  apartmentDetail(level,pose.y>4.5,interior);
   gardens.visible=podium.visible=!interior;
   renderer.render(world,camera);
   if(!flight) room ? positionPoints() : positionFloors();

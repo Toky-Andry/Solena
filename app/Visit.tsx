@@ -51,7 +51,7 @@ export default function Visit() {
         <svg viewBox="0 0 44 48" width="44" height="48" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M2 44V18L22 4l20 14v26M8 44V21l14-10 14 10v23M14 44V24l8-6 8 6v20M20 44V27l2-2 2 2v17"/></svg>
         <span>SOLÉNA<small>RÉSIDENCES</small></span>
       </button>
-      <div className="place"><Icon name="pin" /> Dubaï Marina, Émirats arabes unis</div>
+      <div className="place"><Icon name="pin" /> Domaine des Collines</div>
       <button className="glass" id="info"><Icon name="info" /> La résidence</button>
       <button className="glass circle" id="full" aria-label="Plein écran"><Icon name="full" /></button>
     </header>
@@ -79,8 +79,8 @@ export default function Visit() {
     <dialog>
     <button id="close" className="circle" aria-label="Fermer">×</button>
     <h2>Soléna Résidences</h2>
-    <p>Dubai Marina · Dubaï</p>
-    <p>Découvrez l’appartement témoin de 148 m², avec séjour et cuisine ouverte, deux chambres, salle de bain et terrasse sur la marina.</p>
+    <p>Domaine des Collines</p>
+    <p>Découvrez l’appartement témoin de 148 m², avec séjour et cuisine ouverte, deux chambres, salle de bain et terrasse ouverte sur la forêt et les montagnes.</p>
     <p>Sélectionnez l’un des 14 étages sur la façade ou avec les touches ↑ et ↓. La caméra rejoint la terrasse du niveau choisi. Chaque étage reprend le même aménagement. Au rez-de-jardin, suivez les allées jusqu’au bassin et à la pergola.</p>
     <p>Sur la terrasse, cliquez sur Salon pour entrer. Choisissez ensuite une pièce ou cliquez au sol pour avancer. Glissez pour regarder autour de vous. Pour marcher, utilisez les flèches, ZQSD ou WASD. Sur mobile, maintenez la flèche à l’écran.</p>
     <small>Projet fictif · Maquette 3D interactive</small>

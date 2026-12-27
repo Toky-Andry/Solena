@@ -32,6 +32,10 @@ Le démarrage en développement et la compilation copient les modèles et textur
 
 Pour régénérer le profil des balcons et les coussins du canapé, lancez `blender -b --factory-startup --python balcony.py` depuis la racine avec Blender 4.5. Une modification de la géométrie intérieure peut nécessiter de recalculer les textures d’éclairage avant de reconstruire le fichier autonome.
 
+## Domaine des Collines
+
+Le relief proche, la route et les places de stationnement sont modélisés dans `estate.js`. Le fond montagneux utilise [Alps Field](https://polyhaven.com/a/alps_field). La forêt combine trois vues de [Tree Small 02](https://polyhaven.com/a/tree_small_02) calculées dans Blender et répétées à différentes échelles. Ces deux ressources Poly Haven sont sous licence CC0. Le nombre de vues affichées varie avec l’altitude. Les plantations proches sont regroupées par zone pour écarter celles hors champ.
+
 ## Crédits
 
 Certains modèles glTF et une partie des textures proviennent de [Poly Haven](https://polyhaven.com/license) sous licence CC0. Les nouveaux modèles sont le [fauteuil](https://polyhaven.com/a/mid_century_lounge_chair), la [table d’appoint](https://polyhaven.com/a/side_table_01), les [suspensions](https://polyhaven.com/a/modern_ceiling_lamp_01), le [canapé](https://polyhaven.com/a/sofa_03) et la [plante en pot](https://polyhaven.com/a/potted_plant_02). Les textures ont été compressées et le gravier de la plante a été remplacé par une surface simple. Le moteur [Three.js](https://threejs.org/) est distribué sous [licence MIT](./THREE-LICENSE.txt).
@@ -70,4 +74,4 @@ npm run offline
 npm run build
 ```
 
-Pour mesurer la rotation dans le salon, exécutez `node architecture/benchmark.cjs Solena.html`. Ce test Chrome chronomètre 60 intervalles après 15 images de chauffe, à 960 × 600 pixels sans résolution adaptative. Vous pouvez passer plusieurs fichiers HTML en arguments pour comparer les versions sur la même machine.
+Pour mesurer la rotation dans le salon et les jardins, exécutez `node architecture/benchmark.cjs Solena.html`. Ce test Chrome chronomètre 60 intervalles après 15 images de chauffe, à 960 × 600 pixels sans résolution adaptative. Vous pouvez passer plusieurs fichiers HTML en arguments pour comparer les versions sur la même machine. Ajoutez `--walk` pour mesurer la marche avec la résolution adaptative. La largeur du rendu en fin de mesure est indiquée dans le rapport.

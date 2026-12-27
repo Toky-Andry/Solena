@@ -1,18 +1,18 @@
 import * as T from 'three';
-import {marina} from './model.js';
+import {alps,horizonGLSL} from './model.js';
 
 export const seconds={value:0};
 // The two pools share a material. Local coordinates place each splash
 // directly under its jet, even after the landscape meshes are batched.
 export const pool=new T.ShaderMaterial({
-  uniforms:{sky:{value:marina},time:seconds},
+  uniforms:{sky:{value:alps},time:seconds},
   vertexShader:`
     varying vec3 point;
     void main(){
       point=position;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
-  fragmentShader:`
+  fragmentShader:`${horizonGLSL}
     uniform sampler2D sky;
     uniform float time;
     varying vec3 point;
@@ -34,8 +34,7 @@ export const pool=new T.ShaderMaterial({
       vec3 n=normalize(vec3(slope.x,1.,slope.y));
       vec3 eye=normalize(cameraPosition-point);
       vec3 ray=reflect(-eye,n);
-      vec3 skyColor=texture2D(sky,vec2(atan(ray.x,-ray.z)/1.7+.20,
-        .5+clamp(asin(ray.y)*1.12,0.,.48))).rgb;
+      vec3 skyColor=texture2D(sky,horizonUV(ray)).rgb;
       float fresnel=.105+.78*pow(1.-clamp(dot(eye,n),0.,1.),3.);
       vec2 tile=abs(fract((p+slope*.6)*7.)-.5);
       float grout=smoothstep(.46,.5,max(tile.x,tile.y));

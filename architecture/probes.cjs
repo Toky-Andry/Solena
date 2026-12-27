@@ -10,6 +10,8 @@ import * as THREE from 'three';
 import {world} from './model.js';
 import {setFloor,band} from './tower.js';
 import './apartment.js';
+import {estate} from './estate.js';
+world.add(estate);
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
 renderer.setSize(${size},${size});
 const camera=new THREE.PerspectiveCamera(92,1,.035,500);

@@ -10,7 +10,7 @@ const {chromium}=require('../.tools/node_modules/playwright');
  const source=garden ? fs.readFileSync('garden.js','utf8')+`
  import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
  const scene=new T.Group();
- scene.add(grounds,shadeStructure,planting);
+ scene.add(grounds,shadeStructure,planting,estate);
  for(const obj of [...grounds.children]) {
    if(obj.material.isShaderMaterial) obj.material=new T.MeshStandardMaterial({color:0x23909c,roughness:.13});
    else if(obj.material.transparent && obj.material.isMeshBasicMaterial) grounds.remove(obj);

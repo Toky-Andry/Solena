@@ -2,6 +2,7 @@ import * as T from 'three';
 import {seconds} from './fountain.js';
 import {surface,part,mat,shadow} from './model.js';
 const [leaves,bark]=await Promise.all(['leaves','bark'].map(surface));
+leaves.anisotropy=1;
 const trunk=mat(0xfff3dd,bark);
 const leaf=new T.MeshStandardMaterial({map:leaves,side:T.DoubleSide,alphaTest:.32});
 leaf.color.multiplyScalar(1.65);

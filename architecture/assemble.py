@@ -153,62 +153,34 @@ studio=bpy.data.scenes.new('Étage type • édition')
 for c in [shell,facade,slabs,furniture]: studio.collection.children.link(c)
 studio.world=world
 studio.unit_settings.system='METRIC'
-# Surrounding waterfront, visible through the rear windows.
-water=bpy.data.materials.new('Marina')
-water.use_nodes=True
-mats['Marina']=water
-bs=water.node_tree.nodes.get('Principled BSDF')
-bs.inputs['Base Color'].default_value=(.008,.135,.172,1)
-bs.inputs['Roughness'].default_value=.24
-noise=water.node_tree.nodes.new('ShaderNodeTexNoise')
-noise.inputs['Scale'].default_value=620
-waves=water.node_tree.nodes.new('ShaderNodeBump')
-waves.inputs['Strength'].default_value=.3
-waves.inputs['Distance'].default_value=.075
-water.node_tree.links.new(noise.outputs[0],waves.inputs['Height'])
-water.node_tree.links.new(waves.outputs[0],bs.inputs['Normal'])
-# Use the same cylindrical mapping at the waterline as the distant sky.
-verts,faces,st=[],[],[]
-for i in range(161):
-    a=-pi+i*pi/80
-    for j in range(26):
-        radius=1+223*j/25
-        verts.append((radius*sin(a),radius*cos(a),0))
-        st.append((a/1.7+.2,.02+.305*radius/224))
-        k=len(verts)-1
-        if i and j: faces.append((k-27,k-1,k,k-26))
-mesh=bpy.data.meshes.new('Eau')
-mesh.from_pydata(verts,[],faces)
-uv=mesh.uv_layers.new()
-for loop in mesh.loops: uv.data[loop.index].uv=st[loop.vertex_index]
-mesh.materials.append(water)
-landscape.objects.link(bpy.data.objects.new('Marina',mesh))
-texture(water,'marina',bs.inputs['Emission Color'])
-bs.inputs['Emission Strength'].default_value=.66
-bs.inputs['Base Color'].default_value=(.004,.031,.042,1)
-bs.inputs['Specular IOR Level'].default_value=.11
-noise.inputs['Scale'].default_value=970
-waves.inputs['Strength'].default_value=.6
+# Rays can cross many overlapping leaf cutouts at the edge of the forest.
+scene.cycles.transparent_max_bounces=96
 # Curved background skydome with the same horizontal projection as the viewer.
 sky=bpy.data.materials.new('Horizon')
 sky.use_nodes=True
 nodes=sky.node_tree.nodes
 emit=nodes.new('ShaderNodeEmission')
-texture(sky,'marina',emit.inputs[0])
+texture(sky,'alps',emit.inputs[0])
+for node in nodes:
+    if node.type=='TEX_IMAGE': node.extension='REPEAT'
+from math import atan2,tanh
 sky.node_tree.links.new(emit.outputs[0],nodes.get('Material Output').inputs[0])
 verts=[]
 faces=[]
 for i in range(161):
     a=-pi+i*pi/80
-    for h in [-125,265]:
-        verts.append((224*sin(a),224*cos(a),h+35))
-    if i: faces.append((2*i-2,2*i-1,2*i+1,2*i))
+    for j in range(41):
+        h=(j-15)*15
+        verts.append((330*sin(a),330*cos(a),h+35))
+        k=len(verts)-1
+        if i and j: faces.append((k-42,k-41,k,k-1))
 mesh=bpy.data.meshes.new('Horizon')
 mesh.from_pydata(verts,[],faces)
 uv=mesh.uv_layers.new()
 for loop in mesh.loops:
     k=loop.vertex_index
-    uv.data[loop.index].uv=((-pi+(k//2)*pi/80)/1.7+.2,.5+(265 if k%2 else -125)*1.12/224)
+    elev=atan2(verts[k][2]-35,330)
+    uv.data[loop.index].uv=(.471+(k//41)/160-.5,.56+.27*elev+.081*tanh(4.4*elev))
 mesh.materials.append(sky)
 horizon=bpy.data.objects.new('Horizon',mesh)
 base.objects.link(horizon)

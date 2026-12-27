@@ -1,12 +1,12 @@
 import * as T from 'three';
 import {reflectionShader} from './reflections.js';
-import {marina,surface,flat} from './model.js';
+import {alps,horizonGLSL,surface,flat} from './model.js';
 
 // Use the same horizon for the views through the windows and their reflections.
 export function glazing(interior=null) {
   const rail=!interior;
   return new T.ShaderMaterial({
-    uniforms:{sky:{value:marina},room:{value:interior || marina}},
+    uniforms:{sky:{value:alps},room:{value:interior || alps}},
     transparent:rail,depthWrite:!rail,side:rail?T.DoubleSide:T.FrontSide,
     vertexShader:`varying vec3 point;
       varying vec3 face;
@@ -17,7 +17,8 @@ export function glazing(interior=null) {
         face=normalize(mat3(modelMatrix)*normal);
         gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
       }`,
-    fragmentShader:`varying vec3 point;
+    fragmentShader:`${horizonGLSL}
+varying vec3 point;
       varying vec3 face;
       varying vec2 coord;
       uniform sampler2D sky;
@@ -27,7 +28,7 @@ export function glazing(interior=null) {
         vec3 n=normalize(face);
         vec3 ray=reflect(eye,n);
         float grazing=pow(1.-clamp(abs(dot(eye,n)),0.,1.),5.);
-        vec2 lookup=vec2(atan(ray.x,-ray.z)/1.7+.20,clamp(.5+asin(ray.y)*1.12,.01,.99));
+        vec2 lookup=horizonUV(ray);
         vec3 reflection=texture2D(sky,lookup).rgb*vec3(.83,.95,1.);
         float glint=pow(max(dot(ray,normalize(vec3(.5,.35,1.))),0.),380.);
         reflection+=vec3(1.,.71,.38)*glint*2.2;
@@ -49,7 +50,7 @@ export const windows=(await Promise.all(['lounge','sunset','night','dining'].map
 // even when the individual sliders are moving along their tracks.
 export function apartmentGlass(probes) {
   return new T.ShaderMaterial({
-    uniforms:{sky:{value:marina},probes:{value:probes},origin:{value:flat.position}},
+    uniforms:{sky:{value:alps},probes:{value:probes},origin:{value:flat.position}},
     side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
     vertexShader:`
       uniform vec3 origin;
@@ -62,7 +63,7 @@ export function apartmentGlass(probes) {
         localPoint=worldPoint-origin;
         gl_Position=projectionMatrix*viewMatrix*vec4(worldPoint,1.);
       }`,
-    fragmentShader:reflectionShader+`
+    fragmentShader:reflectionShader+horizonGLSL+`
       uniform sampler2D sky;
       varying vec3 worldPoint;
       varying vec2 coord;
@@ -74,7 +75,7 @@ export function apartmentGlass(probes) {
         if(ray.z*localPoint.z<0.){
           color=sampleRoom(localPoint,ray,.48);
         }else{
-          vec2 uv=vec2(atan(ray.x,-ray.z)/1.7+.20,.5+asin(ray.y)*1.12);
+          vec2 uv=horizonUV(ray);
           color=texture2D(sky,vec2(uv.x,clamp(uv.y,.01,.99))).rgb;
         }
         vec2 edge=min(coord,1.-coord);

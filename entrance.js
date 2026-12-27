@@ -1,9 +1,30 @@
 import './apartment.js';
 import * as T from 'three';
 import {gsap} from 'gsap';
-import {flat,surface,box,brass,black,part,shadow} from './model.js';
+import {flat,fabric,surface,box,brass,black,part,shadow} from './model.js';
 import {apartmentGlass} from './glazing.js';
 import {finish} from './library.js';
+
+// Backlit voiles behind the heavier bedroom drapes.
+const voile=new T.MeshBasicMaterial({map:fabric,color:0xfff9ec,transparent:true,
+  opacity:.47,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,vertexColors:true});
+for(const center of [-4.09,4.35]){
+  box(flat,brass,center,2.895,-4.898,3.28,.022,.026);
+  for(const sign of [-1,1]){
+    const cloth=new T.PlaneGeometry(.57,2.84,48,10);
+    const {position,uv}=cloth.attributes;
+    const shades=[];
+    for(let i=0;i<position.count;i++){
+      const u=uv.getX(i),v=uv.getY(i),a=31*u+.42*Math.sin(5*v+3*u);
+      position.setX(i,position.getX(i)*(1.15-.22*v));
+      position.setZ(i,.034*Math.sin(a));
+      const light=.84+.16*Math.cos(a);
+      shades.push(light,light,light);
+    }
+    cloth.setAttribute('color',new T.Float32BufferAttribute(shades,3));
+    part(flat,cloth,voile,center+sign*1.32,1.45,-4.899);
+  }
+}
 
 // The four sliding panels retract over the two fixed panes on separate tracks.
 const center=-2.425;

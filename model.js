@@ -18,8 +18,8 @@ export async function surface(name) {
   return map;
 }
 
-export const [marina, oak, limestone, calacatta, fabric] =
-  await Promise.all(['marina','wood','stone','marble','wool'].map(surface));
+export const [alps, oak, limestone, calacatta, fabric] =
+  await Promise.all(['alps','wood','stone','marble','wool'].map(surface));
 
 export const [onyx,elm,denim,painting,carpet]=await Promise.all(
   ['onyx','elm','denim','painting','rug'].map(surface)
@@ -139,32 +139,29 @@ export function plant(group,x,y,z,s=1) {
   }
 }
 
-// The distant shoreline follows the viewing direction. Nearby architecture is in world space.
+// The horizon and all reflective surfaces share an equirectangular sky.
+alps.wrapS=T.RepeatWrapping;
+alps.wrapT=T.ClampToEdgeWrapping;
+export const horizonGLSL=`
+  vec2 horizonUV(vec3 ray) {
+    float a=asin(clamp(ray.y,-1.,1.));
+    float elevation=.508+.052*smoothstep(2.,36.,cameraPosition.y)+.27*a+.081*tanh(4.4*a);
+    return vec2(.471+atan(ray.x,-ray.z)*.15915494,elevation);
+  }
+`;
 const sky = new T.Mesh(new T.SphereGeometry(420,64,32),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{image:{value:marina}},
+  side:T.BackSide,depthWrite:false,uniforms:{image:{value:alps}},
   vertexShader:`varying vec3 direction;
     void main(){
       direction = position;
       gl_Position = projectionMatrix * viewMatrix * vec4(position+cameraPosition,1.);
     }`,
-  fragmentShader:`uniform sampler2D image;
+  fragmentShader:`${horizonGLSL}
+ uniform sampler2D image;
     varying vec3 direction;
     void main(){
       vec3 ray = normalize(direction);
-      float u = atan(ray.x,-ray.z)/1.7+.20;
-      float elevation = asin(ray.y)*1.12;
-      float v = .5+sign(elevation)*(min(.37,abs(elevation))+.129*(1.-exp(-max(0.,abs(elevation)-.37)*7.75)));
-      vec3 color=texture2D(image,vec2(u,v)).rgb;
-      if(ray.y<-.04) {
-        vec2 water=cameraPosition.xz-ray.xz*cameraPosition.y/ray.y;
-        float ripple=sin(water.y*15.+sin(water.x*8.))+sin(water.x*12.+water.y*26.);
-        vec2 distanceToQuay=abs(water)-vec2(34.,24.);
-        float reach=length(max(distanceToQuay,vec2(0.)));
-        float edge=exp(-reach*.4);
-        float glints=smoothstep(.18,1.85,ripple)*edge;
-        float shadow=exp(-reach*.124)*(1.-smoothstep(0.,1.,abs(water.x+2.)*.046));
-        color=color*(1.-.46*shadow-.32*edge)+vec3(1.,.51,.14)*glints*.69;
-      }
+      vec3 color=texture2D(image,horizonUV(ray)).rgb;
       gl_FragColor=vec4(color,1.);
       #include <colorspace_fragment>
     }`

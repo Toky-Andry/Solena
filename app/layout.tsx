@@ -4,7 +4,7 @@ import '../style.css';
 
 export const metadata: Metadata = {
   title: 'Soléna Résidences — Visite 3D',
-  description: 'Visitez un appartement de 148 m² et les jardins de Soléna Résidences en 3D à Dubaï Marina.',
+  description: 'Visitez un appartement de 148 m² et les jardins de Soléna Résidences en 3D au Domaine des Collines.',
 };
 export const viewport: Viewport = {viewportFit: 'cover'};
 

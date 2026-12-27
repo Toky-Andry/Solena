@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const esbuild = require('esbuild');
 const read = path => fs.readFileSync(path,'utf8');
 const images = {};
-for (const file of fs.readdirSync('assets').filter(name=>/^(?:[a-z]+\.webp|[a-z_0-9]+\.glb)$/.test(name))) {
+for (const file of fs.readdirSync('assets').filter(name=>name!=='marina.webp' && /^(?:[a-z]+\.webp|[a-z_0-9]+\.glb)$/.test(name))) {
   images['assets/'+file] = 'data:image/webp;base64,'+fs.readFileSync('assets/'+file,'base64');
 }
 const script = esbuild.buildSync({

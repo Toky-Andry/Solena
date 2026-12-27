@@ -1,3 +1,4 @@
+import {estate} from './estate.js';
 import * as T from 'three';
 import {world,carpet,shadow,box,tube,part,mat,plain,black,brass,wood,stone,light,batch,canvasMap} from './model.js';
 import {pool} from './fountain.js';
@@ -18,6 +19,7 @@ const planting=new T.Group();
 const shadeStructure=new T.Group();
 export const gardens=new T.Group();
 gardens.add(grounds,planting,shadeStructure);
+world.add(estate);
 world.add(gardens);
 export const groundLevel=.79;
 export const gardenObstacles=[];
@@ -224,7 +226,19 @@ for(const side of [-1,1]) for(const x of [-21.5,21.5]) {
     if(j%3===0) plant(flower,j,px,pz,1.72+.33*Math.cos(j),j*.91,.764);
   }
 }
-planting.add(grove(shadeStructure,trees),ornamentalGrass(clumps));
+// Bound the instances locally so the frustum can reject whole beds behind the camera.
+function sectors(items,point){
+  const groups=new Map();
+  for(const item of items){
+    const [x,z]=point(item);
+    const key=Math.floor(x/17)+','+Math.floor(z/17);
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(item);
+  }
+  return groups.values();
+}
+for(const tree of trees) planting.add(grove(shadeStructure,[tree]));
+for(const patch of sectors(clumps,p=>p)) planting.add(ornamentalGrass(patch));
 const lampShell=plain(0xffdfa5);
 for(const side of [-1,1]) {
   for(let i=-4;i<=4;i++) {
@@ -242,14 +256,16 @@ for(const [mesh,transforms] of collections) {
   material.alphaTest=.34;
   material.emissive.setRGB(.021,.037,.009);
   material.color.multiplyScalar(1.33);
-  const row=new T.InstancedMesh(mesh.geometry,material,transforms.length);
-  transforms.forEach((matrix,i)=>{
-    row.setMatrixAt(i,matrix);
-    const tint=.5+.5*Math.cos(matrix.elements[12]*5+matrix.elements[14]*7);
-    row.setColorAt(i,new T.Color(.68+.38*tint,.84+.19*tint,.75+.19*tint));
-  });
-  row.castShadow=row.receiveShadow=true;
-  planting.add(row);
+  for(const patch of sectors(transforms,m=>[m.elements[12],m.elements[14]])){
+    const row=new T.InstancedMesh(mesh.geometry,material,patch.length);
+    patch.forEach((matrix,i)=>{
+      row.setMatrixAt(i,matrix);
+      const tint=.5+.5*Math.cos(matrix.elements[12]*5+matrix.elements[14]*7);
+      row.setColorAt(i,new T.Color(.68+.38*tint,.84+.19*tint,.75+.19*tint));
+    });
+    row.castShadow=row.receiveShadow=true;
+    planting.add(row);
+  }
 }
 batch(grounds);
 for(const mesh of grounds.children) mesh.receiveShadow=true;

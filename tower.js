@@ -1,6 +1,6 @@
 import {architecture} from './architecture/materials.js';
 import * as T from 'three';
-import {world, flat, base, height, sun, box, oval, tube, part, mat, plain, light, black, stone, batch, canvasMap, shadow, surface} from './model.js';
+import {world, flat, base, height, sun, box, tube, part, mat, plain, light, black, stone, batch, canvasMap, shadow, surface} from './model.js';
 
 import {model} from './library.js';
 import {glazing,windows} from './glazing.js';
@@ -9,8 +9,8 @@ const champagne=plain(0xffca80);
 export const podium = new T.Group();
 const structure = new T.Group();
 world.add(podium,structure);
-const ivory = mat(0xfff7ea);
-const trim = mat(0x96785c);
+const ivory = mat(0xfff7ea,await surface('stone'),.56);
+const trim = mat(0xad8052,null,.37,.35);
 const frame = mat(0x3e4246);
 const poolMap=canvasMap(128,(ctx,size)=>{
   const radius=size/2;
@@ -31,7 +31,16 @@ function groundLight(x,y,z,w,d) {
   const glow=part(podium,new T.PlaneGeometry(w,d),pool,x,y,z);
   glow.rotation.x=-Math.PI/2;
 }
-const hedge = mat(0x54682d);
+// Layer tilted sprays around each planter, sharing a single cutout material.
+const foliage=new T.MeshBasicMaterial({map:await surface('crown'),color:0xbed981,alphaTest:.34,side:T.DoubleSide});
+function shrub(x,y,z,size,phase){
+  for(let i=0;i<5;i++){
+    const angle=i*2.4+phase;
+    const spray=part(structure,new T.PlaneGeometry(size,size),
+      foliage,x+.14*Math.cos(angle),y+size*(.31+.09*Math.sin(angle)),z+.14*Math.sin(angle));
+    spray.rotation.set(-.28-i*.26,angle,phase,'YXZ');
+  }
+}
 
 // Horizontal plates have rounded corners and a thin contrasting fascia.
 function plate(group,m,w,d,y,h,r) {
@@ -139,13 +148,9 @@ for (let n=1;n<=14;n++) {
     if((n+dir)%3!==0) {
       const px=dir*7.89, pz=dir*5.95;
       box(structure,ivory,px,y+.235,pz,1.32,.47,.72);
-      for(let j=0;j<9;j++) {
-        const offset=j*.134;
-        const h=.27+.19*Math.sin(j*7+n);
-        oval(structure,j%2?hedge:0x71813b,px+offset-.54,y+.52,pz,.188,h,.274);
-      }
+      for(let j=-1;j<=1;j++) shrub(px+j*.41,y+.47,pz,.79+.18*Math.cos(n+j),n+j);
     }
-    for(let j=0;j<6;j++) oval(structure,hedge,x,y+.59,z+j*.39-1,.39,.29+.16*Math.cos(j),.42);
+    for(let j=-2;j<=2;j++) shrub(x,y+.5,z+j*.437,1.12+.26*Math.cos(n+j),n-j);
   }
 }
 plate(structure,ivory,20,15.6,base(15)-.37,.47,2.2);
@@ -217,39 +222,6 @@ for (const dir of [-1,1]) {
     palm(x,h+.74,z);
   }
 }
-for(let i=0;i<5;i++) {
-  const x = (i-2)*11;
-  box(podium,trim,x,.16,32,1,.38,17);
-  box(podium,ivory,x,.37,32,1.1,.09,17);
-  for(let j=0;j<5;j++) {
-    const pz=24.45+j*3.89;
-    box(podium,frame,x,.69,pz,.17,.59,.17);
-    box(podium,light,x,1,pz,.164,.15,.164);
-    groundLight(x,.436,pz,1.3,3);
-    uplight(podium,x,1,pz+.1,1.3,1.3);
-  }
-  const center = x+4.8;
-  const z = 32+Math.sin(i*7)*2;
-  shadow(podium,center,z,8.7,20,.012);
-  oval(podium,ivory,center,.25,z,2.6,1.2,7.8);
-  oval(podium,black,center,.95,z,2.45,.5,6.4);
-  oval(podium,ivory,center,1.38,z,2.5,.44,6.4);
-  for(const side of [-1,1]) {
-    box(podium,light,center+side*1.84,2.438,z-.65,.048,.063,5.42);
-    for(let k=0;k<3;k++) box(podium,light,center+side*2.5,.84,z-1.5+k*1.2,.09,.13,.41);
-  }
-  box(podium,frame,center,1.98,z-.65,3.7,1.2,6,.38);
-  box(podium,ivory,center,2.58,z-.65,4.1,.22,7,.1);
-  tube(podium,ivory,center,3.15,z-.8,.09,1.2);
-  oval(podium,ivory,center,3.75,z-.8,.3);
-  for(const side of [-1,1]) {
-    for(let j=-2;j<=2;j++) {
-      box(podium,ivory,center+side*1.86,1.98,z-.65+j*1.07,.07,1.05,.075);
-      box(podium,black,center+side*2.45,.57,z+j*1.26,.08,.22,.73);
-    }
-    box(podium,trim,center+side*2.19,1.82,z,.05,.04,6.8);
-  }
-}
 for(const dir of [-1,1]) {
   for(const [px,pz] of [[25.9,13.4],[27,-14.65],[15.7,5],[18,21.3],[8.5,21.3],[30,20.9]]) {
     const x=dir*px,z=dir*pz;
@@ -268,6 +240,10 @@ const glow = plain(0xffdf80);
 export const band = new T.Group();
 world.add(band);
 plate(band,glow,20.13,15.64,-.238,.125,2.4);
+export function apartmentDetail(level,visible,inside){
+  flat.visible=visible;
+  for(let i=0;i<skins.length;i++) skins[i].visible=!inside && (i!==level-1 || !visible);
+}
 export function setFloor(level) {
   skins.forEach((skin,i)=>skin.visible = i+1 !== level);
   flat.position.y=base(level);
