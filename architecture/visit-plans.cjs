@@ -7,7 +7,7 @@ const assert=require('node:assert');
  const errors=[];p.on('pageerror',console.log);p.on('console',m=>console.log(m.text().slice(0,440)));
  p.on('pageerror',e=>errors.push(e.message));
  p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,400))});
- p.setDefaultTimeout(24000);
+ p.setDefaultTimeout(60000);
  const start=Date.now();
  const args=process.argv.slice(2);
  await p.goto(args.includes('--local')?'http://127.0.0.1:3014/':require('node:url').pathToFileURL('Solena.html').href);

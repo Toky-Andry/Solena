@@ -221,3 +221,8 @@ dialog small {opacity:.75}
 @media(max-width:410px){.period button{padding:0 6px}header{gap:4px}#home span{font-size:22px}}
 @media(max-width:360px){header #full{display:none}}
 @media(max-height:600px) and (orientation:landscape){#orbit{top:auto;bottom:10px}}
+
+#walk {width:62px;height:62px;background:#0a262890;border-color:#fff8}
+#walk span {display:grid;place-items:center;border-radius:50%;width:36px;height:36px;
+ background:var(--paper);color:var(--ink);font-size:23px;transform:translate(var(--stick-x,0),var(--stick-y,0))}
+#walk:not(:active) span {transition:transform .16s ease}

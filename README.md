@@ -56,6 +56,12 @@ La simplification utilise meshoptimizer inclus dans Three.js, sous [licence MIT]
 
 Certains modèles glTF et une partie des textures proviennent de [Poly Haven](https://polyhaven.com/license) sous licence CC0. Les nouveaux modèles sont le [fauteuil](https://polyhaven.com/a/mid_century_lounge_chair), la [table d’appoint](https://polyhaven.com/a/side_table_01), les [suspensions](https://polyhaven.com/a/modern_ceiling_lamp_01), le [canapé](https://polyhaven.com/a/sofa_03) et la [plante en pot](https://polyhaven.com/a/potted_plant_02). Les textures ont été compressées et le gravier de la plante a été remplacé par une surface simple. Le moteur [Three.js](https://threejs.org/) est distribué sous [licence MIT](./THREE-LICENSE.txt).
 
+## Déplacements et détails de rendu
+
+Un double-clic sur un étage ouvre la visite. Sur mobile, maintenez la flèche pour avancer ou glissez depuis son centre pour vous déplacer dans une autre direction. Un clic près du bord d’un meuble cherche un point libre en revenant vers la caméra sur 1,30 m au maximum. Les murs, les meubles et les jardinières conservent leurs collisions. Dans les duplex, vous pouvez sélectionner les marches depuis la zone de l’escalier ou utiliser la commande de changement de niveau.
+
+Après le calcul des UV d’éclairage, `geometry.js` regroupe les sommets aux attributs identiques. La façade utilise des plages de triangles par étage quand les dalles masquent les autres niveaux. Le rendu WebGL désactive le multisampling pour réduire le coût à chaque image, au prix de contours plus crénelés sur les détails fins. Les bacs, les feuilles retombantes et le plaid sont modélisés dans le navigateur. Les cartes Cycles restent celles du bâti et du mobilier principal.
+
 ## Tour de la résidence et crépuscule
 
 Faites glisser la vue extérieure pour tourner autour de la tour et changer de hauteur. La molette rapproche ou éloigne la caméra. Les flèches gauche et droite changent l’angle de 22,5°. Le bouton Vue 360° lance ou suspend la rotation automatique. La visite revient vers la façade avant de rejoindre la terrasse.

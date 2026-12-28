@@ -466,6 +466,45 @@ for(const [zone,group] of parts){
   }
 }
 await lightApartment(flat,surface);
+// Upholstery accents are attached after unwrapping so they cannot move the
+// Cycles charts. A folded flax throw follows the armrest and drops past it.
+const accents=new T.Group();
+const knit=await finish('flax',0xd9b088,1.4,3.4,.92);
+knit.side=T.DoubleSide;
+knit.vertexColors=true;
+const fold=new T.PlaneGeometry(1,1,42,58);
+const throwProfile=new T.CatmullRomCurve3([
+  [3.37,.502],[3.66,.51],[3.76,.558],[3.8,.761],[3.85,.8],
+  [3.99,.798],[4.04,.737],[4.064,.48],[4.09,.244]
+].map(([z,y])=>new T.Vector3(0,y,z)));
+const tint=[];
+for(let i=0;i<fold.attributes.position.count;i++){
+  const u=fold.attributes.uv.getX(i),v=1-fold.attributes.uv.getY(i);
+  const p=throwProfile.getPointAt(v);
+  const wave=Math.sin(24*u+2*v)+.38*Math.sin(53*u-v*3);
+  const hanging=T.MathUtils.smoothstep(v,.52,.76);
+  p.y+=.011+.013*wave*(1-hanging)+.022*Math.sin(u*9)*v*v*v;
+  p.z+=(.023+.018*wave)*hanging;
+  fold.attributes.position.setXYZ(i,-4.69+.58*u+.028*Math.sin(v*5),p.y,p.z);
+  const stripe=(v>.825 && v<.875)||(v>.9 && v<.924);
+  const k=(stripe?.27:.94)+wave*.05;
+  tint.push(k,k,k);
+}
+fold.setAttribute('color',new T.Float32BufferAttribute(tint,3));
+fold.computeVertexNormals();
+accents.add(new T.Mesh(fold,knit));
+const seam=mat(0x4c637e,null,.92);
+for(const z of [1.54,2.45,3.36]){
+  const arc=[];
+  for(let i=0;i<48;i++){
+    const t=i*Math.PI/24;
+    const rounded=x=>Math.sign(x)*Math.pow(Math.abs(x),.32);
+    arc.push(new T.Vector3(-4.4+.503*rounded(Math.cos(t)),.387,z+.457*rounded(Math.sin(t))));
+  }
+  accents.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(arc,true),64,.006,5,true),seam));
+}
+batch(accents,true);
+flat.add(accents);
 // Soft grounding beneath the movable pieces on top of the rug and stone.
 const contacts=new T.Group();
 shadow(contacts,0,-4.04,2.72,1.49,.016);

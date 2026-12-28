@@ -102,7 +102,7 @@ export default function Visit() {
       <div id="zoom"><button className="glass circle" id="near" aria-label="Zoom avant"><Icon name="plus" /></button><button className="glass circle" id="far" aria-label="Zoom arrière"><Icon name="minus" /></button></div>
       <button className="glass" id="stairs" hidden />
       <div id="points"></div>
-      <button id="walk" className="glass circle" aria-label="Maintenir pour avancer">↑</button>
+      <button id="walk" className="glass circle" aria-label="Maintenir pour avancer ou glisser pour se déplacer"><span>↑</span></button>
       <div id="hint">Glissez pour regarder · Cliquez au sol pour avancer</div>
     </section>
     <nav aria-label="Points de visite"></nav>
@@ -117,8 +117,8 @@ export default function Visit() {
         <div><dt>10 – 13</dt><dd>Deux duplex avec escalier intérieur</dd></div>
         <div><dt>14</dt><dd>Penthouse avec salle de réception</dd></div>
       </dl>
-      <p>Choisissez un étage sur la façade ou avec les flèches ↑ et ↓. Dans les duplex, suivez l’escalier pour changer de niveau.</p>
-      <p>Glissez pour regarder autour de vous. Pour avancer, cliquez au sol, utilisez les flèches ou maintenez le bouton ↑ sur mobile.</p>
+      <p>Double-cliquez sur un étage pour le visiter ou sélectionnez-le avec les flèches ↑ et ↓. Dans les duplex, suivez l’escalier pour changer de niveau.</p>
+      <p>Glissez pour regarder autour de vous. Pour avancer, cliquez au sol, utilisez les flèches ou faites glisser la commande ↑ sur mobile.</p>
       <small>Projet fictif · Surfaces approximatives</small>
     </dialog>
     </main>

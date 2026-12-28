@@ -1,3 +1,4 @@
+import {indexBakedMeshes} from './geometry.js';
 import {billow} from './wind.js';
 import {night,sunset} from './model.js';
 import {addReflections} from './reflections.js';
@@ -120,6 +121,7 @@ export function switchLightmaps(enabled){
   for(const m of bakedMaterials) m.lightMap=enabled?nightMap:dayMap;
 }
 export async function lightApartment(group,texture) {
+  indexBakedMeshes(group);
   [dayMap,nightMap,dayRooms,nightRooms,planDay,planNight]=await Promise.all(
     ['indirect','moonlight','probes','nocturne','suitesday','suitesnight'].map(texture));
   for(const map of [dayMap,nightMap,planDay,planNight]){

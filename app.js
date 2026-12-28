@@ -3,7 +3,7 @@ import {setEstateDetail} from './estate.js';
 import {world,base} from './model.js';
 import {groundLevel,gardenWalkable,gardens,planting} from './garden.js';
 import {band,apartmentDetail,setFloor,focusLight,podium} from './tower.js';
-import {gardenStart,walkable,location,destinations,pathTo} from './paths.js';
+import {gardenStart,walkable,location,destinations,pathTo,landingPoint} from './paths.js';
 
 import {seconds} from './fountain.js';
 import {gsap} from 'gsap';
@@ -27,12 +27,12 @@ const status=get('#status');
 const nav=get('nav');
 const dialog=get('dialog');
 const canvas=document.createElement('canvas');
-const context=canvas.getContext('webgl2',{antialias:true,alpha:false});
+const context=canvas.getContext('webgl2',{antialias:false,alpha:false});
 if(!context) {
   status.textContent='La visite nécessite WebGL 2. Ouvrez le fichier dans Chrome ou Edge avec l’accélération graphique activée.';
   throw Error('WebGL 2 indisponible');
 }
-const renderer=new THREE.WebGLRenderer({canvas,context,antialias:true});
+const renderer=new THREE.WebGLRenderer({canvas,context,antialias:false});
 const reflection=planarWindows(renderer,world,glass);
 renderer.localClippingEnabled=true;
 renderer.shadowMap.enabled=true;
@@ -166,7 +166,7 @@ function animatePool(now) {
     schedulePool();
     return;
   }
-  if(!flight && !drag && !keys.size && now-poolFrame>12){
+  if(!flight && !drag && !keys.size && !dialog.open && now-poolFrame>12){
     // Water and wind only change shader time. Reuse the camera, visibility
     // and projected DOM labels until the next interaction.
     poolFrame=now;
@@ -232,7 +232,8 @@ function draw() {
   lighting(Math.abs(pose.z)>18 || Math.abs(pose.x)>11.6 || pose.y<4.7);
   // From the upper apartments the continuous balcony slab completely
   // masks the site at ground level. Restore it before crossing the sill.
-  const interior=pose.y>31 && Math.abs(pose.z)<4.8 && Math.abs(pose.x)<7.4;
+  const indoor=pose.y>4.5 && Math.abs(pose.z)<4.8 && Math.abs(pose.x)<7.4;
+  const interior=indoor && pose.y>31;
   const terrace=pose.z>4.8 && pose.z<7.15 && Math.abs(pose.x)<7.4 &&
     Math.abs(pose.y-base(level)-1.49)<.06 && Math.cos(pose.yaw)>.76 && !crossing;
   const distant=Math.hypot(pose.x,pose.z)>38;
@@ -242,7 +243,7 @@ function draw() {
   // geometry is hidden behind a façade proxy during orbit and distant travel.
   const proxy=distant && !!(spinning || drag || flight);
   adjacentVisible(pose,crossing,proxy);
-  apartmentDetail(level,!proxy && pose.y>4.5,interior || terrace);
+  apartmentDetail(level,!proxy && pose.y>4.5,indoor || terrace);
   gardens.visible=podium.visible=!interior && !gardenHidden(w/h);
   if(gardens.visible){
     treeDetail(camera);
@@ -384,6 +385,7 @@ let pending=null;
 function play(parts,target) {
   if(parts.some(p=>!p)) return message('Passage bloqué. Choisissez un espace libre.');
   keys.clear();
+  releasePad();
   clearTimeout(hintTimer);
   get('#hint').hidden=true;
   get('#stairs').hidden=true;
@@ -487,7 +489,12 @@ function visit(id) {
 for(let i=1;i<=14;i++) {
   const button=document.createElement('button');
   button.ariaLabel=label(i);
-  button.onclick=e=>{if(!dragged || !e.detail) selectLevel(i);};
+  button.onclick=e=>{
+    if(dragged && e.detail) return;
+    if(spinning) spin(false);
+    if(i!==level) selectLevel(i);
+    if(e.detail===2) visit(1);
+  };
   get('#levels').append(button);
 }
 destinations.forEach(({name},i)=>{
@@ -581,8 +588,14 @@ tour.onpointerup=e=>{
   const ray=new THREE.Raycaster();
   ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},camera);
   const point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),room>=gardenStart?-groundLevel:-base(level)),new THREE.Vector3());
-  if(!point || !canWalk(point.x,point.z)) return message('Cliquez sur une zone libre au sol.');
-  play([walk(pose,{...pose,x:point.x,z:point.z})],room>=gardenStart?room:location(point.x,point.z));
+  if(!point) return message('Visez un point au sol.');
+  const stairs=plan.stairs;
+  if(room===5 && stairs && Math.abs(point.z-stairs.z)<.72 &&
+      point.x>stairs.from && point.x<stairs.to) return takeStairs();
+  const target=landingPoint(pose,point,canWalk);
+  if(!target) return message('Visez un point au sol plus proche.');
+  if(Math.hypot(target.x-pose.x,target.z-pose.z)<.06) return;
+  play([walk(pose,{...pose,...target})],room>=gardenStart?room:location(target.x,target.z));
 };
 canvas.onlostpointercapture=()=>drag=null;
 let lastStep=0;
@@ -592,11 +605,12 @@ function step(now) {
     lastStep=0;
     return;
   }
-  const speed=Math.min(.045,(now-lastStep)/1000)*2.15;
+  const elapsed=Math.min(.045,(now-lastStep)/1000);
   lastStep=now;
   const held=(...names)=>Number(names.some(name=>keys.has(name)));
-  const forward=held('w','z','arrowup')-held('s','arrowdown');
-  const right=held('d','arrowright')-held('a','q','arrowleft');
+  const forward=held('w','z','arrowup')-held('s','arrowdown')+stick.y;
+  const right=held('d','arrowright')-held('a','q','arrowleft')+stick.x;
+  const speed=elapsed*2.15/Math.max(1,Math.hypot(forward,right));
   const x=pose.x+speed*(Math.sin(pose.yaw)*forward+Math.cos(pose.yaw)*right);
   const z=pose.z+speed*(-Math.cos(pose.yaw)*forward+Math.sin(pose.yaw)*right);
   if(room===5 && plan.stairs && Math.abs(pose.z-plan.stairs.z)<.51 &&
@@ -604,8 +618,14 @@ function step(now) {
     lastStep=0;
     takeStairs();return;
   }
-  if(canWalk(x,pose.z)) pose.x=x;
-  if(canWalk(pose.x,z)) pose.z=z;
+  // Sweep short increments so diagonal motion slides along a wall without
+  // cutting through thin obstacles, even after a delayed animation frame.
+  const dx=x-pose.x,dz=z-pose.z;
+  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.035));
+  for(let j=0;j<steps;j++){
+    if(canWalk(pose.x+dx/steps,pose.z)) pose.x+=dx/steps;
+    if(canWalk(pose.x,pose.z+dz/steps)) pose.z+=dz/steps;
+  }
   const id=room>=gardenStart?room:location(pose.x,pose.z);
   if(id!==room) showRoom(id);
   draw();
@@ -618,12 +638,32 @@ function press(key) {
   }
   keys.add(key);
 }
-get('#walk').onpointerdown=e=>{
-  e.currentTarget.setPointerCapture(e.pointerId);
-  press('w');
+const pad=get('#walk'),stick=new THREE.Vector2();
+let origin;
+function releasePad(){
+  origin=null;
+  keys.delete('stick');
+  stick.set(0,0);
+  pad.style.removeProperty('--stick-x');
+  pad.style.removeProperty('--stick-y');
+}
+pad.onpointerdown=e=>{
+  if(flight || origin) return;
+  pad.setPointerCapture(e.pointerId);
+  origin={x:e.clientX,y:e.clientY,id:e.pointerId};
+  stick.set(0,1);
+  press('stick');
 };
-get('#walk').onlostpointercapture=()=>keys.delete('w');
-window.addEventListener('blur',()=>keys.clear(),{signal});
+pad.onpointermove=e=>{
+  if(origin?.id!==e.pointerId) return;
+  const dx=e.clientX-origin.x,dy=origin.y-e.clientY;
+  if(Math.hypot(dx,dy)<5) stick.set(0,1);
+  else stick.set(dx/32,dy/32).clampLength(0,1);
+  pad.style.setProperty('--stick-x',stick.x*16+'px');
+  pad.style.setProperty('--stick-y',-stick.y*16+'px');
+};
+pad.onlostpointercapture=pad.onpointercancel=releasePad;
+window.addEventListener('blur',()=>{keys.clear();releasePad();},{signal});
 document.addEventListener('keydown',e=>{
   if(dialog.open) return;
   const key=e.key.toLowerCase();

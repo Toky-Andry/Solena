@@ -124,6 +124,9 @@ function build(n){
   const block=(x,z,w,d)=>bounds.push([x-w/2,x+w/2,z-d/2,z+d/2]);
   const b=(...args)=>box(group,...args);
   const pillar=(x,z,y,h,r,m)=>tube(group,m,x,y,z,r,h);
+  const planterX=n%2?5.92:-5.92;
+  block(planterX,7.066,2.32,.41);
+  if(n%3===0 || n===14) block(-planterX,7.066,2.32,.41);
   function fins(x,z,d,h=2.93){
     block(x,z,.14,d);
     const steps=Math.max(2,Math.round(d/.115));

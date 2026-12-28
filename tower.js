@@ -80,7 +80,7 @@ soffit.onBeforeCompile=shader=>{
     diffuseColor.rgb*=1.-(.38*gap+.11*board+.062*grain)*(1.-smoothstep(.12,.65,aa));`);
 };
 const finishes={
-  Porcelain:mat(0xfff8eb,null,.33),
+  Porcelain:mat(0xfff5df,null,.42),
   Bronze:trim,
   Cove:champagne,
   Soffit:soffit
@@ -119,6 +119,8 @@ balcony.traverse(piece=>{
       shader.fragmentShader='uniform float evening; varying float fasciaY;\n'+shader.fragmentShader.replace(
         '#include <opaque_fragment>',`
           float edge=smoothstep(.04,.268,-fasciaY);
+          float reveal=1.-smoothstep(.002,.012,abs(fasciaY+.186));
+          outgoingLight*=1.-.27*reveal;
           outgoingLight+=vec3(.72,.32,.079)*evening*edge*edge;
           #include <opaque_fragment>`);
     };
@@ -137,6 +139,64 @@ for(const {geometry,material} of facade.children) {
   world.add(repeated);
 }
 await architecture(podium,'portico');
+// Preserve floor boundaries when merging facade details. In the apartment
+// the two bounding slabs conceal the same details on all other floors.
+const stops=new Map();
+function markFloor(n){
+  for(const mesh of structure.children){
+    if(mesh.userData.marked) continue;
+    mesh.userData.marked=true;
+    const m=mesh.material;
+    if(!stops.has(m)) stops.set(m,new Uint32Array(16));
+    stops.get(m)[n]+=mesh.geometry.index?.count??mesh.geometry.attributes.position.count;
+  }
+}
+// Bronze-edged stone troughs and spilling vines. Each floor contributes
+// one strip of leaf geometry to the same batched vertex-colour material.
+const vineMaterial=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+function gardenBox(x,y,z,n,dir){
+  const width=2.32;
+  box(structure,ivory,x,y+.266,z,width,.45,.41);
+  box(structure,trim,x,y+.493,z,width+.035,.027,.438);
+  box(structure,frame,x,y+.51,z,width-.06,.022,.377);
+  const verts=[],colors=[];
+  const green=new T.Color();
+  function leaf(px,py,pz,a,len,rise,tint){
+    const dx=len*Math.cos(a),dz=len*Math.sin(a);
+    const sx=dz*.26,sz=-dx*.26;
+    const root=[px,py,pz],tip=[px+dx,py+rise,pz+dz];
+    const l=[px+.48*dx+sx,py+.6*rise+.025,pz+.48*dz+sz];
+    const r=[px+.48*dx-sx,py+.6*rise+.025,pz+.48*dz-sz];
+    const mid=[px+.52*dx,py+.6*rise+.041,pz+.52*dz];
+    verts.push(...root,...l,...mid,...l,...tip,...mid,...mid,...tip,...r,...mid,...r,...root);
+    green.setHex(tint);
+    for(const k of [.6,.94,.9,.94,1.12,.9,.9,1.12,.76,.9,.76,.6])
+      colors.push(green.r*k,green.g*k,green.b*k);
+  }
+  for(let i=-3;i<=3;i++){
+    const px=x+i*.323,a=n*7+i*1.74+x;
+    const size=.68+.19*Math.sin(a);
+    shrub(px,y+.48,z,size,a);
+    for(let j=0;j<18;j++){
+      const angle=a+2.4*j;
+      leaf(px,y+.52,z,angle,size*(.47-.016*j),size*(.11+.039*j),
+        [0x527338,0x789645,0xa3af62,0x3e6634][j%4]);
+    }
+    // Pendants cascade outside the handrail, with alternating leaf pairs.
+    if((i+n)%3===0) continue;
+    const reach=.45+.29*Math.cos(a);
+    for(let j=0;j<11;j++){
+      const t=j/10;
+      leaf(px+.052*Math.sin(4*t+a),y+.55-t*reach,z+dir*(.19+.125*Math.sin(t*2.6)),
+        .29+Math.PI*(j%2),.176-.071*t,-.094,j%3?0x629346:0x90a861);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();
+  structure.add(new T.Mesh(geo,vineMaterial));
+}
 const skins = [];
 for (let n=1;n<=14;n++) {
   const y = base(n);
@@ -196,6 +256,15 @@ for (let n=1;n<=14;n++) {
       part(structure,corner,glass,x,y+.55,z);
 
     }
+    const side=n%2?1:-1;
+    gardenBox(5.92*dir*side,y,dir*7.066,n,dir);
+    if(n%3===0 || n===14) gardenBox(-5.92*dir*side,y,dir*7.066,n+1,dir);
+    // Recessed bronze reveals cast a fine shadow line below the sill.
+    box(structure,trim,dir*7.65,y+2.84,0,.082,.064,9.92);
+    for(const edge of [-1,1]){
+      box(structure,trim,dir*7.63,y+1.49,edge*4.97,.115,2.94,.112);
+      box(structure,frame,dir*7.69,y+1.49,edge*4.97,.021,2.94,.036);
+    }
     const x = dir*(8.4+.4*Math.sin(n));
     const z = dir*Math.cos(n)*4;
     box(structure,ivory,x,y+.25,z,.8,.5,2.4);
@@ -206,13 +275,29 @@ for (let n=1;n<=14;n++) {
     }
     for(let j=-2;j<=2;j++) shrub(x,y+.5,z+j*.437,1.12+.26*Math.cos(n+j),n-j);
   }
+  markFloor(n);
 }
 plate(structure,ivory,20,15.6,base(15)-.37,.47,2.2);
 plate(structure,frame,12,9,base(15),1.25,1.6);
 plate(structure,ivory,14,10,base(15)+1.25,.22,1.6);
 plate(structure,champagne,13.6,9.7,base(15)+1.19,.06,1.6);
 
+markFloor(15);
 batch(structure);
+for(const ranges of stops.values()) for(let i=1;i<ranges.length;i++) ranges[i]+=ranges[i-1];
+let lastRange='';
+function clipFacade(level,inside){
+  const key=inside?level+'-'+partner:'all';
+  if(key===lastRange) return;
+  lastRange=key;
+  const lo=inside?Math.min(level,partner||level):1;
+  const hi=inside?Math.max(level,partner):15;
+  for(const mesh of structure.children){
+    const ranges=stops.get(mesh.material);
+    mesh.geometry.setDrawRange(ranges[lo-1],ranges[hi]-ranges[lo-1]);
+    mesh.visible=mesh.geometry.drawRange.count>0;
+  }
+}
 
 const bark=mat(0xcdb599,await surface('bark'));
 // Curved feather palms. Each pinna tapers and droops independently of the rachis.
@@ -327,6 +412,7 @@ export const band = new T.Group();
 world.add(band);
 plate(band,glow,20.13,15.64,-.238,.125,2.4);
 export function apartmentDetail(level,visible,inside){
+  clipFacade(level,inside);
   flat.visible=visible;
   for(let i=0;i<skins.length;i++) skins[i].visible=!inside && ((i!==level-1 && i!==partner-1) || !visible);
 }

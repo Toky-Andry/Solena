@@ -71,10 +71,27 @@ function search(start,end,allowed,resolution,aligned){
       const z=Math.round((current.z-oz)*resolution)+dz;
       const id=x*512+z;
       if(visited.has(id)) continue;
-      visited.add(id);
+
       const next={x:ox+x/resolution,z:oz+z/resolution,parent:current};
-      if(allowed(next.x,next.z,aligned?.2:.25) && (!aligned || clear(current,next,allowed))) queue.push(next);
+      if(!allowed(next.x,next.z,aligned?.2:.25)) continue;
+      if((aligned || !i || (dx && dz)) && !clear(current,next,allowed)) continue;
+      visited.add(id);
+      queue.push(next);
     }
+  }
+  return null;
+}
+
+// Bias a tap on furniture towards the viewer-facing edge. Never change
+// the collision rules or snap across an obstacle to its far side.
+export function landingPoint(start,point,allowed){
+  const dx=point.x-start.x,dz=point.z-start.z;
+  const distance=Math.hypot(dx,dz);
+  if(distance<.001) return null;
+  for(let retreat=0;retreat<=Math.min(1.3,distance);retreat+=.05){
+    const t=1-retreat/distance;
+    const x=start.x+dx*t,z=start.z+dz*t;
+    if(allowed(x,z)) return {x,z};
   }
   return null;
 }
