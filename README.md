@@ -10,7 +10,7 @@ Faites glisser la souris pour regarder autour de vous. Cliquez sur le sol pour a
 
 Les boutons **Jour** et **Nuit** restent disponibles dans la tour et pendant la visite, y compris dans les jardins. Sur mobile, touchez le soleil ou la lune. Le changement conserve la position et l’étage. La scène démarre de jour après un rechargement.
 
-Le mode nuit utilise une lumière ambiante froide, un ciel étoilé, des vitrages aux intensités variables et des halos regroupés par zone dans `evening.js`. Les surfaces fixes de l’étage type basculent entre deux cartes Cycles de 2 048 × 2 048 pixels. Le calcul nocturne de Blender utilise un ciel froid, les neuf sources de l’étage et cinq panneaux lumineux supplémentaires. Les vitres, écrans et surfaces polies utilisent cinq captures par ambiance. Les reflets restent approximatifs pour le mobilier propre à chaque étage. Le jardin est écarté du rendu lorsque la projection de ses limites tient dans la dalle sous la caméra.
+Le mode nuit utilise une lumière ambiante froide, un ciel étoilé, des vitrages aux intensités variables et des halos regroupés par zone dans `evening.js`. Les surfaces fixes de l’étage type basculent entre deux cartes Cycles de 2 048 × 2 048 pixels. Le calcul nocturne de Blender utilise un ciel froid, les neuf sources de l’étage et cinq panneaux lumineux supplémentaires. Les vitres, écrans et surfaces polies utilisent cinq captures par ambiance. Les reflets restent approximatifs pour le mobilier propre à chaque étage. Le mobilier des niveaux 10 à 14 et les marches disposent en plus de leurs propres cartes Cycles. Le jardin est écarté du rendu lorsque la projection de ses limites tient dans la dalle sous la caméra.
 
 ## Développement
 
@@ -56,6 +56,12 @@ La simplification utilise meshoptimizer inclus dans Three.js, sous [licence MIT]
 
 Certains modèles glTF et une partie des textures proviennent de [Poly Haven](https://polyhaven.com/license) sous licence CC0. Les nouveaux modèles sont le [fauteuil](https://polyhaven.com/a/mid_century_lounge_chair), la [table d’appoint](https://polyhaven.com/a/side_table_01), les [suspensions](https://polyhaven.com/a/modern_ceiling_lamp_01), le [canapé](https://polyhaven.com/a/sofa_03) et la [plante en pot](https://polyhaven.com/a/potted_plant_02). Les textures ont été compressées et le gravier de la plante a été remplacé par une surface simple. Le moteur [Three.js](https://threejs.org/) est distribué sous [licence MIT](./THREE-LICENSE.txt).
 
+## Matériaux et vent
+
+Les textures de couleur, de normales et de rugosité du [marbre](https://polyhaven.com/a/marble_01) et du [placage de noyer américain](https://polyhaven.com/a/american_walnut_veneer) proviennent de Poly Haven sous licence CC0. Les trois cartes de chaque matériau sont compressées en WebP 2K. Les plans de travail et le sol du séjour partagent le marbre. Le parquet, les rangements et le mobilier utilisent le noyer.
+
+Les arbres proches et la forêt utilisent un vent commun dans `wind.js`. Les branches fléchissent davantage en hauteur. Le feuillage frémit plus vite. Le mouvement s’arrête avec le réglage système de réduction des animations. Les ombres des arbres restent précalculées pour limiter le coût par image.
+
 ## Architecture Blender et éclairage
 
 Le [fichier Blender](architecture/Solena.blend) inclut la tour, le hall, les jardins, le mobilier et six caméras. Ouvrez la scène **Résidence** pour le rendu Cycles. La scène **Étage type • édition** donne accès aux objets de l’appartement à l’échelle métrique. La tour utilise des collections liées. Seul le dixième étage affiche son mobilier dans la vue de travail pour alléger la scène.
@@ -88,11 +94,20 @@ node architecture/lightmap.cjs
 blender -b architecture/Solena.blend --python-exit-code 1 --python architecture/cycles.py -- --night
 python architecture/compose.py --night
 node architecture/lightmap.cjs --night
+node architecture/export.cjs --plans
+for floor in 10 11 12 13 14; do
+  blender -b architecture/Solena.blend --python-exit-code 1 --python architecture/cycles.py -- --floor "$floor"
+  blender -b architecture/Solena.blend --python-exit-code 1 --python architecture/cycles.py -- --floor "$floor" --night
+done
+python architecture/packplans.py
+node architecture/lightmap.cjs --plans
 node architecture/probes.cjs
 node architecture/probes.cjs --night
 npm run offline
 npm run build
 ```
+
+Pour les duplex et le penthouse, Blender calcule le mobilier propre à chaque niveau avec une enveloppe simplifiée des murs et des dalles. Le modèle des escaliers est rattaché au niveau inférieur. Les bandes de chaque niveau sont regroupées dans `suitesday.webp` et `suitesnight.webp`. Les surfaces fixes conservent les cartes de l’étage type. Les cartes de réflexion restent communes. Pour mesurer les deux pièces spécifiques, le salon, la terrasse et le jardin, utilisez `node architecture/benchmark.cjs --walk --suites --floor=14`.
 
 Testez le parcours des quatorze étages et les quatre changements de niveau avec `node architecture/visit-plans.cjs` après l’export hors connexion. Le test de performance utilise le 6e étage par défaut et accepte par exemple `--floor=14`. Utilisez `--night` pour la nuit, et `--living` pour limiter le parcours à la terrasse et au salon.
 

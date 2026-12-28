@@ -1,3 +1,4 @@
+import {wind} from './wind.js';
 import * as T from 'three';
 import {night,surface,box,part,mat,shadow,batch,canvasMap,black,light} from './model.js';
 
@@ -193,7 +194,10 @@ for(const mesh of built.children){
   mesh.renderOrder=70;
 }
 for(const piece of [...layers,built.children.find(m=>m.material===meadow)]) {
+  const kind=piece===layers[2]?'top':piece.isInstancedMesh?'forest':'meadow';
+  piece.material.customProgramCacheKey=()=>kind;
   piece.material.onBeforeCompile=shader=>{
+    if(kind!=='meadow') wind(shader,kind);
     shader.uniforms.solenaNight=night;
     shader.fragmentShader='uniform float solenaNight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       float haze=smoothstep(72.,310.,gl_FragCoord.z/gl_FragCoord.w);

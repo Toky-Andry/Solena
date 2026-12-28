@@ -1,3 +1,4 @@
+import {night} from './model.js';
 import {addReflections} from './reflections.js';
 
 import * as T from 'three';
@@ -88,16 +89,39 @@ export function unwrap(group) {
 
 // Share one sampler per atlas across all materials, including the duplex clones.
 export const probes={value:null};
-let dayMap,nightMap,dayRooms,nightRooms;
+let dayMap,nightMap,dayRooms,nightRooms,planDay,planNight;
+const planMaterials=new Set();
+export function planLight(material,floor){
+  // The five strips occupy one shared texture, so a duplex needs no extra sampler.
+  const offset=[0,512,768,1280,1536][floor-10]/2048;
+  planMaterials.add(material);
+  material.lightMap=night.value?planNight:planDay;
+  material.lightMapIntensity=3.25*Math.PI;
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.stripOffset={value:offset};
+    shader.vertexShader='uniform float stripOffset;\n'+shader.vertexShader.replace(
+      '#include <uv_vertex>', '#include <uv_vertex>\nvLightMapUv.y+=stripOffset;');
+    shader.fragmentShader=shader.fragmentShader.replace(
+      '#include <lights_fragment_maps>', 'irradiance=vec3(0.);\n#include <lights_fragment_maps>'
+    ).replace('#include <opaque_fragment>',`
+      outgoingLight-=.52*reflectedLight.directDiffuse;
+      outgoingLight+=vec3(.14,.094,.048)*metalnessFactor;
+      outgoingLight=max(vec3(0.),.81*outgoingLight);
+      vec3 peak=max(outgoingLight-vec3(.72),vec3(0.));
+      outgoingLight=min(outgoingLight,vec3(.72))+.28*peak/(.28+peak);
+      #include <opaque_fragment>`);
+  };
+}
 const bakedMaterials=new Set();
 export function switchLightmaps(enabled){
+  for(const m of planMaterials) m.lightMap=enabled?planNight:planDay;
   probes.value=enabled?nightRooms:dayRooms;
   for(const m of bakedMaterials) m.lightMap=enabled?nightMap:dayMap;
 }
 export async function lightApartment(group,texture) {
-  [dayMap,nightMap,dayRooms,nightRooms]=await Promise.all(
-    ['indirect','moonlight','probes','nocturne'].map(texture));
-  for(const map of [dayMap,nightMap]){
+  [dayMap,nightMap,dayRooms,nightRooms,planDay,planNight]=await Promise.all(
+    ['indirect','moonlight','probes','nocturne','suitesday','suitesnight'].map(texture));
+  for(const map of [dayMap,nightMap,planDay,planNight]){
     map.channel=1;
     map.generateMipmaps=false;
     map.minFilter=T.LinearFilter;

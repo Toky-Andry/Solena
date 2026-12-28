@@ -1,20 +1,19 @@
 import * as T from 'three';
-import {model} from '../library.js';
-import {surface,mat,wood,brass,black,light,onyx,limestone,elm} from '../model.js';
+import {model,finish} from '../library.js';
+import {mat,wood,brass,black,light,onyx,limestone} from '../model.js';
 
 // Blender bakes the physical mapping scale into UV0. One shared finish per
 // material lets the viewer batch all the individual architectural parts.
-const [vein,normal,roughness]=await Promise.all(
-  ['calacatta','calacattanormal','calacattarough'].map(surface)
-);
-normal.colorSpace=roughness.colorSpace=T.NoColorSpace;
+const vein=await finish('calacatta',0xfff7ed,1,1,.61);
+vein.normalScale.setScalar(.28);
+const parquet=await finish('walnut',0xffd2a5,1,1,.84);
+parquet.normalScale.setScalar(.38);
 const finishes={
   Chalk:mat(0xfff7ec,null,.88),
   Limestone:mat(0xfff4e3,limestone,.62),
-  Vein:new T.MeshStandardMaterial({map:vein,normalMap:normal,normalScale:new T.Vector2(.28,.28),
-    roughnessMap:roughness,roughness:.61,color:0xfff7ed}),
+  Vein:vein,
   Travertine:mat(0xfff7ed,onyx,.29),
-  Parquet:mat(0xe8c7a1,elm,.43),
+  Parquet:parquet,
   Oak:wood, Bronze:brass, Graphite:black, Reveal:mat(0x675548),
   Ribbon:light, Silk:mat(0xfff7ed,null,.45)
 };

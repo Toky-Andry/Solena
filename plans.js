@@ -3,9 +3,16 @@ import {cushion,bedspread} from './textiles.js';
 import {night,world,flat,base,height,mat,fabric,carpet as weave,painting,wood,stone,marble,black,brass,linen,light,box,tube,rod,oval,batch,shadow} from './model.js';
 import {obstacles} from './apartment.js';
 import {stairOpening} from './tower.js';
+import {finish} from './library.js';
+import {unwrap,planLight} from './lighting.js';
 import {usePlan} from './paths.js';
 
-const walnut=mat(0x694535), moss=mat(0x43584c), sand=mat(0xe4c6a1), ink=mat(0x374354);
+const [walnut,tableStone]=await Promise.all([
+  finish('walnut',0xffc698,1,1,.83),finish('calacatta',0xfff7ed,1,1,.56)
+]);
+walnut.normalScale.setScalar(.44);
+tableStone.normalScale.setScalar(.24);
+const moss=mat(0x43584c), sand=mat(0xe4c6a1), ink=mat(0x374354);
 const carpet=mat(0xcbb59b,weave);
 const framed=mat(0xffffff,painting);
 const softGreen=mat(0x627a67,fabric),softBlue=mat(0x586b8a,fabric);
@@ -14,11 +21,15 @@ const crystal=new T.MeshPhongMaterial({color:0xc4e6e6,specular:0xffffed,shinines
 const cache=new Map();
 // Movable furnishings have no UVs in the fixed Cycles atlas. Approximate
 // bounced light and local warm pools in their own floor coordinates.
-function finishRoom(group){
+function finishRoom(group,floor){
   batch(group,true);
   for(const mesh of group.children){
     if(!mesh.material.isMeshStandardMaterial || mesh.material.transparent) continue;
     const m=mesh.material=mesh.material.clone();
+    if(floor>=10){
+      planLight(m,floor);
+      continue;
+    }
     m.onBeforeCompile=shader=>{
       shader.uniforms.evening=night;
       shader.vertexShader='varying vec3 roomPos;\n'+shader.vertexShader.replace(
@@ -93,7 +104,7 @@ function build(n){
   function table(x,z,r,seats){
     block(x,z,2*r+.76,2*r+.76);
     pillar(x,z,.39,.74,r*.38,walnut);
-    pillar(x,z,.77,.07,r,marble);
+    pillar(x,z,.77,.07,r,tableStone);
     oval(group,stone,x,.95,z,.145,.162,.145);
     pillar(x,z,1.084,.084,.063,brass);
     for(let i=0;i<9;i++){
@@ -220,7 +231,7 @@ function build(n){
       pillar(6.89,z,1.174,.24,.077,i%2?moss:brass);
       pillar(6.89,z,1.33,.087,.033,brass);
     }
-    b(marble,6.96,1.012,-2.77,.74,.068,3.47);
+    b(tableStone,6.96,1.012,-2.77,.74,.068,3.47);
     block(6.95,-2.77,.77,3.49);
     b(brass,7.19,2.12,-2.77,.051,1.27,2.62);
     b(framed,7.15,2.12,-2.77,.024,1.21,2.56);
@@ -284,7 +295,15 @@ function build(n){
       else shelves(5.33,-.61,1.45);
     }
   }
-  finishRoom(group);
+  if(duplex || pent){
+    const steps=duplex && !upper?flightOfSteps(stairs):null;
+    unwrap({children:[...group.children,...(steps?.children??[])]});
+    if(steps){
+      finishRoom(steps,n);
+      stepSets.set(n,steps);
+    }
+  }
+  finishRoom(group,n);
   return {rooms,bounds,hidden,type,count,area,partner,stairs,group,studio};
 }
 
@@ -330,11 +349,10 @@ function flightOfSteps({from,to,z,lower}){
   }
   for(let j=-2;j<=2;j++) box(steps,black,from,height+.46,z+j*.35,.026,.933,.026);
   box(steps,brass,from,height+.93,z,.047,.05,1.46);
-  finishRoom(steps);
   return steps;
 }
 let active,other,staircase;
-const stepSets=new Map();
+export const stepSets=new Map();
 export function layout(n){
   if(!cache.has(n)) cache.set(n,build(n));
   return cache.get(n);
@@ -364,7 +382,7 @@ export function changePlan(n){
     const adjacent=layout(plan.partner);
     applyZones(other,adjacent);
     other.add(adjacent.group.clone());
-    if(!stepSets.has(lower)) stepSets.set(lower,flightOfSteps(plan.stairs));
+
     staircase=stepSets.get(lower);
     world.add(other,staircase);
   }

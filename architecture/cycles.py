@@ -43,8 +43,15 @@ if night:
         emitter=bpy.data.objects.new('Nuit',source)
         emitter.location=(x,-z,h+35)
         scene.collection.objects.link(emitter)
-tri=np.fromfile(root/'geometry.bin',dtype=np.float32).reshape(-1,8)
-groups=np.array(json.loads((root/'reflectance.json').read_text()),dtype=np.float32)
+floor=sys.argv[sys.argv.index('--floor')+1] if '--floor' in sys.argv else ''
+if floor:
+    sys.dont_write_bytecode=True
+    sys.path.insert(0,str(Path(__file__).parent))
+    from planlights import setup
+    setup(scene,int(floor))
+    scene.cycles.samples=18
+tri=np.fromfile(root/f'geometry{floor}.bin',dtype=np.float32).reshape(-1,8)
+groups=np.array(json.loads((root/f'reflectance{floor}.json').read_text()),dtype=np.float32)
 verts=tri[:,[0,2,1]].copy()
 verts[:,1]*=-1
 N=len(verts)
@@ -85,4 +92,4 @@ pixels=np.empty(2048*2048*4,dtype=np.float32)
 target.pixels.foreach_get(pixels)
 rgb=pixels.reshape(2048,2048,4)[:,:,:3]
 print('Cycles linear',np.percentile(rgb,[5,25,50,75,95,99]),flush=True)
-np.save(root/('cycles-night.npy' if night else 'cycles.npy'),rgb)
+np.save(root/(f'cycles{floor}-night.npy' if night else f'cycles{floor}.npy'),rgb)

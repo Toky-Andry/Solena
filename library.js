@@ -14,8 +14,14 @@ export function model(name) {
   return cache.get(name);
 }
 
+const finishes=new Map();
+function finishMap(key){
+  if(!finishes.has(key)) finishes.set(key,surface(key));
+  return finishes.get(key);
+}
 export async function finish(name,color,repeatX,repeatY,roughness=1) {
-  const [map,normalMap,roughnessMap]=await Promise.all(['','normal','rough'].map(suffix=>surface(name+suffix)));
+  const images=await Promise.all(['','normal','rough'].map(suffix=>finishMap(name+suffix)));
+  const [map,normalMap,roughnessMap]=images.map(texture=>texture.clone());
   for(const texture of [map,normalMap,roughnessMap]) {
     texture.repeat.set(repeatX,repeatY);
     texture.wrapS=texture.wrapT=T.RepeatWrapping;

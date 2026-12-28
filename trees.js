@@ -1,3 +1,4 @@
+import {wind} from './wind.js';
 import * as T from 'three';
 import {seconds} from './fountain.js';
 import {surface,shadow} from './model.js';
@@ -14,16 +15,12 @@ barkNormal.colorSpace=twigNormal.colorSpace=T.NoColorSpace;
 const timber=(map,normalMap)=>new T.MeshStandardMaterial({map,normalMap,
   normalScale:new T.Vector2(.64,.64),roughness:.89});
 const foliage=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-foliage.onBeforeCompile=shader=>{
-  shader.uniforms.treeTime=seconds;
-  shader.vertexShader='uniform float treeTime;\n'+shader.vertexShader.replace(
-    '#include <begin_vertex>',`
-    #include <begin_vertex>
-    float phase=treeTime*1.25+modelMatrix[3].x;
-    transformed.x+=.009*max(position.y-1.6,0.)*sin(phase+position.z*2.);
-    transformed.z+=.006*sin(1.5*phase+position.x*4.);`);
-};
 const finishes={trunk:timber(bark,barkNormal),branches:timber(twig,twigNormal),foliage};
+for(const material of Object.values(finishes)){
+  const kind=material===foliage?'leaves':'timber';
+  material.customProgramCacheKey=()=>kind;
+  material.onBeforeCompile=shader=>wind(shader,kind);
+}
 specimen.traverse(m=>{
   if(!m.isMesh) return;
   m.material=finishes[m.name];

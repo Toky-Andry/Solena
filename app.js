@@ -141,16 +141,23 @@ function positionPoints() {
     }
   }
 }
-// Animate the fountains only during a garden visit. Keep interior views idle.
+// Only exterior views need continuous motion. Keep interiors idle.
+const outdoors=()=>room===0 || room===1 || room>=gardenStart;
 let poolFrame=0,poolRequest=0;
 reduced.addEventListener('change',schedulePool,{signal});
 function schedulePool(){
-  if(!poolRequest && room>=gardenStart && !reduced.matches) poolRequest=requestAnimationFrame(animatePool);
+  if(!poolRequest && outdoors() && !reduced.matches) poolRequest=requestAnimationFrame(animatePool);
 }
 function animatePool(now) {
   poolRequest=0;
-  if(room<gardenStart || reduced.matches) return;
-  if(!flight && !drag && !keys.size && now-poolFrame>12) draw();
+  if(!outdoors() || reduced.matches) return;
+  if(!flight && !drag && !keys.size && now-poolFrame>12){
+    // Water and wind only change shader time. Reuse the camera, visibility
+    // and projected DOM labels until the next interaction.
+    poolFrame=now;
+    seconds.value=now*.001;
+    renderer.render(world,camera);
+  }
   schedulePool();
 }
 // Only step down after sustained slow frames. Keep CSS coordinates, camera
@@ -562,6 +569,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()),{signal});
 window.addEventListener('resize',resize,{signal});
 selectLevel(level);
+schedulePool();
 resize();
 timeOfDay(main.classList.contains('night'));
 status.textContent='';

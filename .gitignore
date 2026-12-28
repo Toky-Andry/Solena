@@ -14,3 +14,5 @@ public/assets/
 next-env.d.ts
 *.tsbuildinfo
 *.blend[0-9]
+
+__pycache__/
