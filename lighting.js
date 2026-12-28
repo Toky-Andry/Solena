@@ -1,4 +1,9 @@
+import {microfinish} from './microfinish.js';
+import {indexBakedMeshes} from './geometry.js';
+import {billow} from './wind.js';
+import {night,sunset} from './model.js';
 import {addReflections} from './reflections.js';
+
 import * as T from 'three';
 
 // Each surface has a second UV set for its illumination. Keep the packing
@@ -14,6 +19,33 @@ export function unwrap(group) {
     geometry.setAttribute('uv1',lightUV);
     geometry.computeBoundingBox();
     const size=geometry.boundingBox.getSize(new T.Vector3()).multiply(mesh.scale);
+    // Material UVs may cross tile boundaries. Give the opposing faces
+    // separate charts so the sunny side of a wall cannot light its back.
+    if(source.userData.architecture) {
+      const {position,normal}=geometry.attributes;
+      const extent=size.toArray(),minimum=geometry.boundingBox.min.toArray();
+      const axes=[0,1,2].sort((a,b)=>extent[b]-extent[a]);
+      const thin=extent[axes[2]]<.055;
+      const byFace=new Map();
+      for(let i=0;i<position.count;i+=3) {
+        const n=[normal.getX(i),normal.getY(i),normal.getZ(i)];
+        const axis=thin?axes[2]:n.map(Math.abs).indexOf(Math.max(...n.map(Math.abs)));
+        const [a,b]=axes.filter(k=>k!==axis);
+        const id=2*axis+Number(n[axis]<0);
+        if(!byFace.has(id)) {
+          const chart={lightUV,width:extent[a],height:extent[b],indices:[]};
+          byFace.set(id,chart);
+          charts.push(chart);
+        }
+        const chart=byFace.get(id);
+        for(let k=i;k<i+3;k++) {
+          lightUV.setXY(k,(position.getComponent(k,a)-minimum[a])/extent[a],
+                          (position.getComponent(k,b)-minimum[b])/extent[b]);
+          chart.indices.push(k);
+        }
+      }
+      continue;
+    }
     const faces=geometry.groups.length?geometry.groups:[{start:0,count:lightUV.count}];
     faces.forEach(({start,count},index)=>{
       let width=size.x, height=size.y;
@@ -48,20 +80,59 @@ export function unwrap(group) {
       row=Math.max(row,chart.h+6);
     }
     if(y+row<=size) break;
+    if(density===12) throw Error("Atlas d’éclairage saturé");
   }
-  for(const {lightUV,start,count,w,h,x,y} of charts) {
-    for(let i=start;i<start+count;i++) {
+  for(const {lightUV,start,count,w,h,x,y,indices} of charts) {
+    for(let j=0;j<(indices?.length??count);j++) {
+      const i=indices?indices[j]:start+j;
       lightUV.setXY(i,(x+lightUV.getX(i)*w)/size,(y+lightUV.getY(i)*h)/size);
     }
   }
 }
 
+// Share one sampler per atlas across all materials, including the duplex clones.
+export const probes={value:null};
+let dayMap,nightMap,dayRooms,nightRooms,planDay,planNight;
+const planMaterials=new Set();
+export function planLight(material,floor){
+  // The five strips occupy one shared texture, so a duplex needs no extra sampler.
+  const offset=[0,512,768,1280,1536][floor-10]/2048;
+  planMaterials.add(material);
+  material.lightMap=night.value?planNight:planDay;
+  material.lightMapIntensity=3.25*Math.PI;
+  material.onBeforeCompile=shader=>{
+    microfinish(shader,material);
+    shader.uniforms.stripOffset={value:offset};
+    shader.vertexShader='uniform float stripOffset;\n'+shader.vertexShader.replace(
+      '#include <uv_vertex>', '#include <uv_vertex>\nvLightMapUv.y+=stripOffset;');
+    shader.fragmentShader=shader.fragmentShader.replace(
+      '#include <lights_fragment_maps>', 'irradiance=vec3(0.);\n#include <lights_fragment_maps>'
+    ).replace('#include <opaque_fragment>',`
+      outgoingLight-=.52*reflectedLight.directDiffuse;
+      outgoingLight+=vec3(.14,.094,.048)*metalnessFactor;
+      outgoingLight=max(vec3(0.),.81*outgoingLight);
+      vec3 peak=max(outgoingLight-vec3(.72),vec3(0.));
+      outgoingLight=min(outgoingLight,vec3(.72))+.28*peak/(.28+peak);
+      #include <opaque_fragment>`);
+  };
+}
+const bakedMaterials=new Set();
+export function switchLightmaps(enabled){
+  for(const m of planMaterials) m.lightMap=enabled?planNight:planDay;
+  probes.value=enabled?nightRooms:dayRooms;
+  for(const m of bakedMaterials) m.lightMap=enabled?nightMap:dayMap;
+}
 export async function lightApartment(group,texture) {
-  const [lighting,probes]=await Promise.all(['indirect','probes'].map(texture));
-  lighting.channel=1;
-  lighting.generateMipmaps=false;
-  lighting.minFilter=T.LinearFilter;
-  lighting.flipY=false;
+  indexBakedMeshes(group);
+  [dayMap,nightMap,dayRooms,nightRooms,planDay,planNight]=await Promise.all(
+    ['indirect','moonlight','probes','nocturne','suitesday','suitesnight'].map(texture));
+  for(const map of [dayMap,nightMap,planDay,planNight]){
+    map.channel=1;
+    map.generateMipmaps=false;
+    map.minFilter=T.LinearFilter;
+    map.flipY=false;
+  }
+  switchLightmaps(false);
   for(const mesh of group.children) {
     if(mesh.material?.name==='display') {
       const display=new T.MeshStandardMaterial({color:0x121a25,roughness:.1,emissive:0x101e30});
@@ -71,16 +142,51 @@ export async function lightApartment(group,texture) {
     }
     if(!mesh.material?.isMeshStandardMaterial) continue;
     const material=mesh.material=mesh.material.clone();
-    material.lightMap=lighting;
-    material.lightMapIntensity=4*Math.PI;
+    material.lightMap=dayMap;
+    bakedMaterials.add(material);
+    material.lightMapIntensity=3.25*Math.PI;
     const mode=material.metalness===.25?'mirror':material.roughness<.48?'polished':'matte';
-    material.customProgramCacheKey=()=>mode;
+    const woven=material.name==='woven';
+    const drape=material.name==='drape';
+    material.customProgramCacheKey=()=>(drape?'drape':woven?'woven':mode)+(material.userData.finish||'');
     material.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace(
+      microfinish(shader,material);
+      if(drape) billow(shader,'sign(position.z)');
+      shader.uniforms.sunset=sunset;
+      shader.fragmentShader='uniform float sunset;\n'+shader.fragmentShader.replace(
         '#include <lights_fragment_maps>',
         'irradiance = vec3(0.0);\n#include <lights_fragment_maps>'
       );
+      // Project the fabric at a constant scale around the rounded seams.
+      if(woven) {
+        const varyings='varying vec3 weavePosition, weaveNormal;\n';
+        shader.vertexShader=varyings+shader.vertexShader.replace(
+          '#include <begin_vertex>', '#include <begin_vertex>\nweavePosition=position; weaveNormal=normal;'
+        );
+        shader.fragmentShader=varyings+shader.fragmentShader.replace('#include <map_fragment>', `
+          vec3 weight=pow(abs(normalize(weaveNormal)),vec3(5.));
+          weight/=max(.001,dot(weight,vec3(1.)));
+          vec3 p=weavePosition*3.8;
+          vec3 thread=texture2D(map,p.zy).rgb*weight.x
+                     +texture2D(map,p.xz).rgb*weight.y
+                     +texture2D(map,p.xy).rgb*weight.z;
+          // A soft pile picks up light along the silhouette of the cushions.
+          float nap=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));
+          vec3 yarn=mix(thread,vec3(.014,.071,.208),.48);
+          diffuseColor.rgb*=yarn*(.94+.68*nap*nap);
+        `);
+      }
       if(mode!=='matte') addReflections(shader,probes,mode);
+      // Smooth the highlight shoulder so white ceramics keep their detail.
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        outgoingLight=max(vec3(0.),outgoingLight-.52*reflectedLight.directDiffuse);
+        outgoingLight*=mix(vec3(1.),vec3(.94,.64,.43),sunset);
+        float luminance=dot(outgoingLight,vec3(.2126,.7152,.0722));
+        outgoingLight*=.945*(1.-.34/(1.+24.*luminance));
+        vec3 above=max(outgoingLight-vec3(.72),vec3(0.));
+        outgoingLight=min(outgoingLight,vec3(.72))+.28*above/(.28+above);
+        #include <opaque_fragment>`);
+
     };
   }
 }

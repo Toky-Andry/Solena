@@ -18,8 +18,8 @@ export async function surface(name) {
   return map;
 }
 
-export const [marina, oak, limestone, calacatta, fabric] =
-  await Promise.all(['marina','wood','stone','marble','wool'].map(surface));
+export const [alps, oak, limestone, calacatta, fabric] =
+  await Promise.all(['alps','wood','stone','marble','wool'].map(surface));
 
 export const [onyx,elm,denim,painting,carpet]=await Promise.all(
   ['onyx','elm','denim','painting','rug'].map(surface)
@@ -31,6 +31,7 @@ export function tile(map,x,y) {
   return copy;
 }
 export const plain = color => new T.MeshBasicMaterial({color});
+/** @param {T.Texture | null} [map] */
 export function mat(color, map=null, roughness=.72, metalness=0) {
   const material=new T.MeshStandardMaterial({color,map,roughness,metalness});
   if(map) {
@@ -138,40 +139,57 @@ export function plant(group,x,y,z,s=1) {
   }
 }
 
-// The distant shoreline follows the viewing direction. Nearby architecture is in world space.
+// The horizon and all reflective surfaces share an equirectangular sky.
+alps.wrapS=T.RepeatWrapping;
+alps.wrapT=T.ClampToEdgeWrapping;
+export const night={value:0},sunset={value:0};
+export const horizonGLSL=`
+  uniform float night,sunset;
+  vec3 dusk(vec3 color,vec3 ray){
+    if(sunset<.5) return color;
+    vec3 lightDir=normalize(vec3(.18,.105,-1.));
+    float glow=max(0.,dot(ray,lightDir));
+    float horizon=exp(-abs(ray.y-.055)*4.3);
+    vec3 warm=mix(vec3(.34,.26,.54),vec3(1.25,.51,.19),horizon);
+    float sky=smoothstep(.008,.122,ray.y);
+    vec3 tint=color*warm+sky*vec3(.41,.102,.034)*horizon;
+    tint+=vec3(1.,.38,.075)*(.62*pow(glow,17.)+1.2*pow(glow,450.))*sky;
+    return tint+vec3(2.,1.65,.87)*smoothstep(.999884,.999931,glow);
+  }
+  vec2 horizonUV(vec3 ray) {
+    float a=asin(clamp(ray.y,-1.,1.));
+    float elevation=.508+.052*smoothstep(2.,36.,cameraPosition.y)+.27*a+.081*tanh(4.4*a);
+    return vec2(.471+atan(ray.x,-ray.z)*.15915494,elevation);
+  }
+`;
 const sky = new T.Mesh(new T.SphereGeometry(420,64,32),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{image:{value:marina}},
+  side:T.BackSide,depthWrite:false,uniforms:{night,sunset,image:{value:alps}},
   vertexShader:`varying vec3 direction;
     void main(){
       direction = position;
       gl_Position = projectionMatrix * viewMatrix * vec4(position+cameraPosition,1.);
     }`,
-  fragmentShader:`uniform sampler2D image;
+  fragmentShader:`${horizonGLSL}
+ uniform sampler2D image;
     varying vec3 direction;
     void main(){
       vec3 ray = normalize(direction);
-      float u = atan(ray.x,-ray.z)/1.7+.20;
-      float elevation = asin(ray.y)*1.12;
-      float v = .5+sign(elevation)*(min(.37,abs(elevation))+.129*(1.-exp(-max(0.,abs(elevation)-.37)*7.75)));
-      vec3 color=texture2D(image,vec2(u,v)).rgb;
-      if(ray.y<-.04) {
-        vec2 water=cameraPosition.xz-ray.xz*cameraPosition.y/ray.y;
-        float ripple=sin(water.y*15.+sin(water.x*8.))+sin(water.x*12.+water.y*26.);
-        vec2 distanceToQuay=abs(water)-vec2(34.,24.);
-        float reach=length(max(distanceToQuay,vec2(0.)));
-        float edge=exp(-reach*.4);
-        float glints=smoothstep(.18,1.85,ripple)*edge;
-        float shadow=exp(-reach*.124)*(1.-smoothstep(0.,1.,abs(water.x+2.)*.046));
-        color=color*(1.-.46*shadow-.32*edge)+vec3(1.,.51,.14)*glints*.69;
+      vec3 color=dusk(texture2D(image,horizonUV(ray)).rgb,ray);
+      if(night>.5){
+        vec3 blue=color*vec3(.017,.046,.125);
+        float haze=exp(-abs(ray.y-.04)*7.);
+        color=blue+vec3(.008,.012,.026)*haze;
       }
       gl_FragColor=vec4(color,1.);
       #include <colorspace_fragment>
     }`
 }));
 sky.frustumCulled = false;
-sky.renderOrder = -5;
+// Shade the horizon only where opaque geometry left the depth buffer empty.
+sky.renderOrder = 1000;
 world.add(sky);
-world.add(new T.HemisphereLight(0xfff5ed,0xf6d4bb,1.33));
+export const ambient=new T.HemisphereLight(0xfff5ed,0xf6d4bb,1.33);
+world.add(ambient);
 export const sun = new T.DirectionalLight(0xffe3bd,2.25);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera,{left:-12,right:12,top:10,bottom:-10,near:.5,far:55});
@@ -179,8 +197,3 @@ sun.shadow.mapSize.set(2048,2048);
 sun.shadow.normalBias = .015;
 sun.shadow.bias = -.00018;
 world.add(sun,sun.target);
-export function illuminate(x,y,z,power,color=0xffc17a,distance=7) {
-  const lamp = new T.PointLight(color,power,distance,2);
-  lamp.position.set(x,y,z);
-  flat.add(lamp);
-}

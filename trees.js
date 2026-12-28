@@ -1,57 +1,174 @@
+import {wind} from './wind.js';
 import * as T from 'three';
-import {surface,part,mat,shadow} from './model.js';
-const [leaves,bark]=await Promise.all(['leaves','bark'].map(surface));
-const trunk=mat(0xfff3dd,bark);
-const leaf=new T.MeshStandardMaterial({map:leaves,side:T.DoubleSide,alphaTest:.32});
-leaf.color.multiplyScalar(1.65);
-leaf.emissive.setRGB(.021,.036,.008);
-const blade=new T.PlaneGeometry(1,.58,3,2);
-const {position,uv}=blade.attributes;
-for(let i=0;i<position.count;i++) {
-  const u=uv.getX(i);
-  position.setXYZ(i,u,Math.sin(u*Math.PI)*.14-.14*u,position.getY(i));
-  if(u<.25 && uv.getY(i)<.33) uv.setY(i,.34);
-}
-blade.computeVertexNormals();
+import {seconds} from './fountain.js';
+import {surface,shadow} from './model.js';
+import {model} from './library.js';
 
-export function grove(group,sites) {
-  const rows=[];
-  function limb(a,b,r1,r2) {
-    const shape=new T.CylinderGeometry(r2,r1,a.distanceTo(b),9);
-    const middle=a.clone().lerp(b,.5);
-    part(group,shape,trunk,...middle.toArray()).quaternion.setFromUnitVectors(
-      new T.Vector3(0,1,0),b.clone().sub(a).normalize()
-    );
+const [specimen,bark,twig,barkNormal,twigNormal,leaf,leafNormal,leafArm,barkArm,twigArm]=await Promise.all([
+  model('canopy'),...['bark','twig','barknormal','twignormal','leaf','leafnormal','leafarm','barkarm','twigarm'].map(surface)
+]);
+for(const map of [bark,twig,barkNormal,twigNormal,leaf,leafNormal,leafArm,barkArm,twigArm]){
+  map.flipY=false;
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.anisotropy=2;
+  if(![bark,twig,leaf].includes(map))map.colorSpace=T.NoColorSpace;
+}
+const timber=(map,normalMap,arm)=>new T.MeshStandardMaterial({map,normalMap,
+  normalScale:new T.Vector2(.88,.88),roughnessMap:arm,roughness:.96,aoMap:arm,aoMapIntensity:.75});
+const foliage=new T.MeshStandardMaterial({map:leaf,normalMap:leafNormal,normalScale:new T.Vector2(.46,.46),
+  roughnessMap:leafArm,roughness:.9,aoMap:leafArm,aoMapIntensity:.46,vertexColors:true,side:T.DoubleSide});
+const finishes={trunk:timber(bark,barkNormal,barkArm),branches:timber(twig,twigNormal,twigArm),foliage};
+for(const material of Object.values(finishes)){
+  const kind=material===foliage?'leaves':'timber';
+  material.customProgramCacheKey=()=>kind;
+  material.onBeforeCompile=shader=>{
+    wind(shader,kind);
+    if(kind==='leaves'){
+      shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`
+        #include <lights_fragment_end>
+        // The thin leaf transmits warm light when seen against the sun.
+        #if NUM_DIR_LIGHTS > 0
+          float backlight=clamp(dot(normalize(-vViewPosition),-directionalLights[0].direction),0.,1.);
+          float rim=backlight*backlight*(.24+.76*abs(dot(normal,directionalLights[0].direction)));
+          reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*vec3(.31,.24,.085)*rim;
+        #endif
+      `);
+    }
+  };
+}
+
+// Axis endpoints and half widths on the original leaf atlas (512-unit grid).
+const blades=[[94,95,22,137,17],[209,293,138,300,17],[208,349,151,368,12],
+  [105,172,36,199,16],[363,145,416,94,16],[346,181,295,156,13],[363,84,375,29,12]];
+const source=specimen.getObjectByName('foliage').geometry;
+function crown(count,scale,detailed){
+  const pos=[],colors=[],uv=[],indices=[];
+  const p=source.attributes.position,c=source.attributes.color;
+  for(let i=0;i<count;i++){
+    const first=i*5,mid=first+2,a=pos.length/3;
+    const [x,y,u,v,width]=blades[i%blades.length];
+    const rx=u-x,ry=v-y,k=width/Math.hypot(rx,ry);
+    const cluster=Math.sin(3.12*p.getX(mid)+1.44*p.getZ(mid)+p.getY(mid)*2.55);
+    const exposure=T.MathUtils.smoothstep(p.getY(mid),1.7,4.1);
+    const tint=(.8+.14*Math.sin(i*4.37)+.12*cluster)*(.84+.2*exposure);
+    const light=Math.min(5.3,1.3+c.getY(mid)*10.8)*tint;
+    const roll=.46*Math.sin(i*2.37);
+    function vertex(t,w,bend){
+      const mix=(attr)=>((1-t)*attr(first)+t*attr(first+4)+w*.5*(attr(first+3)-attr(first+1)));
+      const coord=j=>{
+        const f=n=>p.getComponent(n,j);
+        return f(mid)+(mix(f)-f(mid))*scale;
+      };
+      pos.push(coord(0),coord(1)+scale*(bend+w*.042*roll),coord(2));
+      uv.push((x+t*rx-w*ry*k)/512,(y+t*ry+w*rx*k)/512);
+      const l=light*(.82+.26*t-.07*Math.abs(w));
+      // Copper tips, cooler shaded leaves, and a few mature ochre leaves.
+      const mature=i%37===0;
+      colors.push(l*(mature?1.78:.91+.22*exposure+.12*cluster),
+        l*(mature?.87:1.25),l*(.96-.23*exposure));
+    }
+    vertex(0,0,0);
+    if(detailed){
+      for(const t of [.34,.68]){
+        vertex(t,-.94,.003);vertex(t,0,.021);vertex(t,.94,.004);
+      }
+      vertex(1,0,-.015);
+      for(const j of [0,1,2,0,2,3,1,4,2,2,4,5,2,5,6,2,6,3,4,7,5,5,7,6])indices.push(a+j);
+    }else{
+      vertex(.47,-1,0);vertex(.47,1,.011);vertex(1,0,-.012);
+      indices.push(a,a+1,a+2,a+1,a+3,a+2);
+    }
   }
-  for(const [x,z] of sites) {
-    const root=new T.Vector3(x,.75,z);
-    const fork=root.clone().add(new T.Vector3(.12,1.64,.07));
-    limb(root,fork,.207,.107);
-    shadow(group,x,z,5,4,.78);
-    for(let i=0;i<9;i++) {
-      const a=i*2.4+x;
-      const radius=1.12+.46*Math.cos(i*52);
-      const joint=fork.clone().add(new T.Vector3(Math.cos(a)*radius,.92+i*.205,Math.sin(a)*radius));
-      limb(fork,joint,.083,.032);
-      for(let j=0;j<6;j++) {
-        const theta=a+.58*j-1.5;
-        const tip=joint.clone().add(new T.Vector3(Math.cos(theta)*.91,.7*Math.sin(j*7+i),Math.sin(theta)*.91));
-        limb(joint,tip,.034,.009);
-        for(let k=0;k<13;k++) {
-          const stem=joint.clone().lerp(tip,.15+.07*k);
-          const angle=theta+Math.sin(k*13.7+j)*1.94;
-          const transform=new T.Matrix4().makeRotationFromEuler(
-            new T.Euler(k*.61,angle,.13+.89*Math.cos(k*2.2+i),'YZX')
-          );
-          const s=.72+.24*Math.sin(k*13+i);
-          transform.scale(new T.Vector3(s,s,s)).setPosition(stem);
-          rows.push(transform);
-        }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+const crowns=[crown(7300,1,true),crown(3100,1.64,false),crown(1160,2.53,false)];
+export function grove(group,grounds,sites){
+  for(const name of ['trunk','branches','foliage']){
+    const leaves=name==='foliage';
+    const row=new T.InstancedMesh(leaves?crowns[0]:specimen.getObjectByName(name).geometry,finishes[name],sites.length);
+    row.userData.tree=true;
+    if(leaves)row.userData.crowns=crowns;
+    row.castShadow=row.receiveShadow=true;
+    sites.forEach(([x,z],i)=>{
+      // Stable variation per planting site. Keep wood and leaves registered
+      // across all detail levels, including when reflected in the pond.
+      const seed=2.17*x+.83*z;
+      const age=.5+.5*Math.sin(seed);
+      const spread=.94+.44*age;
+      const transform=new T.Matrix4().makeRotationFromEuler(new T.Euler(
+        .057*Math.cos(seed*2),x*1.33+z,.071*Math.sin(seed*3),'YXZ'));
+      transform.scale(new T.Vector3(spread,1.06+.28*age+.12*Math.cos(z),
+        spread*(1+.18*Math.sin(x*3.6))));
+      row.setMatrixAt(i,transform.setPosition(x,.74,z));
+      if(leaves){
+        const hue=.5+.5*Math.sin(i*6.72+x);
+        row.setColorAt(i,new T.Color(.65+.52*hue,.79+.24*hue,1.15-.37*hue));
+        shadow(grounds,x,z,5.5,5.1,.777);
+        shadow(grounds,x,z,1.34,1.21,.781);
+      }
+    });
+    group.add(row);
+  }
+}
+function breeze(material,strength) {
+  material.customProgramCacheKey=()=>`breeze-${strength}`;
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.gardenTime=seconds;
+    shader.vertexShader='uniform float gardenTime;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec2 root=instanceMatrix[3].xz;
+      float phase=dot(root,vec2(.84,.56))+gardenTime*1.45;
+      transformed.x+=uv.x*${strength}*(sin(phase)+.38*sin(phase*2.8));
+      `);
+  };
+}
+
+// One shared tuft. Each blade bends along a quadratic arc, tapering to
+// a sunlit tip. Vary height, angle and colour across the planting beds.
+export function ornamentalGrass(sites) {
+  const vertices=[],colors=[],uv=[],indices=[];
+  for(let i=0;i<26;i++){
+    const a=i*2.39996, dx=Math.cos(a),dz=Math.sin(a);
+    const reach=.07+.18*(i/26);
+    const height=.48-.22*i/26+.095*Math.sin(7*i);
+    const offset=vertices.length/3;
+    for(let j=0;j<=4;j++){
+      const t=j/4,r=reach*(.24+t*t);
+      const width=.012*(1-t)+.001;
+      for(const side of [-1,1]){
+        vertices.push(dx*r-side*dz*width,height*t*(1.48-.48*t),dz*r+side*dx*width);
+        colors.push(.032+t*t*.37,.072+t*.41,.016+t*t*.107);
+        uv.push(t,(side+1)/2);
+      }
+      if(j){
+        const n=offset+j*2;
+        indices.push(n-2,n-1,n,n,n-1,n+1);
       }
     }
   }
-  const canopy=new T.InstancedMesh(blade,leaf,rows.length);
-  rows.forEach((row,i)=>canopy.setMatrixAt(i,row));
-  canopy.castShadow=canopy.receiveShadow=true;
-  return canopy;
+  const shape=new T.BufferGeometry();
+  for(const [name,values,size] of [['position',vertices,3],['color',colors,3],['uv',uv,2]])
+    shape.setAttribute(name,new T.Float32BufferAttribute(values,size));
+  shape.setIndex(indices);
+  shape.computeVertexNormals();
+  const material=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94});
+  breeze(material,.033);
+  const tufts=new T.InstancedMesh(shape,material,sites.length);
+  sites.forEach(([x,z,y=.862],i)=>{
+    const moisture=.5+.5*Math.cos(.64*x+.87*z);
+    const s=.63+.21*Math.sin(i*2.81+x)+.33*moisture;
+    tufts.setColorAt(i,new T.Color(1.19-.42*moisture,.91+.12*moisture,.72+.28*moisture));
+    const m=new T.Matrix4().makeRotationY(i*1.33);
+    m.scale(new T.Vector3(1.1,s,1.1)).setPosition(x,y,z);
+    tufts.setMatrixAt(i,m);
+  });
+  tufts.receiveShadow=true;
+  return tufts;
 }

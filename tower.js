@@ -1,14 +1,16 @@
+import {architecture} from './architecture/materials.js';
 import * as T from 'three';
-import {world, flat, base, height, sun, box, oval, tube, part, mat, plain, light, black, stone, batch, canvasMap, shadow, surface} from './model.js';
+import {night,sunset,world, flat, base, height, sun, box, tube, part, mat, plain, light, black, stone, batch, canvasMap, shadow, surface} from './model.js';
 
+import {model} from './library.js';
 import {glazing,windows} from './glazing.js';
 const glass=glazing();
 const champagne=plain(0xffca80);
-const podium = new T.Group();
+export const podium = new T.Group();
 const structure = new T.Group();
 world.add(podium,structure);
-const ivory = mat(0xfff7ea);
-const trim = mat(0x96785c);
+const ivory = mat(0xfff7ea,await surface('stone'),.56);
+const trim = mat(0xad8052,null,.37,.35);
 const frame = mat(0x3e4246);
 const poolMap=canvasMap(128,(ctx,size)=>{
   const radius=size/2;
@@ -20,7 +22,7 @@ const poolMap=canvasMap(128,(ctx,size)=>{
   ctx.fillStyle=gradient;
   ctx.fillRect(0,0,size,size);
 });
-const pool=new T.MeshBasicMaterial({opacity:.35,map:poolMap,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+const pool=new T.MeshBasicMaterial({opacity:.22,map:poolMap,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
 function uplight(group,x,y,z,w,h,rotation=0) {
   const glow=part(group,new T.PlaneGeometry(w,h),pool,x,y,z);
   glow.rotation.y=rotation;
@@ -29,7 +31,16 @@ function groundLight(x,y,z,w,d) {
   const glow=part(podium,new T.PlaneGeometry(w,d),pool,x,y,z);
   glow.rotation.x=-Math.PI/2;
 }
-const hedge = mat(0x54682d);
+// Layer tilted sprays around each planter, sharing a single cutout material.
+const foliage=new T.MeshBasicMaterial({map:await surface('crown'),color:0xbed981,alphaTest:.34,side:T.DoubleSide});
+function shrub(x,y,z,size,phase){
+  for(let i=0;i<5;i++){
+    const angle=i*2.4+phase;
+    const spray=part(structure,new T.PlaneGeometry(size,size),
+      foliage,x+.14*Math.cos(angle),y+size*(.31+.09*Math.sin(angle)),z+.14*Math.sin(angle));
+    spray.rotation.set(-.28-i*.26,angle,phase,'YXZ');
+  }
+}
 
 // Horizontal plates have rounded corners and a thin contrasting fascia.
 function plate(group,m,w,d,y,h,r) {
@@ -52,6 +63,140 @@ function panel(n,i,dir) {
   const value=seed-Math.floor(seed);
   return windows[value<.42?0:value<.6?1:value<.85?2:3];
 }
+// One Blender profile, repeated across floors with a gentle variation in depth.
+const balcony=await model('balcony');
+// Linear timber boards under the overhang, with filtered seams at a distance.
+const soffit=mat(0xd4b28b);
+soffit.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 slab;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\nslab=position;');
+  shader.fragmentShader='varying vec3 slab;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    float plank=slab.x*6.;
+    float aa=max(.009,fwidth(plank));
+    float gap=1.-smoothstep(.012,.021+aa,abs(fract(plank)-.5));
+    float grain=sin(slab.z*3.+sin(plank*19.))*sin(plank*79.);
+    float board=fract(sin(floor(plank+.5)*71.12)*435.2);
+    diffuseColor.rgb*=1.-(.38*gap+.11*board+.062*grain)*(1.-smoothstep(.12,.65,aa));`);
+};
+const finishes={
+  Porcelain:mat(0xfff5df,null,.42),
+  Bronze:trim,
+  Cove:champagne,
+  Soffit:soffit
+};
+function slabMatrix(n) {
+  const wave=(1+Math.cos(n*.91))*.5;
+  const matrix=new T.Matrix4().makeScale(1+.044*wave,1,1+.065*wave);
+  return matrix.setPosition(.36*Math.sin(n*.91),base(n),0);
+}
+const sunScreens=[];
+const slabParts=[];
+let partner=0;
+export function stairOpening(other,planes){
+  partner=other;
+  for(const mesh of slabParts){
+    const m=mesh.material;
+    m.clippingPlanes=planes;
+    m.clipIntersection=true;
+  }
+}
+balcony.updateMatrixWorld(true);
+balcony.traverse(piece=>{
+  if(!piece.isMesh) return;
+  const geometry=piece.geometry.clone().applyMatrix4(piece.matrixWorld);
+  const stack=new T.InstancedMesh(geometry,finishes[piece.material.name],14);
+  for(let n=1;n<=14;n++) stack.setMatrixAt(n-1,slabMatrix(n));
+  if(piece.material.name==='Porcelain') sunScreens.push(stack);
+  stack.receiveShadow=true;
+  stack.material=stack.material.clone();
+  if(piece.material.name==='Porcelain'){
+    // Spill from the concealed strip onto the rounded porcelain fascia.
+    stack.material.onBeforeCompile=shader=>{
+      shader.uniforms.evening=night;
+      shader.vertexShader='varying float fasciaY;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\nfasciaY=position.y;');
+      shader.fragmentShader='uniform float evening; varying float fasciaY;\n'+shader.fragmentShader.replace(
+        '#include <opaque_fragment>',`
+          float edge=smoothstep(.04,.268,-fasciaY);
+          float reveal=1.-smoothstep(.002,.012,abs(fasciaY+.186));
+          outgoingLight*=1.-.27*reveal;
+          outgoingLight+=vec3(.72,.32,.079)*evening*edge*edge;
+          #include <opaque_fragment>`);
+    };
+  }
+  slabParts.push(stack);
+  world.add(stack);
+});
+const facade=new T.Group();
+await architecture(facade,'facade');
+batch(facade);
+for(const {geometry,material} of facade.children) {
+  const repeated=new T.InstancedMesh(geometry,material,14);
+  for(let n=1;n<=14;n++) repeated.setMatrixAt(n-1,new T.Matrix4().makeTranslation(0,base(n),0));
+  sunScreens.push(repeated);
+  repeated.receiveShadow=true;
+  world.add(repeated);
+}
+await architecture(podium,'portico');
+// Preserve floor boundaries when merging facade details. In the apartment
+// the two bounding slabs conceal the same details on all other floors.
+const stops=new Map();
+function markFloor(n){
+  for(const mesh of structure.children){
+    if(mesh.userData.marked) continue;
+    mesh.userData.marked=true;
+    const m=mesh.material;
+    if(!stops.has(m)) stops.set(m,new Uint32Array(16));
+    stops.get(m)[n]+=mesh.geometry.index?.count??mesh.geometry.attributes.position.count;
+  }
+}
+// Bronze-edged stone troughs and spilling vines. Each floor contributes
+// one strip of leaf geometry to the same batched vertex-colour material.
+const vineMaterial=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+function gardenBox(x,y,z,n,dir){
+  const width=2.32;
+  box(structure,ivory,x,y+.266,z,width,.45,.41);
+  box(structure,trim,x,y+.493,z,width+.035,.027,.438);
+  box(structure,frame,x,y+.51,z,width-.06,.022,.377);
+  const verts=[],colors=[];
+  const green=new T.Color();
+  function leaf(px,py,pz,a,len,rise,tint){
+    const dx=len*Math.cos(a),dz=len*Math.sin(a);
+    const sx=dz*.26,sz=-dx*.26;
+    const root=[px,py,pz],tip=[px+dx,py+rise,pz+dz];
+    const l=[px+.48*dx+sx,py+.6*rise+.025,pz+.48*dz+sz];
+    const r=[px+.48*dx-sx,py+.6*rise+.025,pz+.48*dz-sz];
+    const mid=[px+.52*dx,py+.6*rise+.041,pz+.52*dz];
+    verts.push(...root,...l,...mid,...l,...tip,...mid,...mid,...tip,...r,...mid,...r,...root);
+    green.setHex(tint);
+    for(const k of [.6,.94,.9,.94,1.12,.9,.9,1.12,.76,.9,.76,.6])
+      colors.push(green.r*k,green.g*k,green.b*k);
+  }
+  for(let i=-3;i<=3;i++){
+    const px=x+i*.323,a=n*7+i*1.74+x;
+    const size=.68+.19*Math.sin(a);
+    shrub(px,y+.48,z,size,a);
+    for(let j=0;j<18;j++){
+      const angle=a+2.4*j;
+      leaf(px,y+.52,z,angle,size*(.47-.016*j),size*(.11+.039*j),
+        [0x527338,0x789645,0xa3af62,0x3e6634][j%4]);
+    }
+    // Pendants cascade outside the handrail, with alternating leaf pairs.
+    if((i+n)%3===0) continue;
+    const reach=.45+.29*Math.cos(a);
+    for(let j=0;j<11;j++){
+      const t=j/10;
+      leaf(px+.052*Math.sin(4*t+a),y+.55-t*reach,z+dir*(.19+.125*Math.sin(t*2.6)),
+        .29+Math.PI*(j%2),.176-.071*t,-.094,j%3?0x629346:0x90a861);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();
+  structure.add(new T.Mesh(geo,vineMaterial));
+}
 const skins = [];
 for (let n=1;n<=14;n++) {
   const y = base(n);
@@ -73,10 +218,6 @@ for (let n=1;n<=14;n++) {
   }
   box(skin,frame,0,1.5,0,14.8,3,9.9);
 
-  plate(structure,ivory,19.5,15,y-.32,.32,2.1);
-  plate(structure,trim,19.3,14.85,y-.352,.032,2);
-  plate(structure,champagne,19.29,14.84,y-.372,.02,2);
-  plate(structure,trim,19.27,14.82,y-.382,.01,2);
   for(const dir of [-1,1]) {
     for(let j=-3;j<=3;j++) {
       box(structure,champagne,j*2.44,y+2.956,dir*6.12,.115,.035,.115);
@@ -84,9 +225,19 @@ for (let n=1;n<=14;n++) {
     }
     box(structure,trim,0,y+.046,dir*7.32,15.5,.084,.075);
     box(structure,trim,dir*9.57,y+.046,0,.074,.084,10.8);
-    for(let j=0;j<7;j++) box(skin,trim,dir*7.65,1.5,dir*(3.31+j*.124),.17,2.98,.058);
+
+  }
+  // Staggered timber privacy screens outside the unoccupied units.
+  for(const dir of [-1,1]){
+    const x=dir*(n%3===0?-5.94:5.94);
+    for(let j=-4;j<=4;j++){
+      const fin=box(skin,soffit,x+j*.164,1.49,dir*5.51,.064,2.98,.32);
+      fin.rotation.y=dir*.49;
+    }
+    for(const h of [.095,2.88]) box(skin,trim,x,h,dir*5.51,1.55,.056,.36);
   }
   batch(skin);
+  sunScreens.push(...skin.children.filter(m=>m.material===frame || m.material===soffit));
   for (const dir of [-1,1]) {
     box(structure,glass,0,y+.55,dir*7.32,15.5,1.08,.02);
     box(structure,frame,0,y+1.1,dir*7.32,15.5,.045,.04);
@@ -103,7 +254,16 @@ for (let n=1;n<=14;n++) {
       }
       const corner = new T.CylinderGeometry(1.9,1.9,1.08,12,1,true,Math.atan2(side,dir)-Math.PI/4,Math.PI/2);
       part(structure,corner,glass,x,y+.55,z);
-      box(structure,ivory,side*7.65,y+1.5,dir*4.7,.36,3,.36);
+
+    }
+    const side=n%2?1:-1;
+    gardenBox(5.92*dir*side,y,dir*7.066,n,dir);
+    if(n%3===0 || n===14) gardenBox(-5.92*dir*side,y,dir*7.066,n+1,dir);
+    // Recessed bronze reveals cast a fine shadow line below the sill.
+    box(structure,trim,dir*7.65,y+2.84,0,.082,.064,9.92);
+    for(const edge of [-1,1]){
+      box(structure,trim,dir*7.63,y+1.49,edge*4.97,.115,2.94,.112);
+      box(structure,frame,dir*7.69,y+1.49,edge*4.97,.021,2.94,.036);
     }
     const x = dir*(8.4+.4*Math.sin(n));
     const z = dir*Math.cos(n)*4;
@@ -111,52 +271,97 @@ for (let n=1;n<=14;n++) {
     if((n+dir)%3!==0) {
       const px=dir*7.89, pz=dir*5.95;
       box(structure,ivory,px,y+.235,pz,1.32,.47,.72);
-      for(let j=0;j<9;j++) {
-        const offset=j*.134;
-        const h=.27+.19*Math.sin(j*7+n);
-        oval(structure,j%2?hedge:0x71813b,px+offset-.54,y+.52,pz,.188,h,.274);
-      }
+      for(let j=-1;j<=1;j++) shrub(px+j*.41,y+.47,pz,.79+.18*Math.cos(n+j),n+j);
     }
-    for(let j=0;j<6;j++) oval(structure,hedge,x,y+.59,z+j*.39-1,.39,.29+.16*Math.cos(j),.42);
+    for(let j=-2;j<=2;j++) shrub(x,y+.5,z+j*.437,1.12+.26*Math.cos(n+j),n-j);
   }
+  markFloor(n);
 }
 plate(structure,ivory,20,15.6,base(15)-.37,.47,2.2);
 plate(structure,frame,12,9,base(15),1.25,1.6);
 plate(structure,ivory,14,10,base(15)+1.25,.22,1.6);
 plate(structure,champagne,13.6,9.7,base(15)+1.19,.06,1.6);
-for(let i=0;i<24;i++) box(structure,trim,i*.45-5.2,base(15)+.61,4.53,.115,1.19,.15);
+
+markFloor(15);
 batch(structure);
+for(const ranges of stops.values()) for(let i=1;i<ranges.length;i++) ranges[i]+=ranges[i-1];
+let lastRange='';
+function clipFacade(level,inside,top){
+  const key=inside?level+'-'+partner:top;
+  if(key===lastRange) return;
+  lastRange=key;
+  const lo=inside?Math.min(level,partner||level):1;
+  const hi=inside?Math.max(level,partner):top;
+  for(const mesh of structure.children){
+    const ranges=stops.get(mesh.material);
+    mesh.geometry.setDrawRange(ranges[lo-1],ranges[hi]-ranges[lo-1]);
+    mesh.visible=mesh.geometry.drawRange.count>0;
+  }
+}
 
 const bark=mat(0xcdb599,await surface('bark'));
-const leaves=[0x536c2c,0x364f19,0x829533].map(color=>{
-  const material=mat(color);
-  material.side=T.DoubleSide;
-  return material;
-});
-function palm(x,y,z) {
-  for(let i=0;i<17;i++) {
-    const angle=i*2.4+x;
-    const frond=new T.PlaneGeometry(1,1,44,2);
-    const {position,uv}=frond.attributes;
-    for(let j=0;j<position.count;j++) {
-      const u=uv.getX(j), v=uv.getY(j)*2-1;
-      const width=Math.sin(Math.PI*u)**.6*(j%2?.37:.19);
-      const rise=(1.52+i%5*.64)*u-2.7*u*u;
-      position.setXYZ(j,(2.34-i%5*.22)*u+Math.abs(v)*width*.44,rise-width*Math.abs(v)*.72,v*width);
+// Curved feather palms. Each pinna tapers and droops independently of the rachis.
+const leaf=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
+function palm(x,y,z){
+  const points=[],colors=[],indices=[];
+  for(let i=0;i<16;i++){
+    const angle=i*2.39996+x+.14*Math.sin(i+z);
+    const crown=i/15, length=2.18-.94*crown+.19*Math.cos(i*7+x);
+    const rise=1.42+2.49*crown;
+    function vertex(u,offset,drop,tint){
+      const r=length*u;
+      points.push(r*Math.cos(angle)-offset*Math.sin(angle),
+        rise*u-2.62*u*u-drop,r*Math.sin(angle)+offset*Math.cos(angle));
+      colors.push(.17*tint,.32*tint,.047*tint);
+      return points.length/3-1;
     }
-    frond.computeVertexNormals();
-    part(podium,frond,leaves[i%3],x,y,z).rotation.y=angle;
+    const shade=.56+.32*crown+.16*Math.cos(i+x);
+    for(let j=0;j<18;j++){
+      const u=j/18;
+      const a=vertex(u,-.022,0,shade), b=vertex(u,.022,0,shade);
+      const c=vertex(u+1/18,-.022,0,shade), d=vertex(u+1/18,.022,0,shade);
+      indices.push(a,b,c,c,b,d);
+      for(const sign of [-1,1]){
+        const width=.43*Math.sin(Math.PI*(u+.022))**.57;
+        const h=.21+.06*Math.sin(j*5+sign+i);
+        const mid=vertex(u+.094,sign*width*.61,width*.13,shade*1.22);
+        const tip=vertex(u+h,sign*width,width*.69,shade*1.63);
+        const edge=vertex(u+.151,sign*width*.59,width*.17,shade);
+        indices.push(a,mid,c,mid,edge,c,mid,tip,edge);
+      }
+    }
   }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  part(podium,g,leaf,x,y,z);
 }
 plate(podium,stone,68,48,.08,.66,3);
 plate(podium,champagne,68.12,48.12,.59,.06,3);
 plate(podium,trim,68.2,48.2,-.5,.65,3);
 plate(podium,ivory,27,22,4.03,.44,2.8);
-plate(podium,light,26.9,21.9,3.95,.08,2.7);
+plate(podium,soffit,26.9,21.9,3.95,.08,2.7);
+for(const side of [-1,1]){
+  for(let j=-6;j<=6;j++){
+    const x=j*1.85;
+    box(podium,champagne,x,3.899,side*9.12,.105,.022,.105);
+    if(side<0 || j!==0) box(podium,trim,x,2.34,side*7.19,.075,3.18,.126);
+  }
+  for(let j=-4;j<=4;j++){
+    if(side<0 && j>=0 && j<=3)continue;
+    box(podium,champagne,side*11.44,3.899,j*1.87,.12,.022,.12);
+    box(podium,frame,side*9.55,2.32,j*2.04,.11,3.19,.084);
+  }
+  if(side>0)box(podium,trim,side*9.57,3.39,0,.1,.072,14.28);
+  box(podium,trim,0,3.39,side*7.22,18.92,.072,.098);
+}
 for(const side of [-1,1]) {
-  for(let j=-4;j<=4;j++) box(podium,windows[j%2?1:3],j*2.1,2.35,side*7.1,2.1,3.29,.08);
-  for(let j=-3;j<=3;j++) box(podium,windows[j%2?1:3],side*9.46,2.35,j*2.04,.09,3.29,2.04);
-  box(podium,champagne,0,.79,side*7.41,19,.085,.17);
+  for(let j=-4;j<=4;j++) if(side<0 || (j!==0 && j!==1)) box(podium,windows[(j+4+(side>0?1:0))%4],j*2.1,2.35,side*7.1,2.1,3.29,.08);
+  for(let j=-3;j<=3;j++) if(side>0 || j<0)box(podium,windows[(j+4+(side>0?1:0))%4],side*9.46,2.35,j*2.04,.09,3.29,2.04);
+  if(side<0) box(podium,champagne,0,.79,side*7.41,19,.085,.17);
+  else box(podium,glass,2.5,2.35,7.1,1.31,3.2,.042);
   box(podium,champagne,side*9.6,.79,0,.17,.085,14.3);
   for(let j=-7;j<=7;j++) {
     box(podium,trim,j*2,.86,side*23.56,.103,.248,.112);
@@ -167,13 +372,14 @@ for (let i=-6;i<=6;i++) {
   groundLight(i*1.85,.763,8.44,4.4,7.6);
   uplight(podium,i*1.85,1.41,8.33,3,3.2);
   uplight(podium,i*1.85,3.53,8.33,2.9,1.5);
-  box(podium,trim,i*1.85,2.36,8,.34,3.4,.46);
-  box(podium,light,i*1.85,2.36,8.24,.045,3.4,.03);
+
+
 }
 for (const dir of [-1,1]) {
   for(let i=-4;i<=4;i++) {
-    box(podium,trim,dir*10.5,2.36,i*1.9,.42,3.4,.33);
-    box(podium,light,dir*10.725,2.36,i*1.9,.045,3.4,.07);
+
+
+    if(dir<0 && i>=0 && i<=3)continue;
     groundLight(dir*10.8,.77,i*1.9,7.4,5);
     uplight(podium,dir*10.9,1.68,i*1.9,3.9,3.3,dir*Math.PI/2);
   }
@@ -189,39 +395,6 @@ for (const dir of [-1,1]) {
     palm(x,h+.74,z);
   }
 }
-for(let i=0;i<5;i++) {
-  const x = (i-2)*11;
-  box(podium,trim,x,.16,32,1,.38,17);
-  box(podium,ivory,x,.37,32,1.1,.09,17);
-  for(let j=0;j<5;j++) {
-    const pz=24.45+j*3.89;
-    box(podium,frame,x,.69,pz,.17,.59,.17);
-    box(podium,light,x,1,pz,.164,.15,.164);
-    groundLight(x,.436,pz,1.3,3);
-    uplight(podium,x,1,pz+.1,1.3,1.3);
-  }
-  const center = x+4.8;
-  const z = 32+Math.sin(i*7)*2;
-  shadow(podium,center,z,8.7,20,.012);
-  oval(podium,ivory,center,.25,z,2.6,1.2,7.8);
-  oval(podium,black,center,.95,z,2.45,.5,6.4);
-  oval(podium,ivory,center,1.38,z,2.5,.44,6.4);
-  for(const side of [-1,1]) {
-    box(podium,light,center+side*1.84,2.438,z-.65,.048,.063,5.42);
-    for(let k=0;k<3;k++) box(podium,light,center+side*2.5,.84,z-1.5+k*1.2,.09,.13,.41);
-  }
-  box(podium,frame,center,1.98,z-.65,3.7,1.2,6,.38);
-  box(podium,ivory,center,2.58,z-.65,4.1,.22,7,.1);
-  tube(podium,ivory,center,3.15,z-.8,.09,1.2);
-  oval(podium,ivory,center,3.75,z-.8,.3);
-  for(const side of [-1,1]) {
-    for(let j=-2;j<=2;j++) {
-      box(podium,ivory,center+side*1.86,1.98,z-.65+j*1.07,.07,1.05,.075);
-      box(podium,black,center+side*2.45,.57,z+j*1.26,.08,.22,.73);
-    }
-    box(podium,trim,center+side*2.19,1.82,z,.05,.04,6.8);
-  }
-}
 for(const dir of [-1,1]) {
   for(const [px,pz] of [[25.9,13.4],[27,-14.65],[15.7,5],[18,21.3],[8.5,21.3],[30,20.9]]) {
     const x=dir*px,z=dir*pz;
@@ -234,23 +407,66 @@ for(const dir of [-1,1]) {
 }
 batch(podium);
 for(const part of podium.children) {
-  part.castShadow=!part.material.transparent && part.material.isMeshStandardMaterial;
+  part.castShadow=!part.material.transparent && (part.material.isMeshStandardMaterial || part.material===leaf);
+  part.receiveShadow=part.castShadow;
 }
 const glow = plain(0xffdf80);
 export const band = new T.Group();
 world.add(band);
-plate(band,glow,19.62,15.12,-.22,.22,2.1);
+plate(band,glow,20.13,15.64,-.238,.125,2.4);
+// At eye level most upper balconies lie above the frustum. Truncate
+// repeated geometry as well as the merged facade, preserving shadow and
+// reflection passes that need to see beyond the visitor's field of view.
+const repeatedFloors=[...new Set([...slabParts,...sunScreens.filter(m=>m.isInstancedMesh)])];
+const matrix=new T.Matrix4(),frustum=new T.Frustum();
+const transforms=repeatedFloors.map(mesh=>mesh.instanceMatrix.array.slice());
+let firstFloor=0;
+const floorBoxes=Array.from({length:15},(_,i)=>new T.Box3(
+  new T.Vector3(-11,base(i+1)-.65,-8.5),new T.Vector3(11,base(i+1)+height,8.5)));
+function lastVisible(camera){
+  camera.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  for(let i=14;i>=0;i--)if(frustum.intersectsBox(floorBoxes[i]))return i+1;
+  return 0;
+}
+export function apartmentDetail(level,visible,inside,groundCamera){
+  const top=groundCamera?lastVisible(groundCamera):15;
+  clipFacade(level,inside,top);
+  // Slabs conceal the rest of the stack. Keep one neighbour above and
+  // below, including both levels of a duplex. Retain the full bound.
+  const start=inside?Math.max(0,Math.min(level,partner||level)-2):0;
+  const end=inside?Math.min(14,Math.max(level,partner)+1):Math.min(14,top);
+  for(let i=0;i<repeatedFloors.length;i++){
+    const mesh=repeatedFloors[i];
+    if(!mesh.boundingSphere)mesh.computeBoundingSphere();
+    if(firstFloor!==start){
+      mesh.instanceMatrix.array.set(transforms[i].subarray(start*16));
+      mesh.instanceMatrix.needsUpdate=true;
+    }
+    mesh.count=end-start;
+  }
+  firstFloor=start;
+  flat.visible=visible;
+  for(let i=0;i<skins.length;i++) skins[i].visible=i<top && !inside && ((i!==level-1 && i!==partner-1) || !visible);
+}
 export function setFloor(level) {
   skins.forEach((skin,i)=>skin.visible = i+1 !== level);
-  flat.position.y = band.position.y = base(level);
+  flat.position.y=base(level);
+  slabMatrix(level).decompose(band.position,band.quaternion,band.scale);
   focusLight(level,false);
 }
 export function focusLight(level,outdoor) {
-  const width=outdoor?38:12;
+  for(const mesh of sunScreens) mesh.castShadow=outdoor;
+  sun.shadow.radius=outdoor?2.6:1.25;
+  sun.shadow.intensity=outdoor?.86:1;
+  const width=outdoor?42:12;
   Object.assign(sun.shadow.camera,{left:-width,right:width,bottom:-width,top:width,far:outdoor?140:55});
   sun.shadow.camera.updateProjectionMatrix();
   sun.target.position.set(0,outdoor?0:base(level),0);
-  if(outdoor) sun.position.set(33,50,41);
+  if(sunset.value){
+    const scale=outdoor?78:23;
+    sun.position.set(.18*scale,sun.target.position.y+.105*scale,-scale);
+  }else if(outdoor) sun.position.set(-38,54,29);
   else sun.position.set(10,base(level)+7,20);
   sun.shadow.needsUpdate = true;
 }

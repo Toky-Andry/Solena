@@ -1,0 +1,110 @@
+import {switchLightmaps} from './lighting.js';
+import * as T from 'three';
+import {world,night,sunset,ambient,sun,flat,base,canvasMap,part,batch} from './model.js';
+import {estate} from './estate.js';
+import {gardens} from './garden.js';
+
+// A single static light pass per area, without individual WebGL point lights.
+const radial=canvasMap(128,(ctx,s)=>{
+  const g=ctx.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);
+  for(const [d,c] of [[0,'#fff9c9'],[.1,'#ffe49abb'],[.32,'#ffb25367'],[.65,'#ff9a2522'],[1,'#f87d1600']])
+    g.addColorStop(d,c);
+  ctx.fillStyle=g;
+  ctx.fillRect(0,0,s,s);
+});
+const makeGlow=(opacity)=>new T.MeshBasicMaterial({map:radial,opacity,blending:T.AdditiveBlending,
+  transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true});
+const beam=makeGlow(.61),wash=makeGlow(.43);
+function pool(group,x,y,z,w,h,ground=false,angle=0){
+  const plane=part(group,new T.PlaneGeometry(w,h),ground?wash:beam,x,y,z);
+  if(ground) plane.rotation.x=-Math.PI/2;
+  else plane.rotation.y=angle;
+}
+const path=new T.Group(),balconies=new T.Group();
+const aura=makeGlow(.25);
+const exterior=new T.Group();
+export function showFacadeGlow(outside){
+  exterior.visible=outside && night.value===1;
+}
+for(const sign of [-1,1]){
+  for(let j=-4;j<=4;j++){
+    const x=sign*23.16,z=j*4;
+    pool(path,x,.805,z,3.65,3.65,true);
+    pool(path,x,1.41,z,.97,.97);
+    pool(path,x,1.41,z,.97,.97,false,Math.PI/2);
+  }
+  for(const x of [-21.5,21.5]){
+    for(const z of [10,18]) pool(path,x,.799,z*sign,4.6,3.6,true);
+  }
+  for(let j=-7;j<=7;j++) pool(path,j*2,.77,23.56*sign,2.2,2.4,true);
+  for(let n=1;n<=14;n++){
+    const y=base(n);
+    for(const x of [-5.9,-1.7,2.2,6.5]){
+      if(Math.sin(x*17+n*21)<-.27) continue;
+      part(exterior,new T.PlaneGeometry(6.7,5.6),aura,x,y+1.53,sign*7.41);
+    }
+    for(const z of [-3,2]){
+      if(Math.cos(z*7+n*13)<-.31) continue;
+      part(exterior,new T.PlaneGeometry(6.5,5.6),aura,sign*9.68,y+1.4,z).rotation.y=Math.PI/2;
+    }
+    for(let j=-3;j<=3;j++){
+      pool(balconies,j*2.44,y+.026,6.12*sign,3.6,2.54,true);
+      pool(balconies,j*2.44,y+2.89,6.12*sign,1.47,.37);
+    }
+    for(let j=-2;j<=2;j++){
+      pool(balconies,sign*8.58,y+.026,j*2.12,2.7,3.32,true);
+      pool(balconies,sign*7.8,y+1.52,j*2.12,.9,3.32,false,Math.PI/2);
+    }
+  }
+}
+batch(path);
+batch(exterior);
+world.add(exterior);
+batch(balconies);
+gardens.add(path);
+world.add(balconies);
+const stars=[];
+let seed=21;
+function random(){seed=seed*16807%2147483647;return seed/2147483647;}
+for(let i=0;i<2300;i++){
+  const a=random()*2*Math.PI,y=.32+random()*.67,r=Math.sqrt(1-y*y);
+  stars.push(350*r*Math.cos(a),350*y,350*r*Math.sin(a));
+}
+const skyPoints=new T.BufferGeometry();
+skyPoints.setAttribute('position',new T.Float32BufferAttribute(stars,3));
+const sky=new T.Points(skyPoints,new T.PointsMaterial({color:0xabc5f0,size:1.25,sizeAttenuation:false,
+  transparent:true,opacity:.66,depthWrite:false}));
+world.add(sky);
+const original=new Map();
+estate.traverse(m=>{
+  if(m.material?.isMeshBasicMaterial && m.material.alphaTest>0)
+    original.set(m.material,m.material.color.clone());
+});
+export function setNight(enabled,golden=false){
+  sunset.value=golden?1:0;
+  night.value=enabled?1:0;
+  switchLightmaps(enabled);
+  sky.visible=path.visible=balconies.visible=enabled;
+  sun.color.setHex(enabled?0x91b8fc:0xffe3bd);
+  sun.intensity=enabled?.29:2.25;
+  ambient.color.setHex(enabled?0x819fdc:0xfff5ed);
+  ambient.groundColor.setHex(enabled?0x716660:0xf6d4bb);
+  ambient.intensity=enabled?.42:1.33;
+  for(const [m,color] of original) m.color.copy(color).multiplyScalar(enabled?.064:1);
+  if(golden){
+    sun.color.setHex(0xffac60);
+    sun.intensity=3.1;
+    ambient.color.setHex(0xffdbc9);
+    ambient.groundColor.setHex(0xffbf90);
+    ambient.intensity=.86;
+    for(const [m,color] of original) m.color.copy(color).multiplyScalar(.58);
+    balconies.visible=true;
+  }
+  flat.traverse(obj=>{
+    if(obj.isSprite){
+      obj.userData.daylight??=obj.material.opacity;
+      obj.material.opacity=obj.userData.daylight*(enabled?1.65:1);
+    }
+  });
+}
+setNight(false);

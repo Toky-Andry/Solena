@@ -1,6 +1,6 @@
 // Box-projected reflection probes, captured from the five furnished rooms.
 // The ray hits the room boundary before we project it into the capture.
-const reflectionShader=`
+export const reflectionShader=`
 uniform sampler2D probes;
 varying vec3 localPoint;
 vec3 sampleRoom(vec3 p,vec3 ray,float blur) {
@@ -41,14 +41,14 @@ vec3 sampleRoom(vec3 p,vec3 ray,float blur) {
 `;
 
 export function addReflections(shader,texture,mode) {
-  shader.uniforms.probes={value:texture};
+  shader.uniforms.probes=texture;
   shader.vertexShader='varying vec3 localPoint;\n'+shader.vertexShader.replace(
     '#include <begin_vertex>','#include <begin_vertex>\nlocalPoint=position;'
   );
   const reflection=mode==='screen' ? `
     vec3 ray=reflect(normalize(vViewPosition*-1.),normal);
     vec3 image=sampleRoom(localPoint,inverseTransformDirection(ray,viewMatrix),1.2);
-    outgoingLight=outgoingLight*.42+image*vec3(.055,.082,.13);
+    outgoingLight=outgoingLight*.42+image*vec3(.031,.042,.062);
   ` : `
     vec3 ray=reflect(-normalize(vViewPosition),normal);
     float grazing=pow(1.-abs(dot(normal,normalize(vViewPosition))),4.);

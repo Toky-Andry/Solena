@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {microfinish} from './microfinish.js';
 import {surface} from './model.js';
 
 // Poly Haven CC0 models retain their original diffuse, normal and material maps.
@@ -14,14 +15,30 @@ export function model(name) {
   return cache.get(name);
 }
 
+const finishes=new Map();
+function finishMap(key){
+  if(!finishes.has(key)) finishes.set(key,surface(key));
+  return finishes.get(key);
+}
 export async function finish(name,color,repeatX,repeatY,roughness=1) {
-  const [map,normalMap,roughnessMap]=await Promise.all(['','normal','rough'].map(suffix=>surface(name+suffix)));
+  const images=await Promise.all(['','normal','rough'].map(suffix=>finishMap(name+suffix)));
+  const [map,normalMap,roughnessMap]=images.map(texture=>texture.clone());
   for(const texture of [map,normalMap,roughnessMap]) {
     texture.repeat.set(repeatX,repeatY);
     texture.wrapS=texture.wrapT=T.RepeatWrapping;
   }
   normalMap.colorSpace=roughnessMap.colorSpace=T.NoColorSpace;
-  return new T.MeshStandardMaterial({map,color,normalMap,roughnessMap,roughness});
+  const material=new T.MeshStandardMaterial({map,color,normalMap,roughnessMap,roughness});
+  material.userData.finish=name;
+  material.customProgramCacheKey=()=>name;
+  material.onBeforeCompile=shader=>microfinish(shader,material);
+  const strength={deck:.73,pavers:.8,grass:.84,flax:.49}[name];
+  if(strength){
+    // Packed ARM uses red for occlusion and green for roughness, UV0 for both.
+    material.aoMap=roughnessMap;
+    material.aoMapIntensity=strength;
+  }
+  return material;
 }
 
 // Flatten the glTF transforms so imported furniture is included in the same

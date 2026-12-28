@@ -1,6 +1,6 @@
 # Soléna Résidences
 
-Visite immobilière en 3D réalisée avec Three.js. Choisissez parmi 14 étages pour visiter l’appartement témoin ou explorez les jardins, le bassin et la pergola.
+La V3 utilise Next.js, React et TypeScript. Three.js affiche la résidence en temps réel et GSAP synchronise la caméra avec les baies coulissantes. Choisissez parmi 14 étages pour visiter l’appartement témoin ou explorez les jardins, le bassin et la pergola.
 
 ## Essayer la visite
 
@@ -8,12 +8,148 @@ Téléchargez [Solena.html](./Solena.html) avec le bouton **Download raw file** 
 
 Faites glisser la souris pour regarder autour de vous. Cliquez sur le sol pour avancer ou utilisez les flèches, ZQSD ou WASD. Sur mobile, maintenez la flèche à l’écran pour marcher.
 
+Les boutons **Jour**, **Crépuscule** et **Nuit** restent disponibles dans la tour et pendant la visite, y compris dans les jardins. Sur mobile, touchez le soleil ou la lune. Le changement conserve la position et l’étage. La scène démarre de jour après un rechargement.
+
+Le mode nuit utilise une lumière ambiante froide, un ciel étoilé, des vitrages aux intensités variables et des halos regroupés par zone dans `evening.js`. Les surfaces fixes de l’étage type basculent entre deux cartes Cycles de 2 048 × 2 048 pixels. Le calcul nocturne de Blender utilise un ciel froid, les neuf sources de l’étage et cinq panneaux lumineux supplémentaires. Les vitres, écrans et surfaces polies utilisent cinq captures par ambiance. Les reflets restent approximatifs pour le mobilier propre à chaque étage. Le mobilier des niveaux 10 à 14 et les marches disposent en plus de leurs propres cartes Cycles. Le jardin est écarté du rendu lorsque la projection de ses limites tient dans la dalle sous la caméra.
+
 ## Développement
 
-Depuis la racine du dépôt, installez les dépendances avec `npm ci`. Lancez un serveur local avec `python -m http.server 5178 --bind 127.0.0.1` puis ouvrez [la version de développement](http://127.0.0.1:5178/).
+La V3 a été testée avec Node.js 24 et npm. Depuis la racine du dépôt, lancez ces commandes.
 
-Après une modification, exécutez `node build.cjs` pour régénérer le fichier autonome. Les textures d’éclairage et de réflexion sont précalculées dans `assets/indirect.webp` et `assets/probes.webp`.
+```sh
+npm ci
+npm run dev -- --hostname 127.0.0.1 --port 3014
+```
+
+Ouvrez [Soléna en local](http://127.0.0.1:3014/). Si le port est occupé par une autre instance, arrêtez-la ou choisissez un autre port.
+
+| Commande | Rôle |
+| --- | --- |
+| `npm run typecheck` | Vérifier le code TypeScript |
+| `npm run build` | Compiler le site Next.js |
+| `npm run start -- --hostname 127.0.0.1 --port 3014` | Servir la compilation de production |
+| `npm run offline` | Reconstruire Solena.html avec toutes ses ressources |
+
+L’interface dans `app/Visit.tsx` est partagée entre Next.js et l’export hors connexion. Le moteur JavaScript dans `app.js` se charge dans le navigateur après le montage du composant. Le mobilier paramétrique dans `furniture.ts` utilise TypeScript.
+
+Le démarrage en développement et la compilation copient les modèles et textures de `assets/` vers `public/assets/`. Si vous changez un fichier pendant le développement, exécutez `node sync-assets.cjs` puis rechargez la page. Les textures d’éclairage et de réflexion sont précalculées dans `assets/indirect.webp` et `assets/probes.webp`.
+
+Pour régénérer le profil des balcons et les coussins du canapé, lancez `blender -b --factory-startup --python balcony.py` depuis la racine avec Blender 4.5. Une modification de la géométrie intérieure peut nécessiter de recalculer les textures d’éclairage avant de reconstruire le fichier autonome.
+
+## Chambres par étage
+
+Le sélecteur affiche le nom de l’ambiance de la suite. Les niveaux 1 à 3 sont des studios avec coin nuit ouvert, les niveaux 4 à 9 des logements familiaux. Les deux duplex occupent les paires 10–11 et 12–13. Le niveau 14 accueille un penthouse avec salle de réception. Les surfaces affichées sont des estimations de la maquette. Les variantes dans `plans.js` partagent une structure de base et modifient les cloisons, les zones meublées, les obstacles et les destinations. Chaque duplex a un escalier. Sélectionnez Escalier ou Palier puis le bouton de montée ou descente, ou avancez face aux marches. Ces aménagements sont propres à la visite WebGL, le fichier Blender conserve l’étage type. `interiors.js` modifie les têtes de lit, le linge de lit, les luminaires et les tableaux. La chambre secondaire utilise une autre palette de la même collection. Les surfaces conservées réutilisent deux cartes de lumière indirecte calculées avec Cycles (40 échantillons de jour, 20 de nuit et jusqu’à six rebonds diffus), ainsi que les reflets précalculés au dixième étage. Les variantes de décoration sont appliquées dans le navigateur.
+
+## Domaine des Collines
+
+Le relief proche, la route et les places de stationnement sont modélisés dans `estate.js`. Le fond montagneux utilise [Alps Field](https://polyhaven.com/a/alps_field). La forêt lointaine combine trois vues de [Tree Small 02](https://polyhaven.com/a/tree_small_02) calculées dans Blender et répétées à différentes échelles. Ces deux ressources Poly Haven sont sous licence CC0. Le nombre de vues affichées varie avec l’altitude. Les plantations proches sont regroupées par zone pour écarter celles hors champ.
+
+Dans le jardin, vingt arbres en volume utilisent des troncs et des branches simplifiés à partir de Tree Small 02 et un feuillage géométrique réparti selon le modèle original. Pour régénérer `assets/canopy.glb`, placez les fichiers source 1K `tree_small_02.gltf` et `tree_small_02.bin` dans `.tools/raw/` et lancez `node architecture/tree.mjs`. Les trois niveaux de détail utilisent 7 300, 3 100 et 1 160 feuilles. De près, chaque feuille est pliée le long de sa nervure et utilise les textures du modèle source. Les arbres partagent leurs maillages par instanciation.
+
+Pour régénérer les cartes de texture, placez les images JPG Poly Haven 1K de Tree Small 02, Stone Pavers, Leafy Grass, Wood Floor Deck et Rough Linen dans `.tools/raw/` puis lancez `node architecture/foliage-maps.cjs` avec Sharp installé dans `.tools`. Les fichiers `*rough.webp` de ces quatre surfaces regroupent désormais l’occlusion ambiante dans le canal rouge et la rugosité dans le vert.
+
+Les textures de couleur et de normales du [lin](https://polyhaven.com/a/rough_linen), des [pavés](https://polyhaven.com/a/stone_pavers) et du [bois de terrasse](https://polyhaven.com/a/wood_floor_deck) proviennent de Poly Haven en 2K, sous licence CC0.
+
+Les palmes sont construites foliole par foliole. Le navigateur réutilise la carte des ombres pendant les déplacements et la recalcule quand la zone éclairée change. Dans chaque massif, le moteur conserve le maillage original à moins de quatre mètres et utilise deux niveaux simplifiés au-delà de quatre et douze mètres. Ces ajustements de rendu concernent le navigateur et la version hors connexion.
 
 ## Crédits
 
-Les modèles glTF et une partie des textures proviennent de [Poly Haven](https://polyhaven.com/license) sous licence CC0. Les noms des fichiers GLB reprennent les identifiants des modèles. Le moteur [Three.js](https://threejs.org/) est distribué sous [licence MIT](./THREE-LICENSE.txt).
+La simplification utilise meshoptimizer inclus dans Three.js, sous [licence MIT](./MESHOPT-LICENSE.txt).
+
+Certains modèles glTF et une partie des textures proviennent de [Poly Haven](https://polyhaven.com/license) sous licence CC0. Les nouveaux modèles sont le [fauteuil](https://polyhaven.com/a/mid_century_lounge_chair), la [table d’appoint](https://polyhaven.com/a/side_table_01), les [suspensions](https://polyhaven.com/a/modern_ceiling_lamp_01), le [canapé](https://polyhaven.com/a/sofa_03) et la [plante en pot](https://polyhaven.com/a/potted_plant_02). Les textures ont été compressées et le gravier de la plante a été remplacé par une surface simple. Le moteur [Three.js](https://threejs.org/) est distribué sous [licence MIT](./THREE-LICENSE.txt).
+
+## Du jardin au penthouse
+
+Choisissez « Explorer les jardins », puis « Hall » et « Ascenseurs ». Les deux cabines desservent le rez-de-jardin et les quatorze étages. Sur le palier, cliquez sur la porte ou sur « Entrer dans le logement ». Le bouton « Palier » permet de repartir depuis un appartement. Vous pouvez aussi rejoindre les portes à pied. Les commandes de l’ascenseur sont accessibles en cliquant sur une cabine.
+
+La galerie ouest du hall mène aux deux cabines. Leur gaine est visible sur le côté de la tour. Le hall et le palier partagent les coordonnées de `lift-layout.js`. Le palier reste une scène 3D distincte, raccordée aux cabines portes fermées. À l’ouverture de la porte, deux caméras alignées montrent le salon à travers le seuil. Dans le salon, approchez-vous de la porte derrière le canapé pour revenir au palier. Ces ajouts sont modélisés dans Three.js. Le fichier Blender d’origine reste inchangé.
+
+Testez les deux cabines, le retour au jardin et les accès directs en lançant `node architecture/circulation.cjs` après l’export hors ligne ou en ajoutant l’adresse du serveur local en argument.
+
+Pour suivre les transitions en mouvement, utilisez `node architecture/transitions.cjs`. Le test relève la cadence et vérifie que le canevas reste opaque. `node architecture/flights.mjs` vérifie les trajectoires aller-retour indépendamment du navigateur.
+
+## Jardins et éclairage
+
+La compétence locale [solena-render](.agents/skills/solena-render/SKILL.md) réunit les fichiers à modifier, les commandes de rendu et les tests. Le calcul Cycles `--accent` éclaire indirectement les plafonds et les boiseries. La composition ajoute cette passe aux deux cartes de l’appartement type avant export. Le fichier Blender source et les bandes de mobilier particulières aux duplex et au penthouse restent indépendants de cette passe.
+
+`microfinish.js` crée trois petites textures de relief répétables pour le bois, la pierre et le lin. Leur intensité diminue avec la distance. La variation des massifs et la forme des arbres dépendent de leur position pour conserver les mêmes silhouettes après rechargement.
+
+Chaque espèce est répartie par niveau de détail selon la distance à la caméra. Les instances hors champ sont écartées individuellement et seuls les groupes modifiés sont renvoyés au GPU. Le bassin dispose de sa propre sélection de plantes pour les reflets. Les feuilles réagissent au vent et leur éclairage varie selon la hauteur au-dessus du sol. Depuis le jardin, la caméra limite les étages affichés en tenant compte des ombres et des reflets.
+
+Les bassins et les portes métalliques partagent une capture planaire de 320 × 192 pixels, recalculée selon la position du visiteur. Elle reste fixe lorsque seule la direction du regard change. Les faisceaux sous les luminaires du hall, des paliers et des pergolas utilisent huit échantillons dans un volume local. `optics.js` extrait les hautes lumières à un cinquième de la résolution sur chaque axe, puis combine le halo, la correction des couleurs et le vignettage.
+
+## Déplacements et détails de rendu
+
+Un clic sur un étage lance la visite depuis l’angle actuel. À l’arrière, visez la fenêtre de la pièce souhaitée ou utilisez les trois accès directs du sélecteur. Les boutons + et − permettent de changer la sélection sans entrer. Sur mobile, maintenez la flèche pour avancer ou glissez depuis son centre pour vous déplacer dans une autre direction. Un clic près du bord d’un meuble cherche un point libre en revenant vers la caméra sur 1,30 m au maximum. Les murs, les meubles et les jardinières conservent leurs collisions. Dans les duplex, vous pouvez sélectionner les marches depuis la zone de l’escalier ou utiliser la commande de changement de niveau.
+
+Après le calcul des UV d’éclairage, `geometry.js` regroupe les sommets aux attributs identiques. La façade utilise des plages de triangles par étage quand les dalles masquent les autres niveaux. Le rendu WebGL désactive le multisampling pour réduire le coût à chaque image, au prix de contours plus crénelés sur les détails fins. Les bacs, les feuilles retombantes et le plaid sont modélisés dans le navigateur. Les cartes Cycles restent celles du bâti et du mobilier principal.
+
+## Tour de la résidence et crépuscule
+
+Faites glisser la vue extérieure pour tourner autour de la tour et changer de hauteur. La molette rapproche ou éloigne la caméra. Les flèches gauche et droite changent l’angle de 22,5°. Le bouton Vue 360° lance ou suspend la rotation automatique. La trajectoire vers un logement part du point de vue actuel. Depuis un pignon opaque, la caméra contourne l’angle pour passer par une baie vitrée.
+
+Le mode Crépuscule utilise le calcul diffus de jour avec une correction chaude, un soleil rasant et des ombres directionnelles. Les vitrages des appartements utilisent une caméra de réflexion décentrée lorsque la baie est visible depuis la pièce. La capture de 800 × 160 pixels est réutilisée tant que la position de l’observateur et l’ambiance restent stables. Les vitrages éloignés et les transitions utilisent les captures précalculées. Les voilages et les rideaux se déforment sous le vent, sauf si la réduction des animations est activée.
+
+Les modèles [Dining Chair 02](https://polyhaven.com/a/dining_chair_02) et [Gallinera Chair](https://polyhaven.com/a/gallinera_chair) de Poly Haven sont utilisés sous licence CC0. Les chaises sont instanciées par pièce et utilisent des ombres de contact. Elles restent séparées des cartes de lumière des meubles fixes.
+
+Pour tester la rotation puis la visite au crépuscule, lancez `node architecture/benchmark.cjs --orbit --walk --sunset --suites --floor=14`.
+
+## Matériaux et vent
+
+Les textures de couleur, de normales et de rugosité du [marbre](https://polyhaven.com/a/marble_01) et du [placage de noyer américain](https://polyhaven.com/a/american_walnut_veneer) proviennent de Poly Haven sous licence CC0. Les trois cartes de chaque matériau sont compressées en WebP 2K. Les plans de travail et le sol du séjour partagent le marbre. Le parquet, les rangements et le mobilier utilisent le noyer.
+
+Les arbres proches et la forêt utilisent un vent commun dans `wind.js`. Les branches fléchissent davantage en hauteur. Le feuillage frémit plus vite. Le mouvement s’arrête avec le réglage système de réduction des animations. Les ombres des arbres restent précalculées pour limiter le coût par image.
+
+## Architecture Blender et éclairage
+
+Le [fichier Blender](architecture/Solena.blend) inclut la tour, le hall, les jardins, le mobilier et six caméras. Ouvrez la scène **Résidence** pour le rendu Cycles. La scène **Étage type • édition** donne accès aux objets de l’appartement à l’échelle métrique. La tour utilise des collections liées. Seul le dixième étage affiche son mobilier dans la vue de travail pour alléger la scène.
+
+Le site charge les éléments Blender dans `assets/architecture.glb`, `assets/facade.glb` et `assets/portico.glb`. Il conserve le changement d’étage, les baies animées, les meubles et les jardins interactifs dans Three.js. Pour le web, Cycles calcule une carte de lumière diffuse sur les triangles de la visite. Embree complète cette carte avec deux rebonds diffus, les sources d’appoint et les ombres de contact. Le navigateur réutilise la texture composée et cinq captures de réflexion par ambiance. Le soleil reste dynamique. La résolution peut baisser pendant un déplacement lent à afficher, puis revient à sa valeur initiale à l’arrêt. Il n’est pas nécessaire d’installer Blender pour visiter le site.
+
+### Régénérer le modèle et les textures
+
+La géométrie paramétrique est définie dans `architecture/residence.py`. Une modification manuelle du fichier Blender n’est pas répercutée automatiquement dans le navigateur. Les commandes suivantes reconstruisent les fichiers générés, y compris le fichier Blender. Conservez séparément vos modifications manuelles avant de les lancer.
+
+Depuis la racine, avec Blender 4.5, Chrome et les dépendances du projet installées, préparez les outils de calcul.
+
+```sh
+npm install --prefix .tools playwright@1.66.1 sharp@0.35.6
+python -m pip install --target .tools/bake numpy scipy embreex
+```
+
+Lancez ensuite ces étapes dans l’ordre. La première exporte les murs et leurs limites de déplacement à partir des mêmes dimensions.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python architecture/residence.py
+node architecture/export.cjs
+python architecture/bake.py
+node architecture/furniture.cjs
+node architecture/furniture.cjs --garden
+blender -b --factory-startup --python-exit-code 1 --python architecture/residence.py -- assemble
+blender -b architecture/Solena.blend --python-exit-code 1 --python architecture/cycles.py
+blender -b architecture/Solena.blend --python-exit-code 1 --python architecture/cycles.py -- --accent
+python architecture/compose.py --accent
+node architecture/lightmap.cjs
+blender -b architecture/Solena.blend --python-exit-code 1 --python architecture/cycles.py -- --night
+python architecture/compose.py --night --accent
+node architecture/lightmap.cjs --night
+node architecture/export.cjs --plans
+for floor in 10 11 12 13 14; do
+  blender -b architecture/Solena.blend --python-exit-code 1 --python architecture/cycles.py -- --floor "$floor"
+  blender -b architecture/Solena.blend --python-exit-code 1 --python architecture/cycles.py -- --floor "$floor" --night
+done
+python architecture/packplans.py
+node architecture/lightmap.cjs --plans
+node architecture/probes.cjs
+node architecture/probes.cjs --night
+npm run offline
+npm run build
+```
+
+Pour les duplex et le penthouse, Blender calcule le mobilier propre à chaque niveau avec une enveloppe simplifiée des murs et des dalles. Le modèle des escaliers est rattaché au niveau inférieur. Les bandes de chaque niveau sont regroupées dans `suitesday.webp` et `suitesnight.webp`. Les surfaces fixes conservent les cartes de l’étage type. Les cartes de réflexion restent communes. Pour mesurer les deux pièces spécifiques, le salon, la terrasse et le jardin, utilisez `node architecture/benchmark.cjs --walk --suites --floor=14`.
+
+Testez le parcours des quatorze étages et les quatre changements de niveau avec `node architecture/visit-plans.cjs` après l’export hors connexion. Le test de performance utilise le 6e étage par défaut et accepte par exemple `--floor=14`. Utilisez `--night` pour la nuit, et `--living` pour limiter le parcours à la terrasse et au salon.
+
+Pour comparer la terrasse, l’allée, la pergola et le bassin, lancez `node architecture/benchmark.cjs --gpu --walk --landscape --floor=6 Solena.html`. L’option `--gpu` compte les appels WebGL et les triangles soumis par image, y compris les passes de réflexion. La cadence mesure les intervalles entre images du navigateur. Ces compteurs ne mesurent pas directement le temps d’exécution du GPU.
+
+Pour mesurer la rotation dans le salon et les jardins, exécutez `node architecture/benchmark.cjs Solena.html`. Ce test Chrome chronomètre 120 intervalles après 15 images de chauffe, à 960 × 600 pixels sans résolution adaptative. Vous pouvez passer plusieurs fichiers HTML en arguments pour comparer les versions sur la même machine. Ajoutez `--walk` pour mesurer la marche avec la résolution adaptative. L’option `--all` inclut les neuf destinations. Le rapport indique la largeur finale du rendu et le 90e centile des intervalles entre images. Une commande de test sur le serveur local est `node architecture/benchmark.cjs --walk --all http://127.0.0.1:3014/`.
