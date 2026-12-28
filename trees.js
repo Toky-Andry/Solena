@@ -41,11 +41,12 @@ sparse.setAttribute('color',full.attributes.color);
 sparse.setAttribute('normal',full.attributes.normal);
 sparse.setIndex(new T.BufferAttribute(full.index.array.slice(0,count*12),1));
 const crowns=[];
-export function treeDetail(camera){
-  for(const [tree,leaves] of crowns){
+export function treeDetail(camera,fast){
+  for(const [tree,leaves,branches] of crowns){
     const d=camera.position.distanceTo(tree.position);
-    if(d<14) leaves.geometry=full;
-    if(d>17) leaves.geometry=sparse;
+    if(d<(fast?8:14)) leaves.geometry=full;
+    if(d>(fast?11:17)) leaves.geometry=sparse;
+    branches.visible=d<(fast?20:32);
   }
 }
 export function grove(group,sites){
@@ -56,7 +57,7 @@ export function grove(group,sites){
     tree.rotation.y=x*1.33+z;
     const size=1.18+.21*Math.sin(x+z);
     tree.scale.set(size,1.19+.19*Math.cos(z),size);
-    crowns.push([tree,tree.getObjectByName('foliage')]);
+    crowns.push([tree,tree.getObjectByName('foliage'),tree.getObjectByName('branches')]);
     garden.add(tree);
     shadow(group,x,z,4.9,4.8,.78);
   }

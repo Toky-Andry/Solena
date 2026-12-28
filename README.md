@@ -60,9 +60,17 @@ Certains modèles glTF et une partie des textures proviennent de [Poly Haven](ht
 
 Choisissez « Explorer les jardins », puis « Hall » et « Ascenseurs ». Les deux cabines desservent le rez-de-jardin et les quatorze étages. Sur le palier, cliquez sur la porte ou sur « Entrer dans le logement ». Le bouton « Palier » permet de repartir depuis un appartement. Vous pouvez aussi rejoindre les portes à pied. Les commandes de l’ascenseur sont accessibles en cliquant sur une cabine.
 
-Le hall est placé sous la tour dans le jardin. Le palier est une scène 3D modulaire séparée, raccordée aux cabines portes fermées. Un court fondu au seuil du logement préserve la disposition des pièces. Le fichier Blender d’origine reste inchangé.
+La galerie ouest du hall mène aux deux cabines. Leur gaine est visible sur le côté de la tour. Le hall et le palier partagent les coordonnées de `lift-layout.js`. Le palier reste une scène 3D distincte, raccordée aux cabines portes fermées. À l’ouverture de la porte, deux caméras alignées montrent le salon à travers le seuil. Dans le salon, approchez-vous de la porte derrière le canapé pour revenir au palier. Ces ajouts sont modélisés dans Three.js. Le fichier Blender d’origine reste inchangé.
 
 Testez les deux cabines, le retour au jardin et les accès directs en lançant `node architecture/circulation.cjs` après l’export hors ligne ou en ajoutant l’adresse du serveur local en argument.
+
+Pour suivre les transitions en mouvement, utilisez `node architecture/transitions.cjs`. Le test relève la cadence et vérifie que le canevas reste opaque. `node architecture/flights.mjs` vérifie les trajectoires aller-retour indépendamment du navigateur.
+
+## Jardins et éclairage
+
+Les plantes proches conservent leur géométrie détaillée. Les massifs éloignés utilisent des maillages simplifiés. Les feuilles réagissent au vent et leur éclairage varie selon la hauteur au-dessus du sol. Depuis le jardin, la caméra limite les étages affichés en tenant compte des ombres et des reflets.
+
+Les bassins et les portes métalliques partagent une capture planaire de 320 × 192 pixels, recalculée selon la position du visiteur. Elle reste fixe lorsque seule la direction du regard change. Les faisceaux sous les luminaires du hall, des paliers et des pergolas utilisent huit échantillons dans un volume local. `optics.js` extrait les hautes lumières à un cinquième de la résolution sur chaque axe, puis combine le halo, la correction des couleurs et le vignettage.
 
 ## Déplacements et détails de rendu
 
@@ -72,7 +80,7 @@ Après le calcul des UV d’éclairage, `geometry.js` regroupe les sommets aux a
 
 ## Tour de la résidence et crépuscule
 
-Faites glisser la vue extérieure pour tourner autour de la tour et changer de hauteur. La molette rapproche ou éloigne la caméra. Les flèches gauche et droite changent l’angle de 22,5°. Le bouton Vue 360° lance ou suspend la rotation automatique. La trajectoire vers un logement part du point de vue actuel. Les murs latéraux opaques utilisent un bref fondu au franchissement.
+Faites glisser la vue extérieure pour tourner autour de la tour et changer de hauteur. La molette rapproche ou éloigne la caméra. Les flèches gauche et droite changent l’angle de 22,5°. Le bouton Vue 360° lance ou suspend la rotation automatique. La trajectoire vers un logement part du point de vue actuel. Depuis un pignon opaque, la caméra contourne l’angle pour passer par une baie vitrée.
 
 Le mode Crépuscule utilise le calcul diffus de jour avec une correction chaude, un soleil rasant et des ombres directionnelles. Les vitrages des appartements utilisent une caméra de réflexion décentrée lorsque la baie est visible depuis la pièce. La capture de 800 × 160 pixels est réutilisée tant que la position de l’observateur et l’ambiance restent stables. Les vitrages éloignés et les transitions utilisent les captures précalculées. Les voilages et les rideaux se déforment sous le vent, sauf si la réduction des animations est activée.
 

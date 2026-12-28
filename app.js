@@ -6,9 +6,12 @@ import {band,apartmentDetail,setFloor,focusLight,podium} from './tower.js';
 import {gardenStart,walkable,location,destinations,pathTo,landingPoint} from './paths.js';
 
 import {pickRoom,flyThrough} from './facade-flight.js';
-import {lobby,landing,lobbyVisible,hallHeight,frontDoors,liftX,liftDoors,setLanding,suiteDoor,transit,onLanding,corridor} from './circulation.js';
+import {lobby,landing,lobbyVisible,hallHeight,frontDoors,liftDoors,setLanding,suiteDoor,transit,onLanding,corridor} from './circulation.js';
+import {liftX,bankX,bankZ,depth,toBuilding,toLanding} from './lift-layout.js';
 import {seconds} from './fountain.js';
 import {gsap} from 'gsap';
+import {optics} from './optics.js';
+import {localMirrors} from './local-mirrors.js';
 import {planarWindows} from './glazing.js';
 import {glass,opening} from './entrance.js';
 
@@ -39,6 +42,8 @@ if(!context) {
   throw Error('WebGL 2 indisponible');
 }
 const renderer=new THREE.WebGLRenderer({canvas,context,antialias:false});
+const effects=optics(renderer);
+const mirrors=localMirrors(renderer);
 const reflection=planarWindows(renderer,world,glass);
 renderer.localClippingEnabled=true;
 renderer.shadowMap.enabled=true;
@@ -181,7 +186,9 @@ function animatePool(now) {
     // and projected DOM labels until the next interaction.
     poolFrame=now;
     seconds.value=now*.001;
+    effects.begin();
     renderer.render(world,camera);
+    effects.end();
   }
   schedulePool();
 }
@@ -236,12 +243,19 @@ function draw() {
   resolution(poolFrame);
   if(!reduced.matches) seconds.value=poolFrame*.001;
   const w=innerWidth,h=innerHeight;
+  effects.begin();
+  if(upstairs){
+    setCamera(pose,w,h);
+    mirrors.update(camera,corridor,true,flight || drag || keys.size);
+  }
   if(!upstairs || portal){
-    const view=portal?intoHome(pose):pose;
+    const view=portal?toBuilding(pose):pose;
+    camera.near=portal?Math.max(.045,depth-pose.z+.04):.045;
     setCamera(view,w,h);
     renderWorld(view,w/h);
   }
   if(upstairs){
+    camera.near=.045;
     setCamera(pose,w,h);
     if(portal){
       // The opening in the landing is a view into the live apartment.
@@ -255,6 +269,7 @@ function draw() {
       corridor.background=background;
     }else renderer.render(corridor,camera);
   }
+  effects.end();
   if(!flight) room ? positionPoints() : positionFloors();
 }
 function setCamera(view,w,h){
@@ -279,13 +294,17 @@ function renderWorld(pose,aspect){
   // geometry is hidden behind a façade proxy during orbit and distant travel.
   const proxy=distant && !!(spinning || drag || (flight && (!entry || radius>54)));
   adjacentVisible(pose,crossing,proxy);
-  apartmentDetail(level,!proxy && pose.y>4.5,indoor || terrace);
+  const trimTower=pose.y<4.5 && !renderer.shadowMap.needsUpdate &&
+    Math.hypot(Math.abs(pose.x)-26.1,pose.z+Math.sign(pose.x)*4.9)>9;
+  apartmentDetail(level,!proxy && pose.y>4.5,indoor || terrace,trimTower?camera:null);
   gardens.visible=podium.visible=!interior && !gardenHidden(aspect,pose);
-  lobbyVisible(podium.visible && Math.hypot(pose.x,pose.z)<45);
+  lobbyVisible(podium.visible && radius<45,indoor || portal);
   if(gardens.visible){
-    treeDetail(camera);
-    updatePlants(camera,distant);
+    const fast=renderer.getPixelRatio()<fullRatio || (pose.y<4.5 && !!(flight || keys.size || drag));
+    treeDetail(camera,fast);
+    updatePlants(camera,distant,fast);
   }
+  if(!portal)mirrors.update(camera,world,false,flight || drag || keys.size);
   reflection.update(camera,!flight && room>1 && room<gardenStart,
     get('#night').ariaPressed==='true'?'night':get('#sunset').ariaPressed==='true'?'sunset':'day');
   renderer.render(world,camera);
@@ -373,8 +392,7 @@ function approach(reverse=false,garden=false) {
     return {...state,x:v.x,y:v.y,z:v.z,yaw:aim.x,pitch:aim.y,fov:aim.z};
   }};
 }
-function walk(start,end,backward=false) {
-  const allowed=upstairs?onLanding:start.y<4.7?gardenWalkable:walkable;
+function walk(start,end,backward=false,allowed=upstairs?onLanding:start.y<4.7?gardenWalkable:walkable) {
   const points=pathTo(start,end,allowed);
   if(!points) return null;
   const track=new THREE.CurvePath();
@@ -549,9 +567,9 @@ function enterFacade(hit){
   entry=hit;
   play([flyThrough(pose,inside(destinations[hit.id]),hit.face,hit.id,false,opening,plan.studio)],hit.id);
 }
-function groundRoom(z){
+function groundRoom({x,z}){
   if(upstairs) return landing;
-  if(z<7.14) return lobby;
+  if(x>bankX && x<7.12 && z>.08 && z<7.14) return lobby;
   return room===lobby?gardenStart:room;
 }
 // Both cabins travel between the same two navigable spaces. Only exchange
@@ -567,7 +585,7 @@ function chooseCar(i){
   car=i;
   for(const b of liftDialog.querySelectorAll('[data-car]')) b.ariaPressed=String(+b.dataset.car===car);
 }
-function callLift(i=pose.x>0?1:0){
+function callLift(i=(upstairs?pose.x:bankZ-pose.z)>0?1:0){
   if(flight || liftDialog.open) return;
   keys.clear();releasePad();
   chooseCar(i);
@@ -579,45 +597,45 @@ function ride(to){
   liftDialog.close();
   if(flight || to===from) return;
   const x=liftX[car],floor=n=>n?base(n):hallHeight;
-  const queue={...pose,x,y:floor(from)+1.49,z:1.86,yaw:0,pitch:-.04,fov:73};
-  const cabin={...queue,z:-1.32},reverse={...cabin,yaw:Math.PI};
-  const arrival={...reverse,y:floor(to)+1.49};
-  const end=to?{...arrival,x:0,z:2.1}:{...arrival,x:.92,z:3.15};
-  const exit={...arrival,z:1.28};
+  const local={...(from?pose:toLanding(pose)),x,y:floor(from)+1.49,z:1.19,yaw:0,pitch:-.04,fov:73};
+  const atStart=view=>from?view:toBuilding(view);
+  const queue=atStart(local),cabin=atStart({...local,z:-1.32});
+  const facing={...local,z:-1.32,yaw:Math.PI},reverse=atStart(facing);
+  const raised={...facing,y:floor(to)+1.49};
+  const arrival=to?raised:toBuilding(raised);
+  const end=to?{...arrival,x:0,z:.71}:{...arrival,x:-6.58,z:2.65};
+  const exit=to?{...arrival,z:.81}:toBuilding({...raised,z:1.44});
   const path=walk(pose,queue);
   if(!path) return message('Approchez-vous des ascenseurs depuis le hall.');
   play([path,
     motion(queue,queue,690,u=>liftDoors(car,u)),
     motion(queue,cabin,1370),motion(cabin,reverse,870),
     motion(reverse,reverse,650,u=>liftDoors(car,1-u)),
-    motion(reverse,arrival,1250+Math.abs(to-from)*190,u=>{
+    {duration:1250+Math.abs(to-from)*190,frame(t){
+      const u=ease(t);
       upstairs=true;
       const current=Math.round(mix(from,to,u));
       status.textContent=current?label(current):'Rez-de-jardin';
       transit(mix(floor(from),floor(to),u),current);
-      if(u===1){
+      if(t===1){
         status.textContent='';
         setLanding(to);
-        if(to) selectLevel(to);
+        if(to){pose=arrival;selectLevel(to);}
         upstairs=!!to;
         renderer.shadowMap.needsUpdate=true;
       }
-    }),
+      return t===1?arrival:blend(facing,raised,u);
+    }},
     motion(arrival,arrival,650,u=>liftDoors(car,u)),
     motion(arrival,exit,1260),
     motion(exit,end,920,u=>liftDoors(car,1-u))
   ],to?landing:lobby);
 }
-// Align the landing door with the open sliding bay. The two local
-// coordinate systems differ by a half turn and a translation.
-function intoHome(view){
-  return {...view,x:-2.425-view.x,z:10.65-view.z,yaw:view.yaw-Math.PI};
-}
 function apartmentDoor(reverse){
   if(flight) return;
-  const home=inside(destinations[2]);
-  const lobbySide={...inside(destinations[landing]),z:4.32};
-  const end={...home,x:-2.425-home.x,z:10.65-home.z,yaw:home.yaw+Math.PI};
+  const lobbySide={...inside(destinations[landing]),z:1.52,pitch:0};
+  const end={...lobbySide,z:depth+1.35};
+  const home=toBuilding(end),salon=inside(destinations[2]);
   let initialized=false;
   const threshold={duration:1910,frame(time){
     const t=reverse?1-time:time;
@@ -629,16 +647,15 @@ function apartmentDoor(reverse){
     }
     suiteDoor(THREE.MathUtils.smoothstep(t,0,.46));
     const state=blend(lobbySide,end,THREE.MathUtils.smoothstep(t,.14,1));
-    state.x=end.x*THREE.MathUtils.smoothstep(t,.69,1);
-    upstairs=state.z<5.55;
+    upstairs=state.z<depth;
     portal=upstairs && t>0;
     if(!reverse && time===1)setLanding(0);
-    return upstairs?state:intoHome(state);
+    return upstairs?state:toBuilding(state);
   }};
   if(reverse){
     play([walk(pose,home),threshold,
-      motion(lobbySide,{...lobbySide,yaw:0,z:3.66},1250)],landing);
-  }else play([walk(pose,lobbySide),threshold],2);
+      motion(lobbySide,{...lobbySide,yaw:0,z:1.72},1250)],landing);
+  }else play([walk(pose,lobbySide),threshold,walk(home,salon,false,walkable)],2);
 }
 function exitLanding(){
   const out=outside();
@@ -765,13 +782,20 @@ tour.onpointerup=e=>{
   const ray=new THREE.Raycaster();
   ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},camera);
   const point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),room>=gardenStart && !upstairs?-groundLevel:-base(level)),new THREE.Vector3());
+  if(room===2 && pose.x< -5 && ray.ray.direction.x<0){
+    const door=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(1,0,0),7.27),new THREE.Vector3());
+    if(door && Math.abs(door.z-bankZ)<.65 && door.y>base(level) && door.y<base(level)+2.48)return apartmentDoor(true);
+  }
   if(room===lobby || room===landing){
-    const hit=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),0),new THREE.Vector3());
+    const face=upstairs?new THREE.Plane(new THREE.Vector3(0,0,1),0):
+      new THREE.Plane(new THREE.Vector3(1,0,0),-bankX);
+    const hit=ray.ray.intersectPlane(face,new THREE.Vector3());
+    const offset=hit && (upstairs?hit.x:bankZ-hit.z);
     const y=upstairs?base(level):hallHeight;
-    if(hit && Math.abs(Math.abs(hit.x)-1.68)<1.14 && hit.y>y && hit.y<y+2.68){
-      callLift(hit.x>0?1:0);return;
+    if(hit && liftX.some(x=>Math.abs(offset-x)<1.14) && hit.y>y && hit.y<y+2.68){
+      callLift(offset>0?1:0);return;
     }
-    const leaf=upstairs && ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,-1),5.5),new THREE.Vector3());
+    const leaf=upstairs && ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,-1),depth),new THREE.Vector3());
     if(leaf && Math.abs(leaf.x)<.68 && leaf.y>y && leaf.y<y+2.5) return apartmentDoor(false);
   }
   if(!point) return message('Visez un point au sol.');
@@ -781,7 +805,7 @@ tour.onpointerup=e=>{
   const target=landingPoint(pose,point,canWalk);
   if(!target) return message('Visez un point au sol plus proche.');
   if(Math.hypot(target.x-pose.x,target.z-pose.z)<.06) return;
-  play([walk(pose,{...pose,...target})],room>=gardenStart?groundRoom(target.z):location(target.x,target.z));
+  play([walk(pose,{...pose,...target})],room>=gardenStart?groundRoom(target):location(target.x,target.z));
 };
 canvas.onlostpointercapture=()=>drag=null;
 let lastStep=0;
@@ -812,13 +836,17 @@ function step(now) {
     if(canWalk(pose.x+dx/steps,pose.z)) pose.x+=dx/steps;
     if(canWalk(pose.x,pose.z+dz/steps)) pose.z+=dz/steps;
   }
-  if(room===landing && pose.z>4.95 && Math.abs(pose.x)<.63 && z>pose.z){
+  if(room===2 && pose.x< -6.82 && x<pose.x && Math.abs(pose.z-bankZ)<.54){
+    lastStep=0;apartmentDoor(true);return;
+  }
+  if(room===landing && pose.z>depth-.61 && Math.abs(pose.x)<.63 && z>pose.z){
     lastStep=0;apartmentDoor(false);return;
   }
-  if((room===landing || room===lobby) && pose.z<.73 && z<pose.z && Math.abs(Math.abs(pose.x)-1.68)<.75){
+  const approaching=upstairs?pose.z<.73 && z<pose.z:pose.x>bankX && pose.x<bankX+.73 && x<pose.x;
+  if((room===landing || room===lobby) && approaching && liftX.some(cx=>Math.abs((upstairs?pose.x:bankZ-pose.z)-cx)<.75)){
     lastStep=0;callLift();return;
   }
-  const id=room>=gardenStart?groundRoom(pose.z):location(pose.x,pose.z);
+  const id=room>=gardenStart?groundRoom(pose):location(pose.x,pose.z);
   if(id!==room) showRoom(id);
   draw();
   requestAnimationFrame(step);
@@ -889,6 +917,8 @@ return () => {
   clearTimeout(timer);
   clearTimeout(hintTimer);
   clearTimeout(warmup);
+  effects.dispose();
+  mirrors.dispose();
   reflection.dispose();
   renderer.dispose();
   canvas.remove();

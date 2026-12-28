@@ -286,12 +286,12 @@ markFloor(15);
 batch(structure);
 for(const ranges of stops.values()) for(let i=1;i<ranges.length;i++) ranges[i]+=ranges[i-1];
 let lastRange='';
-function clipFacade(level,inside){
-  const key=inside?level+'-'+partner:'all';
+function clipFacade(level,inside,top){
+  const key=inside?level+'-'+partner:top;
   if(key===lastRange) return;
   lastRange=key;
   const lo=inside?Math.min(level,partner||level):1;
-  const hi=inside?Math.max(level,partner):15;
+  const hi=inside?Math.max(level,partner):top;
   for(const mesh of structure.children){
     const ranges=stops.get(mesh.material);
     mesh.geometry.setDrawRange(ranges[lo-1],ranges[hi]-ranges[lo-1]);
@@ -350,15 +350,16 @@ for(const side of [-1,1]){
     if(side<0 || j!==0) box(podium,trim,x,2.34,side*7.19,.075,3.18,.126);
   }
   for(let j=-4;j<=4;j++){
+    if(side<0 && j>=0 && j<=3)continue;
     box(podium,champagne,side*11.44,3.899,j*1.87,.12,.022,.12);
     box(podium,frame,side*9.55,2.32,j*2.04,.11,3.19,.084);
   }
-  box(podium,trim,side*9.57,3.39,0,.1,.072,14.28);
+  if(side>0)box(podium,trim,side*9.57,3.39,0,.1,.072,14.28);
   box(podium,trim,0,3.39,side*7.22,18.92,.072,.098);
 }
 for(const side of [-1,1]) {
   for(let j=-4;j<=4;j++) if(side<0 || (j!==0 && j!==1)) box(podium,windows[(j+4+(side>0?1:0))%4],j*2.1,2.35,side*7.1,2.1,3.29,.08);
-  for(let j=-3;j<=3;j++) box(podium,windows[(j+4+(side>0?1:0))%4],side*9.46,2.35,j*2.04,.09,3.29,2.04);
+  for(let j=-3;j<=3;j++) if(side>0 || j<0)box(podium,windows[(j+4+(side>0?1:0))%4],side*9.46,2.35,j*2.04,.09,3.29,2.04);
   if(side<0) box(podium,champagne,0,.79,side*7.41,19,.085,.17);
   else box(podium,glass,2.5,2.35,7.1,1.31,3.2,.042);
   box(podium,champagne,side*9.6,.79,0,.17,.085,14.3);
@@ -378,6 +379,7 @@ for (const dir of [-1,1]) {
   for(let i=-4;i<=4;i++) {
 
 
+    if(dir<0 && i>=0 && i<=3)continue;
     groundLight(dir*10.8,.77,i*1.9,7.4,5);
     uplight(podium,dir*10.9,1.68,i*1.9,3.9,3.3,dir*Math.PI/2);
   }
@@ -412,10 +414,28 @@ const glow = plain(0xffdf80);
 export const band = new T.Group();
 world.add(band);
 plate(band,glow,20.13,15.64,-.238,.125,2.4);
-export function apartmentDetail(level,visible,inside){
-  clipFacade(level,inside);
+// At eye level most upper balconies lie above the frustum. Truncate
+// repeated geometry as well as the merged facade, preserving shadow and
+// reflection passes that need to see beyond the visitor's field of view.
+const repeatedFloors=[...new Set([...slabParts,...sunScreens.filter(m=>m.isInstancedMesh)])];
+const matrix=new T.Matrix4(),frustum=new T.Frustum();
+const floorBoxes=Array.from({length:15},(_,i)=>new T.Box3(
+  new T.Vector3(-11,base(i+1)-.65,-8.5),new T.Vector3(11,base(i+1)+height,8.5)));
+function lastVisible(camera){
+  camera.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  for(let i=14;i>=0;i--)if(frustum.intersectsBox(floorBoxes[i]))return i+1;
+  return 0;
+}
+export function apartmentDetail(level,visible,inside,groundCamera){
+  const top=groundCamera?lastVisible(groundCamera):15;
+  clipFacade(level,inside,top);
+  for(const mesh of repeatedFloors){
+    if(!mesh.boundingSphere)mesh.computeBoundingSphere();
+    mesh.count=Math.min(14,top);
+  }
   flat.visible=visible;
-  for(let i=0;i<skins.length;i++) skins[i].visible=!inside && ((i!==level-1 && i!==partner-1) || !visible);
+  for(let i=0;i<skins.length;i++) skins[i].visible=i<top && !inside && ((i!==level-1 && i!==partner-1) || !visible);
 }
 export function setFloor(level) {
   skins.forEach((skin,i)=>skin.visible = i+1 !== level);

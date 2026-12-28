@@ -1,7 +1,8 @@
 import {estate} from './estate.js';
 import * as T from 'three';
 import {world,carpet,shadow,box,tube,part,mat,plain,black,brass,wood,stone,light,batch,canvasMap} from './model.js';
-import {pool} from './fountain.js';
+import {beams} from './optics.js';
+import {pool,seconds} from './fountain.js';
 import {grove,ornamentalGrass} from './trees.js';
 import {model,finish,furnish} from './library.js';
 
@@ -29,10 +30,12 @@ function block(x,z,w,d) {
 // The main portico has a clear opening between columns 0 and 1.
 block(0,-4.26,22.8,8.7);
 for(const side of [-1,1]){
-  block(side*9.1,3.6,4.6,7.3);
-  for(const z of [2.3,4.4]) block(side*5.5,z,1.16,1.25);
+  if(side>0)block(side*9.1,3.6,4.6,7.3);
+  if(side>0)for(const z of [2.3,4.4]) block(side*5.5,z,1.16,1.25);
   block(side*3.96,1,.87,.87);
 }
+block(-11.42,2.55,2.76,7.18);
+block(-8.6,6.61,3.12,1.25);
 block(-3.15,4.08,2.66,.96);
 block(-5.63,7.83,11.64,1.57);
 block(6.55,7.83,9.9,1.57);
@@ -263,8 +266,25 @@ for(const [mesh,transforms] of collections) {
   material.side=T.DoubleSide;
   material.transparent=false;
   material.alphaTest=.34;
-  material.emissive.setRGB(.021,.037,.009);
-  material.color.multiplyScalar(1.33);
+  // Indirect ground tint and contact shading along each stem. Avoid
+  // self-illumination at night and share the wind clock with the canopy.
+  material.emissive.setRGB(0,0,0);
+  material.color.multiplyScalar(1.27);
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.gust=seconds;
+    shader.vertexShader='uniform float gust;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>',`#include <begin_vertex>
+        float h=max(position.y*length(instanceMatrix[1].xyz),0.);
+        float lift=smoothstep(.015,.53,h);
+        float phase=dot(instanceMatrix[3].xz,vec2(.29,.15));
+        transformed.x+=lift*.017*sin(gust*1.48-phase+position.z);
+        vColor.rgb*=mix(vec3(.59,.61,.47),vec3(1.13,1.11,1.05),lift);
+      `);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`
+      #include <lights_fragment_end>
+      reflectedLight.indirectDiffuse+=diffuseColor.rgb*irradiance*vec3(.036,.044,.021);
+    `);
+  };
   for(const patch of sectors(transforms,m=>[m.elements[12],m.elements[14]])){
     const row=new T.InstancedMesh(mesh.geometry,material,patch.length);
     patch.forEach((matrix,i)=>{
@@ -276,6 +296,7 @@ for(const [mesh,transforms] of collections) {
     planting.add(row);
   }
 }
+beams(gardens,[-1,1].flatMap(s=>[-1.82,.83].map(dx=>[s*16.27+dx,2.81,-s*4.65,2.1,1.9])),true);
 batch(grounds);
 for(const mesh of grounds.children) mesh.receiveShadow=true;
 batch(shadeStructure,true);

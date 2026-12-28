@@ -20,8 +20,16 @@ const assert=require('node:assert/strict');
  }
  const item=n=>'nav button:nth-child('+(n+1)+')';
  await go('#garden','Jardins');
+ await go(item(8),'Pergola');
+ await go(item(9),'Bassin');await shot('pool');
+ await p.click('#night');await shot('poolnight');
+ await p.click('#day');
  await go(item(10),'Hall');await shot('hall');
- await p.click(item(12));await p.click('[data-car="0"]');await shot('lift');
+ // Select the left cabin in 3D from the standard hall viewpoint.
+ await p.mouse.click(360,295);
+ await p.waitForSelector('#liftDialog[open]',{timeout:4500});
+ assert.equal(await p.getAttribute('[data-car="0"]','aria-pressed'),'true');
+ await shot('lift');
  await go('[data-stop="14"]','Palier');await shot('corridor');
  await go(item(13),'Salon');await shot('home');
  await go(item(11),'Palier');await shot('lifts');

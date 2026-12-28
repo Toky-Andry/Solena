@@ -25,6 +25,17 @@ export async function architecture(group,name) {
     const material=finishes[piece.material.name];
     if(!material) throw Error('Finition inconnue '+piece.material.name);
     const geometry=piece.geometry.clone().applyMatrix4(piece.matrixWorld);
+    // The west core replaces four bays of the original colonnade.
+    if(name==='portico'){
+      const p=geometry.attributes.position,index=geometry.index;
+      const keep=[];
+      for(let i=0;i<(index?.count??p.count);i+=3){
+        const a=index?index.getX(i):i;
+        if(p.getX(a)<-10.2 && p.getY(a)<4.2 && p.getZ(a)>-.45 && p.getZ(a)<6.1)continue;
+        keep.push(a,index?index.getX(i+1):i+1,index?index.getX(i+2):i+2);
+      }
+      geometry.setIndex(keep);
+    }
     geometry.userData.architecture=true;
     const mesh=new T.Mesh(geometry,material);
     mesh.name=piece.name;

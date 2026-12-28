@@ -5,7 +5,7 @@ export const seconds={value:0};
 // The two pools share a material. Local coordinates place each splash
 // directly under its jet, even after the landscape meshes are batched.
 export const pool=new T.ShaderMaterial({
-  uniforms:{night,sunset,sky:{value:alps},time:seconds},
+  uniforms:{waterMirror:{value:null},reflectedSide:{value:0},night,sunset,sky:{value:alps},time:seconds},
   vertexShader:`
     varying vec3 point;
     void main(){
@@ -13,7 +13,8 @@ export const pool=new T.ShaderMaterial({
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
   fragmentShader:`${horizonGLSL}
-    uniform sampler2D sky;
+    uniform sampler2D sky,waterMirror;
+    uniform float reflectedSide;
     uniform float time;
     varying vec3 point;
     void main(){
@@ -35,7 +36,12 @@ export const pool=new T.ShaderMaterial({
       vec3 eye=normalize(cameraPosition-point);
       vec3 ray=reflect(-eye,n);
       vec3 skyColor=dusk(texture2D(sky,horizonUV(ray)).rgb,ray);
-      float fresnel=.105+.78*pow(1.-clamp(dot(eye,n),0.,1.),3.);
+      if(sign(point.x)==reflectedSide){
+        vec2 uv=clamp(.5+p/vec2(5.22,6.44)+slope*.14,.002,.998);
+        vec3 reflected=texture2D(waterMirror,uv).rgb;
+        skyColor=mix(skyColor,reflected,.9);
+      }
+      float fresnel=.154+.78*pow(1.-clamp(dot(eye,n),0.,1.),3.);
       vec2 tile=abs(fract((p+slope*.6)*7.)-.5);
       float grout=smoothstep(.46,.5,max(tile.x,tile.y));
       float caustic=pow(.5+.25*sin(29.*p.x+slope.y*82.)+.25*cos(19.*p.y+slope.x*72.),4.);

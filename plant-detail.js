@@ -9,7 +9,7 @@ export async function preparePlants(group){
   await MeshoptSimplifier.ready;
   for(const mesh of group.children){
     const g=mesh.geometry;
-    if(!mesh.isInstancedMesh || !g.index || g.index.count<900) continue;
+    if(!mesh.isInstancedMesh || !g.index) continue;
     if(!variants.has(g)){
       const pos=g.attributes.position;
       const coords=pos.isInterleavedBufferAttribute ? pos.clone().array : pos.array;
@@ -29,11 +29,11 @@ export async function preparePlants(group){
     beds.push({mesh,bounds:mesh.boundingBox,levels:variants.get(g)});
   }
 }
-export function updatePlants(camera,distant){
+export function updatePlants(camera,distant,fast){
   for(const {mesh,bounds,levels} of beds){
-    mesh.visible=!distant;
-    if(distant) continue;
     const distance=bounds.distanceToPoint(camera.position);
-    mesh.geometry=levels[distance<4?0:distance<12?1:2];
+    mesh.visible=!distant && distance<(fast?24:32);
+    if(!mesh.visible)continue;
+    mesh.geometry=levels[distance<(fast?2.7:4)?0:distance<(fast?8:12)?1:2];
   }
 }

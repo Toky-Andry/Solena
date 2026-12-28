@@ -73,6 +73,7 @@ async function measure(browser,file) {
       assert.deepEqual(errors,[]);
       if(walk) await p.keyboard.up('w');
       else await p.mouse.up();
+      assert.equal(await p.locator('#liftDialog').isVisible(),false,'Unexpected lift call from '+room);
       console.log(file,room,Math.round(report.fps*10)/10,'fps',report.width,'px',report.p90Ms.toFixed(1),'ms p90');
     }
   } finally {await p.close();}

@@ -154,7 +154,10 @@ line(brass,[-6.51,1.64,1.08],[-6.08,1.74,1.08],.015);
 drum(brass,-6.08,1.64,1.08,.249,.235,.094);
 drum(white,-6.08,1.52,1.08,.24,.013);
 solid(-6.51,1.08,.46,.46);
+// Preserve the two baked chart slots. Replace the old picture after UV assignment.
+const oldFrame=flat.children.length;
 art(-7.27,1.56,2.18,1.65,1.96,Math.PI/2);
+const replaced=flat.children.slice(oldFrame);
 planter(-6.86,3.99,1.64,1.12);
 solid(-6.86,3.99,.48,.48);
 
@@ -440,6 +443,7 @@ for(const x of [-6.6,6.6]) {
 }
 for(const x of [-1.86,1.86]) b(light,x,2.76,-2.63,.019,.019,4.41);
 unwrap(flat);
+flat.remove(...replaced);
 // Split only after the lightmap UVs have been assigned.
 const parts=new Map();
 for(const m of [...flat.children]){
@@ -469,6 +473,16 @@ await lightApartment(flat,surface);
 // Upholstery accents are attached after unwrapping so they cannot move the
 // Cycles charts. A folded flax throw follows the armrest and drops past it.
 const accents=new T.Group();
+const entranceOak=await finish('walnut',0xd7ab82,1,1,.63);
+box(accents,entranceOak,-7.301,1.249,2.55,.078,2.476,1.297);
+for(const s of [-1,1]){
+  box(accents,brass,-7.257,1.25,2.55+s*.512,.012,2.47,.016);
+  box(accents,wood,-7.29,1.264,2.55+s*.694,.132,2.528,.084);
+}
+box(accents,wood,-7.29,2.52,2.55,.132,.084,1.472);
+box(accents,brass,-7.232,1.08,3.055,.063,.19,.081);
+box(accents,brass,-7.164,1.08,2.964,.051,.042,.236,.012);
+box(accents,black,-7.255,1.58,2.55,.016,.056,.056);
 const knit=await finish('flax',0xd9b088,1.4,3.4,.92);
 knit.side=T.DoubleSide;
 knit.vertexColors=true;
