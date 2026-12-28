@@ -93,6 +93,11 @@ export default function Visit() {
       </div>
       <div className="ambience" aria-live="polite"><span id="kind" /><strong id="ambience" /></div>
       <div className="details"><span><Icon name="bed" /><span id="beds" /></span><span><Icon name="area" /><span id="area" /></span></div>
+      <div id="rear" aria-label="Accès directs côté jardin" hidden>
+        <button data-room="5">Chambre</button>
+        <button data-room="3">Salle de bain</button>
+        <button data-room="4">Suite</button>
+      </div>
       <button id="enter">Visiter l’appartement <Icon name="arrow" /></button>
       <button id="garden"><Icon name="leaf" /> Explorer les jardins</button>
     </section>
@@ -107,7 +112,20 @@ export default function Visit() {
     </section>
     <nav aria-label="Points de visite"></nav>
     <div id="status" role="status">Préparation de la visite 3D…</div>
-    <dialog aria-labelledby="about-title">
+    <dialog id="liftDialog" aria-labelledby="liftTitle">
+      <button id="closeLift" className="circle" aria-label="Fermer les ascenseurs">×</button>
+      <h2 id="liftTitle">Ascenseurs</h2>
+      <div className="liftPair">
+        <button data-car="0" aria-pressed="true">Cabine A</button>
+        <button data-car="1" aria-pressed="false">Cabine B</button>
+      </div>
+      <p>Choisissez votre destination</p>
+      <div id="stops">
+        {Array.from({length:14},(_,i)=><button key={i} data-stop={i+1} aria-label={'Étage '+(i+1)}>{String(i+1).padStart(2,'0')}</button>)}
+        <button data-stop="0">Hall · Jardins</button>
+      </div>
+    </dialog>
+    <dialog id="about" aria-labelledby="about-title">
       <button id="close" className="circle" aria-label="Fermer">×</button>
       <h2 id="about-title">Soléna Résidences</h2>
       <p className="address"><Icon name="pin" /> Domaine des Collines</p>
@@ -117,7 +135,8 @@ export default function Visit() {
         <div><dt>10 – 13</dt><dd>Deux duplex avec escalier intérieur</dd></div>
         <div><dt>14</dt><dd>Penthouse avec salle de réception</dd></div>
       </dl>
-      <p>Double-cliquez sur un étage pour le visiter ou sélectionnez-le avec les flèches ↑ et ↓. Dans les duplex, suivez l’escalier pour changer de niveau.</p>
+      <p>Cliquez sur la partie de la façade que vous voulez visiter ou sélectionnez-le avec les flèches ↑ et ↓. Dans les duplex, suivez l’escalier pour changer de niveau.</p>
+      <p>Depuis les jardins, rejoignez le hall puis choisissez une cabine et votre étage. Depuis un logement, le bouton Palier donne accès aux ascenseurs.</p>
       <p>Glissez pour regarder autour de vous. Pour avancer, cliquez au sol, utilisez les flèches ou faites glisser la commande ↑ sur mobile.</p>
       <small>Projet fictif · Surfaces approximatives</small>
     </dialog>

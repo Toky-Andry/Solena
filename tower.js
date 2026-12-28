@@ -347,7 +347,7 @@ for(const side of [-1,1]){
   for(let j=-6;j<=6;j++){
     const x=j*1.85;
     box(podium,champagne,x,3.899,side*9.12,.105,.022,.105);
-    box(podium,trim,x,2.34,side*7.19,.075,3.18,.126);
+    if(side<0 || j!==0) box(podium,trim,x,2.34,side*7.19,.075,3.18,.126);
   }
   for(let j=-4;j<=4;j++){
     box(podium,champagne,side*11.44,3.899,j*1.87,.12,.022,.12);
@@ -357,9 +357,10 @@ for(const side of [-1,1]){
   box(podium,trim,0,3.39,side*7.22,18.92,.072,.098);
 }
 for(const side of [-1,1]) {
-  for(let j=-4;j<=4;j++) box(podium,windows[(j+4+(side>0?1:0))%4],j*2.1,2.35,side*7.1,2.1,3.29,.08);
+  for(let j=-4;j<=4;j++) if(side<0 || (j!==0 && j!==1)) box(podium,windows[(j+4+(side>0?1:0))%4],j*2.1,2.35,side*7.1,2.1,3.29,.08);
   for(let j=-3;j<=3;j++) box(podium,windows[(j+4+(side>0?1:0))%4],side*9.46,2.35,j*2.04,.09,3.29,2.04);
-  box(podium,champagne,0,.79,side*7.41,19,.085,.17);
+  if(side<0) box(podium,champagne,0,.79,side*7.41,19,.085,.17);
+  else box(podium,glass,2.5,2.35,7.1,1.31,3.2,.042);
   box(podium,champagne,side*9.6,.79,0,.17,.085,14.3);
   for(let j=-7;j<=7;j++) {
     box(podium,trim,j*2,.86,side*23.56,.103,.248,.112);

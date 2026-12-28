@@ -5,6 +5,8 @@ import {groundLevel,gardenWalkable,gardens,planting} from './garden.js';
 import {band,apartmentDetail,setFloor,focusLight,podium} from './tower.js';
 import {gardenStart,walkable,location,destinations,pathTo,landingPoint} from './paths.js';
 
+import {pickRoom,flyThrough} from './facade-flight.js';
+import {lobby,landing,lobbyVisible,hallHeight,frontDoors,liftX,liftDoors,setLanding,suiteDoor,transit,onLanding,corridor} from './circulation.js';
 import {seconds} from './fountain.js';
 import {gsap} from 'gsap';
 import {planarWindows} from './glazing.js';
@@ -25,7 +27,11 @@ const {signal} = events;
 const tour=get('#tour');
 const status=get('#status');
 const nav=get('nav');
-const dialog=get('dialog');
+const dialog=get('#about'),liftDialog=get('#liftDialog');
+let upstairs=false,entry=null,car=0;
+setLanding(0);
+suiteDoor(0);
+liftDoors(0,0);
 const canvas=document.createElement('canvas');
 const context=canvas.getContext('webgl2',{antialias:false,alpha:false});
 if(!context) {
@@ -55,6 +61,7 @@ function lighting(outdoor) {
   renderer.shadowMap.needsUpdate=true;
 }
 function canWalk(x,z) {
+  if(upstairs) return onLanding(x,z);
   return room>=gardenStart?gardenWalkable(x,z):walkable(x,z);
 }
 let flight=null;
@@ -76,7 +83,7 @@ function outside(angle=azimuth,elevation=altitude,zoom=distance) {
     shift:narrow?0:.16,lift:narrow?.095:0};
 }
 function inside(point) {
-  const outdoor=destinations.indexOf(point)>=gardenStart;
+  const outdoor=destinations.indexOf(point)>=gardenStart && point!==destinations[landing];
   return {x:point.x,y:(outdoor?groundLevel:base(level))+1.49,z:point.z,yaw:point.yaw,pitch:outdoor?-.12:-.09,
     fov:innerWidth<innerHeight?81:point===destinations[1]?77:66,shift:0,lift:0};
 }
@@ -92,6 +99,9 @@ function project(x,y,z) {
   return {x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2,visible:Math.abs(v.z)<1};
 }
 function positionFloors() {
+  const rear=get('#rear');
+  const showRear=Math.cos(azimuth)<-.61;
+  if(rear.hidden===showRear) rear.hidden=!showRear;
   const markerWidth=get('#marker').offsetWidth;
   const dx=Math.cos(azimuth),dz=Math.sin(azimuth);
   const radius=9.7*Math.abs(dx)+7.1*Math.abs(dz);
@@ -151,7 +161,7 @@ function positionPoints() {
   }
 }
 // The curtains, trees and fountains share one animation clock.
-const animated=()=>room!==3;
+const animated=()=>room!==3 && room<lobby && !upstairs;
 let poolFrame=0,poolRequest=0;
 reduced.addEventListener('change',schedulePool,{signal});
 function schedulePool(){
@@ -166,7 +176,7 @@ function animatePool(now) {
     schedulePool();
     return;
   }
-  if(!flight && !drag && !keys.size && !dialog.open && now-poolFrame>12){
+  if(!flight && !drag && !keys.size && !dialog.open && !liftDialog.open && now-poolFrame>12){
     // Water and wind only change shader time. Reuse the camera, visibility
     // and projected DOM labels until the next interaction.
     poolFrame=now;
@@ -229,6 +239,12 @@ function draw() {
   camera.rotation.set(pose.pitch,-pose.yaw,0,'YXZ');
   camera.fov=pose.fov;
   camera.setViewOffset(w,h,w*pose.shift,h*pose.lift,w,h);
+  if(upstairs){
+    renderer.render(corridor,camera);
+    if(!flight) positionPoints();
+    return;
+  }
+  frontDoors(1-THREE.MathUtils.smoothstep(Math.hypot(pose.x-.92,pose.z-7.1),.94,2.8));
   lighting(Math.abs(pose.z)>18 || Math.abs(pose.x)>11.6 || pose.y<4.7);
   // From the upper apartments the continuous balcony slab completely
   // masks the site at ground level. Restore it before crossing the sill.
@@ -245,6 +261,7 @@ function draw() {
   adjacentVisible(pose,crossing,proxy);
   apartmentDetail(level,!proxy && pose.y>4.5,indoor || terrace);
   gardens.visible=podium.visible=!interior && !gardenHidden(w/h);
+  lobbyVisible(podium.visible && Math.hypot(pose.x,pose.z)<45);
   if(gardens.visible){
     treeDetail(camera);
     updatePlants(camera,distant);
@@ -258,7 +275,7 @@ function resize() {
   fullRatio=Math.min(devicePixelRatio,1.6,1900/innerWidth);
   renderer.setPixelRatio(fullRatio);
   renderer.setSize(innerWidth,innerHeight);
-  if(!room) pose=outside();
+  if(!room && !flight) pose=outside();
   draw();
 }
 function selectLevel(n) {
@@ -267,9 +284,10 @@ function selectLevel(n) {
   setFloor(level);
   plan=changePlan(level);
   get('#kind').textContent=plan.type;
+  for(const b of get('#rear').children) b.textContent=destinations[+b.dataset.room].name;
   get('#beds').textContent=plan.count;
   get('#area').textContent='≈ '+plan.area+' m²';
-  for(const [i,button] of Array.from(nav.children).entries()) button.textContent=destinations[i].name;
+  for(const [i,button] of Array.from(nav.children).entries()) if(destinations[i]) button.textContent=destinations[i].name;
   for(const {button} of anchors) button.textContent=destinations[button.dataset.target].name;
   outsideLight=false;
   renderer.shadowMap.needsUpdate=true;
@@ -287,15 +305,18 @@ function showRoom(id) {
   schedulePool();
   band.visible=!id;
   main.classList.toggle('visiting',!!id);
-  get('#number').textContent=id>=gardenStart?'Rez-de-jardin':label(level);
+  get('#number').textContent=id>=gardenStart && id!==landing?'Rez-de-jardin':label(level);
   get('#room').textContent=destinations[id].name;
   get('#stairs').hidden=!(id===5 && plan.stairs);
   get('#stairs').textContent=(plan.stairs?.upper?'↓ Descendre au ':'↑ Monter au ')+label(plan.partner);
   for(const [i,button] of Array.from(nav.children).entries()) {
-    button.hidden=id>=gardenStart ? i>1 && i<gardenStart : i>gardenStart;
+    if(id===landing) button.hidden=![0,landing,12,13].includes(i);
+    else if(id>=gardenStart) button.hidden=![0,7,8,9,10,12].includes(i);
+    else button.hidden=i>gardenStart && i!==landing;
     button.classList.toggle('active',i===id);
     button.ariaPressed=i===id;
   }
+  nav.children[13].textContent=level===14?'Entrer dans le penthouse':'Entrer dans le logement';
   nav.children[id].scrollIntoView({block:'nearest',inline:'nearest'});
 }
 function message(text) {
@@ -334,7 +355,7 @@ function approach(reverse=false,garden=false) {
   }};
 }
 function walk(start,end,backward=false) {
-  const allowed=start.y<4.7?gardenWalkable:walkable;
+  const allowed=upstairs?onLanding:start.y<4.7?gardenWalkable:walkable;
   const points=pathTo(start,end,allowed);
   if(!points) return null;
   const track=new THREE.CurvePath();
@@ -412,6 +433,7 @@ function advance(now) {
         selectLevel(plan.partner);
         pose=inside(destinations[5]);
       }
+      canvas.style.opacity='1';
       showRoom(id);
       if(!id) pose=outside();
       if(id===2) {
@@ -454,7 +476,14 @@ function visit(id) {
     return;
   }
   if(spinning) spin(false);
+  if(upstairs){
+    if(id===landing) return play([walk(pose,inside(destinations[landing]))],landing);
+    if(!id) return exitLanding();
+    return;
+  }
+  if(id===landing && room>0 && room<gardenStart) return apartmentDoor(true);
   if(!room && !id){ orbit(front,38,1);return; }
+  if(!room && id>0 && id<gardenStart) return enterFacade(defaultEntry());
   const parts=[];
   const fromGarden=room>=gardenStart;
   const toGarden=id>=gardenStart;
@@ -462,13 +491,16 @@ function visit(id) {
   const entering=id && (!room || fromGarden!==toGarden);
   let start=pose;
   if(leaving) {
-    const exit=inside(destinations[fromGarden?gardenStart:1]);
+    const from=entry && !fromGarden?entry.id:1;
+    const exit=inside(destinations[fromGarden?gardenStart:from]);
     if(Math.hypot(start.x-exit.x,start.z-exit.z)>.01 || Math.abs(start.yaw-exit.yaw)>.01) {
       parts.push(walk(start,exit,true));
     }
-    parts.push(approach(true,fromGarden));
+    if(!fromGarden && entry){
+      parts.push(flyThrough(outside(),exit,entry.face,entry.id,true,canvas,blend,opening));
+    }else parts.push(approach(true,fromGarden));
   }
-  if(entering && !room){
+  if(entering && (!room || entry)){
     const delta=Math.atan2(Math.sin(front-azimuth),Math.cos(front-azimuth));
     const a=azimuth,h=altitude,d=distance;
     if(Math.abs(delta)>.001 || h!==38 || d!==1){
@@ -478,6 +510,7 @@ function visit(id) {
     azimuth=front;altitude=38;distance=1;
   }
   if(entering) {
+    entry=null;
     parts.push(approach(false,toGarden));
     start=inside(destinations[toGarden?gardenStart:1]);
   }
@@ -486,14 +519,131 @@ function visit(id) {
   }
   play(parts,id);
 }
+function defaultEntry(){
+  const z=Math.cos(azimuth),x=-Math.sin(azimuth);
+  if(Math.abs(z)>.61) return z>0?{face:'front',id:1}:{face:'back',id:3};
+  return {face:x>0?'east':'west',id:x>0?6:2};
+}
+function enterFacade(hit){
+  if(flight || room) return;
+  if(spinning) spin(false);
+  entry=hit;
+  play([flyThrough(pose,inside(destinations[hit.id]),hit.face,hit.id,false,canvas,blend,opening)],hit.id);
+}
+function groundRoom(z){
+  if(upstairs) return landing;
+  if(z<7.14) return lobby;
+  return room===lobby?gardenStart:room;
+}
+// Both cabins travel between the same two navigable spaces. Only exchange
+// the hall and the modular landing while the lift doors are entirely shut.
+function motion(a,b,duration,action){
+  return {duration,frame(t){
+    const u=ease(t);
+    action?.(u);
+    return blend(a,b,u);
+  }};
+}
+function chooseCar(i){
+  car=i;
+  for(const b of liftDialog.querySelectorAll('[data-car]')) b.ariaPressed=String(+b.dataset.car===car);
+}
+function callLift(i=pose.x>0?1:0){
+  if(flight || liftDialog.open) return;
+  keys.clear();releasePad();
+  chooseCar(i);
+  for(const b of liftDialog.querySelectorAll('[data-stop]')) b.disabled=+b.dataset.stop===(upstairs?level:0);
+  liftDialog.showModal();
+}
+function ride(to){
+  const from=upstairs?level:0;
+  liftDialog.close();
+  if(flight || to===from) return;
+  const x=liftX[car],floor=n=>n?base(n):hallHeight;
+  const queue={...pose,x,y:floor(from)+1.49,z:1.86,yaw:0,pitch:-.04,fov:73};
+  const cabin={...queue,z:-1.32},reverse={...cabin,yaw:Math.PI};
+  const arrival={...reverse,y:floor(to)+1.49};
+  const end=to?{...arrival,x:0,z:2.1}:{...arrival,x:.92,z:3.15};
+  const exit={...arrival,z:1.28};
+  const path=walk(pose,queue);
+  if(!path) return message('Approchez-vous des ascenseurs depuis le hall.');
+  play([path,
+    motion(queue,queue,690,u=>liftDoors(car,u)),
+    motion(queue,cabin,1370),motion(cabin,reverse,870),
+    motion(reverse,reverse,650,u=>liftDoors(car,1-u)),
+    motion(reverse,arrival,1250+Math.abs(to-from)*190,u=>{
+      upstairs=true;
+      const current=Math.round(mix(from,to,u));
+      status.textContent=current?label(current):'Rez-de-jardin';
+      transit(mix(floor(from),floor(to),u),current);
+      if(u===1){
+        status.textContent='';
+        setLanding(to);
+        if(to) selectLevel(to);
+        upstairs=!!to;
+        renderer.shadowMap.needsUpdate=true;
+      }
+    }),
+    motion(arrival,arrival,650,u=>liftDoors(car,u)),
+    motion(arrival,exit,1260),
+    motion(exit,end,920,u=>liftDoors(car,1-u))
+  ],to?landing:lobby);
+}
+function apartmentDoor(reverse){
+  if(flight) return;
+  const home=inside(destinations[2]);
+  const lobbySide={...inside(destinations[landing]),z:4.32};
+  const end={...lobbySide,z:5.97};
+  const begin={...home,x:-2.43,z:5.21};
+  const via={...home,yaw:Math.PI};
+  let switched=false;
+  const threshold={duration:1510,frame(time){
+    const t=reverse?1-time:time;
+    suiteDoor(THREE.MathUtils.smoothstep(t,0,.46));
+    if(!switched && (reverse?t<.76:t>=.76)){
+      switched=true;
+      upstairs=reverse;
+      setLanding(reverse?level:0);
+      opening(1);
+      entry=null;
+      renderer.shadowMap.needsUpdate=true;
+    }
+    canvas.style.opacity=String(THREE.MathUtils.smoothstep(Math.abs(t-.76),.008,.119));
+    const state=t<.76?blend(lobbySide,end,ease(t/.76)):blend(begin,home,ease((t-.76)/.24));
+    if(reverse) state.yaw=t<.76?0:Math.PI;
+    return state;
+  }};
+  if(reverse){
+    play([walk(pose,via),threshold,
+      motion({...lobbySide,yaw:0},{...lobbySide,yaw:0,z:3.66},830)],landing);
+  }else play([walk(pose,lobbySide),threshold],2);
+}
+function exitLanding(){
+  const out=outside();
+  play([{duration:670,frame(t){
+    canvas.style.opacity=String(Math.abs(1-t*2));
+    if(t<.5) return pose;
+    upstairs=false;setLanding(0);suiteDoor(0);entry=null;
+    return out;
+  }}],0);
+}
+for(const button of liftDialog.querySelectorAll('[data-car]')) button.onclick=()=>chooseCar(+button.dataset.car);
+for(const button of liftDialog.querySelectorAll('[data-stop]')) button.onclick=()=>ride(+button.dataset.stop);
+get('#closeLift').onclick=()=>liftDialog.close();
 for(let i=1;i<=14;i++) {
   const button=document.createElement('button');
   button.ariaLabel=label(i);
+  button.onpointermove=e=>{
+    if(!drag){
+      const hit=pickRoom(camera,e.clientX,e.clientY);
+      button.title=label(i)+' · '+(hit.id===5?'Pièce de droite':destinations[hit.id].name);
+    }
+  };
   button.onclick=e=>{
-    if(dragged && e.detail) return;
+    if(flight || room || (dragged && e.detail)) return;
     if(spinning) spin(false);
     if(i!==level) selectLevel(i);
-    if(e.detail===2) visit(1);
+    enterFacade(e.detail?pickRoom(camera,e.clientX,e.clientY):defaultEntry());
   };
   get('#levels').append(button);
 }
@@ -503,10 +653,15 @@ destinations.forEach(({name},i)=>{
   button.onclick=()=>visit(i);
   nav.append(button);
 });
+for(const [text,action] of [['Ascenseurs',()=>callLift()],['Entrer dans le logement',()=>apartmentDoor(false)]]){
+  const button=document.createElement('button');
+  button.textContent=text;button.onclick=action;nav.append(button);
+}
+for(const b of get('#rear').children) b.onclick=()=>enterFacade({id:+b.dataset.room,face:'back'});
 get('#down').onclick=()=>selectLevel(level-1);
 get('#up').onclick=()=>selectLevel(level+1);
 get('#garden').onclick=()=>visit(gardenStart);
-get('#enter').onclick=get('#marker').onclick=()=>visit(1);
+get('#enter').onclick=get('#marker').onclick=()=>enterFacade(defaultEntry());
 get('#home').onclick=get('#back').onclick=()=>visit(0);
 function timeOfDay(isNight,golden=false){
   main.classList.toggle('night',isNight);
@@ -587,7 +742,16 @@ tour.onpointerup=e=>{
   if(!room || !drag || flight || Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6) return;
   const ray=new THREE.Raycaster();
   ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},camera);
-  const point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),room>=gardenStart?-groundLevel:-base(level)),new THREE.Vector3());
+  const point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),room>=gardenStart && !upstairs?-groundLevel:-base(level)),new THREE.Vector3());
+  if(room===lobby || room===landing){
+    const hit=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),0),new THREE.Vector3());
+    const y=upstairs?base(level):hallHeight;
+    if(hit && Math.abs(Math.abs(hit.x)-1.68)<1.14 && hit.y>y && hit.y<y+2.68){
+      callLift(hit.x>0?1:0);return;
+    }
+    const leaf=upstairs && ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,-1),5.5),new THREE.Vector3());
+    if(leaf && Math.abs(leaf.x)<.68 && leaf.y>y && leaf.y<y+2.5) return apartmentDoor(false);
+  }
   if(!point) return message('Visez un point au sol.');
   const stairs=plan.stairs;
   if(room===5 && stairs && Math.abs(point.z-stairs.z)<.72 &&
@@ -595,12 +759,12 @@ tour.onpointerup=e=>{
   const target=landingPoint(pose,point,canWalk);
   if(!target) return message('Visez un point au sol plus proche.');
   if(Math.hypot(target.x-pose.x,target.z-pose.z)<.06) return;
-  play([walk(pose,{...pose,...target})],room>=gardenStart?room:location(target.x,target.z));
+  play([walk(pose,{...pose,...target})],room>=gardenStart?groundRoom(target.z):location(target.x,target.z));
 };
 canvas.onlostpointercapture=()=>drag=null;
 let lastStep=0;
 function step(now) {
-  if(!keys.size || flight || dialog.open) {
+  if(!keys.size || flight || dialog.open || liftDialog.open) {
     keys.clear();
     lastStep=0;
     return;
@@ -626,7 +790,13 @@ function step(now) {
     if(canWalk(pose.x+dx/steps,pose.z)) pose.x+=dx/steps;
     if(canWalk(pose.x,pose.z+dz/steps)) pose.z+=dz/steps;
   }
-  const id=room>=gardenStart?room:location(pose.x,pose.z);
+  if(room===landing && pose.z>4.95 && Math.abs(pose.x)<.63 && z>pose.z){
+    lastStep=0;apartmentDoor(false);return;
+  }
+  if((room===landing || room===lobby) && pose.z<.73 && z<pose.z && Math.abs(Math.abs(pose.x)-1.68)<.75){
+    lastStep=0;callLift();return;
+  }
+  const id=room>=gardenStart?groundRoom(pose.z):location(pose.x,pose.z);
   if(id!==room) showRoom(id);
   draw();
   requestAnimationFrame(step);
@@ -665,7 +835,7 @@ pad.onpointermove=e=>{
 pad.onlostpointercapture=pad.onpointercancel=releasePad;
 window.addEventListener('blur',()=>{keys.clear();releasePad();},{signal});
 document.addEventListener('keydown',e=>{
-  if(dialog.open) return;
+  if(dialog.open || liftDialog.open) return;
   const key=e.key.toLowerCase();
   if(key==='escape') visit(0);
   if(flight) return;
@@ -687,6 +857,7 @@ resize();
 timeOfDay(main.classList.contains('night'));
 status.textContent='';
 main.setAttribute('aria-busy','false');
+const warmup=setTimeout(()=>reflection.prepare(),180);
 return () => {
   events.abort();
   clearTimeout(restoreTimer);
@@ -695,6 +866,7 @@ return () => {
   cancelAnimationFrame(poolRequest);
   clearTimeout(timer);
   clearTimeout(hintTimer);
+  clearTimeout(warmup);
   reflection.dispose();
   renderer.dispose();
   canvas.remove();

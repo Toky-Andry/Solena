@@ -1,0 +1,45 @@
+const {chromium}=require('../.tools/node_modules/playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({channel:'chrome'});
+ try{
+ const p=await browser.newPage({viewport:{width:1120,height:720},reducedMotion:'reduce'});
+ p.setDefaultTimeout(65000);
+ const errors=[];
+ p.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
+ p.on('console',m=>{if(m.type()==='error'){console.log(m.text().slice(0,400));errors.push(m.text())}});
+ await p.goto(process.argv[2]||require('node:url').pathToFileURL('Solena.html').href);
+ await p.waitForSelector('#levels button');
+ const shot=async name=>{await p.waitForTimeout(150);await p.screenshot({path:'.tools/suite'+name+'.jpg',quality:92})};
+ async function go(selector,expected){
+   await p.locator(selector).click({timeout:9000});
+   await p.waitForSelector('main:not(.moving)');
+   const name=await p.locator('#room').textContent();
+   console.log(name,await p.locator('#number').textContent(),await p.locator('#status').textContent());
+   if(expected)assert.equal(name,expected);
+ }
+ const item=n=>'nav button:nth-child('+(n+1)+')';
+ await go('#garden','Jardins');
+ await go(item(10),'Hall');await shot('hall');
+ await p.click(item(12));await p.click('[data-car="0"]');await shot('lift');
+ await go('[data-stop="14"]','Palier');await shot('corridor');
+ await go(item(13),'Salon');await shot('home');
+ await go(item(11),'Palier');await shot('lifts');
+ await p.click(item(12));await p.click('[data-car="1"]');
+ await go('[data-stop="6"]','Palier');
+ await p.click(item(12));await go('[data-stop="0"]','Hall');
+ await go(item(7),'Jardins');await go('#back','Tour');
+ for(let i=0;i<7;i++) await p.click('#rightView');
+ await shot('rearentry');
+ for(const [fraction,name] of [[.5,'Salle de bain'],[.74,'Suite'],[.26,'Chambre']]){
+   const button=p.locator('#levels button').nth(3);
+   const box=await button.boundingBox();
+   await button.click({position:{x:box.width*fraction,y:box.height*.5}});
+   await p.waitForSelector('main:not(.moving)');
+   console.log('direct',await p.locator('#room').textContent());
+   assert.equal(await p.locator('#room').textContent(),name);
+   await go('#back','Tour');
+ }
+ assert.deepEqual(errors,[]);
+ }finally{await browser.close()}
+})();

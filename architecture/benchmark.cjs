@@ -16,7 +16,7 @@ async function measure(browser,file) {
     await p.goto(file.startsWith('http://127.0.0.1:')?file:pathToFileURL(file).href);
     await p.waitForSelector('#levels button');
     const level=Number(process.argv.find(v=>v.startsWith('--floor='))?.split('=')[1]||6);
-    await p.locator('#levels button').nth(level-1).click();
+    while(+await p.locator('#floor').textContent()!==level) await p.click(+await p.locator('#floor').textContent()<level?'#up':'#down');
     if(process.argv.includes('--sunset')) await p.click('#sunset');
     if(process.argv.includes('--orbit')){
       await p.emulateMedia({reducedMotion:'no-preference'});

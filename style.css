@@ -226,3 +226,24 @@ dialog small {opacity:.75}
 #walk span {display:grid;place-items:center;border-radius:50%;width:36px;height:36px;
  background:var(--paper);color:var(--ink);font-size:23px;transform:translate(var(--stick-x,0),var(--stick-y,0))}
 #walk:not(:active) span {transition:transform .16s ease}
+
+#liftDialog{width:min(92vw,368px);color:var(--ink)}
+#closeLift{position:absolute;right:16px;top:16px;font-size:25px}
+#liftDialog button{border-radius:12px;font-weight:600;min-height:42px}
+.liftPair,#stops{display:grid;gap:7px}
+.liftPair{grid-template-columns:1fr 1fr;margin:22px 0 17px}
+#stops{grid-template-columns:repeat(4,1fr)}
+#liftDialog #stops button,.liftPair button{background:#e7e9e2}
+#liftDialog #stops button:last-child{grid-column:span 2}
+#liftDialog #stops button:disabled{background:#dcb879;opacity:.76}
+#liftDialog #stops button:enabled:hover,.liftPair button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#liftDialog p{color:#526661}
+#liftDialog::backdrop{background:#0c201faa}
+#tour{background:#211d18}
+#tour canvas{will-change:opacity}
+.moving nav{visibility:hidden}
+
+#rear:not([hidden]){display:flex;gap:4px;margin:0 0 11px}
+#rear button{flex:1;font-size:12px;background:#77918424;border:1px solid var(--border);border-radius:9px;min-height:37px;padding:4px}
+#rear button:hover{background:#bf995446}
+@media(max-height:530px){#rear:not([hidden]){margin-bottom:4px}#rear button{min-height:24px;font-size:11px}}

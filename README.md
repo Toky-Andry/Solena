@@ -8,7 +8,7 @@ Téléchargez [Solena.html](./Solena.html) avec le bouton **Download raw file** 
 
 Faites glisser la souris pour regarder autour de vous. Cliquez sur le sol pour avancer ou utilisez les flèches, ZQSD ou WASD. Sur mobile, maintenez la flèche à l’écran pour marcher.
 
-Les boutons **Jour** et **Nuit** restent disponibles dans la tour et pendant la visite, y compris dans les jardins. Sur mobile, touchez le soleil ou la lune. Le changement conserve la position et l’étage. La scène démarre de jour après un rechargement.
+Les boutons **Jour**, **Crépuscule** et **Nuit** restent disponibles dans la tour et pendant la visite, y compris dans les jardins. Sur mobile, touchez le soleil ou la lune. Le changement conserve la position et l’étage. La scène démarre de jour après un rechargement.
 
 Le mode nuit utilise une lumière ambiante froide, un ciel étoilé, des vitrages aux intensités variables et des halos regroupés par zone dans `evening.js`. Les surfaces fixes de l’étage type basculent entre deux cartes Cycles de 2 048 × 2 048 pixels. Le calcul nocturne de Blender utilise un ciel froid, les neuf sources de l’étage et cinq panneaux lumineux supplémentaires. Les vitres, écrans et surfaces polies utilisent cinq captures par ambiance. Les reflets restent approximatifs pour le mobilier propre à chaque étage. Le mobilier des niveaux 10 à 14 et les marches disposent en plus de leurs propres cartes Cycles. Le jardin est écarté du rendu lorsque la projection de ses limites tient dans la dalle sous la caméra.
 
@@ -56,15 +56,23 @@ La simplification utilise meshoptimizer inclus dans Three.js, sous [licence MIT]
 
 Certains modèles glTF et une partie des textures proviennent de [Poly Haven](https://polyhaven.com/license) sous licence CC0. Les nouveaux modèles sont le [fauteuil](https://polyhaven.com/a/mid_century_lounge_chair), la [table d’appoint](https://polyhaven.com/a/side_table_01), les [suspensions](https://polyhaven.com/a/modern_ceiling_lamp_01), le [canapé](https://polyhaven.com/a/sofa_03) et la [plante en pot](https://polyhaven.com/a/potted_plant_02). Les textures ont été compressées et le gravier de la plante a été remplacé par une surface simple. Le moteur [Three.js](https://threejs.org/) est distribué sous [licence MIT](./THREE-LICENSE.txt).
 
+## Du jardin au penthouse
+
+Choisissez « Explorer les jardins », puis « Hall » et « Ascenseurs ». Les deux cabines desservent le rez-de-jardin et les quatorze étages. Sur le palier, cliquez sur la porte ou sur « Entrer dans le logement ». Le bouton « Palier » permet de repartir depuis un appartement. Vous pouvez aussi rejoindre les portes à pied. Les commandes de l’ascenseur sont accessibles en cliquant sur une cabine.
+
+Le hall est placé sous la tour dans le jardin. Le palier est une scène 3D modulaire séparée, raccordée aux cabines portes fermées. Un court fondu au seuil du logement préserve la disposition des pièces. Le fichier Blender d’origine reste inchangé.
+
+Testez les deux cabines, le retour au jardin et les accès directs en lançant `node architecture/circulation.cjs` après l’export hors ligne ou en ajoutant l’adresse du serveur local en argument.
+
 ## Déplacements et détails de rendu
 
-Un double-clic sur un étage ouvre la visite. Sur mobile, maintenez la flèche pour avancer ou glissez depuis son centre pour vous déplacer dans une autre direction. Un clic près du bord d’un meuble cherche un point libre en revenant vers la caméra sur 1,30 m au maximum. Les murs, les meubles et les jardinières conservent leurs collisions. Dans les duplex, vous pouvez sélectionner les marches depuis la zone de l’escalier ou utiliser la commande de changement de niveau.
+Un clic sur un étage lance la visite depuis l’angle actuel. À l’arrière, visez la fenêtre de la pièce souhaitée ou utilisez les trois accès directs du sélecteur. Les boutons + et − permettent de changer la sélection sans entrer. Sur mobile, maintenez la flèche pour avancer ou glissez depuis son centre pour vous déplacer dans une autre direction. Un clic près du bord d’un meuble cherche un point libre en revenant vers la caméra sur 1,30 m au maximum. Les murs, les meubles et les jardinières conservent leurs collisions. Dans les duplex, vous pouvez sélectionner les marches depuis la zone de l’escalier ou utiliser la commande de changement de niveau.
 
 Après le calcul des UV d’éclairage, `geometry.js` regroupe les sommets aux attributs identiques. La façade utilise des plages de triangles par étage quand les dalles masquent les autres niveaux. Le rendu WebGL désactive le multisampling pour réduire le coût à chaque image, au prix de contours plus crénelés sur les détails fins. Les bacs, les feuilles retombantes et le plaid sont modélisés dans le navigateur. Les cartes Cycles restent celles du bâti et du mobilier principal.
 
 ## Tour de la résidence et crépuscule
 
-Faites glisser la vue extérieure pour tourner autour de la tour et changer de hauteur. La molette rapproche ou éloigne la caméra. Les flèches gauche et droite changent l’angle de 22,5°. Le bouton Vue 360° lance ou suspend la rotation automatique. La visite revient vers la façade avant de rejoindre la terrasse.
+Faites glisser la vue extérieure pour tourner autour de la tour et changer de hauteur. La molette rapproche ou éloigne la caméra. Les flèches gauche et droite changent l’angle de 22,5°. Le bouton Vue 360° lance ou suspend la rotation automatique. La trajectoire vers un logement part du point de vue actuel. Les murs latéraux opaques utilisent un bref fondu au franchissement.
 
 Le mode Crépuscule utilise le calcul diffus de jour avec une correction chaude, un soleil rasant et des ombres directionnelles. Les vitrages des appartements utilisent une caméra de réflexion décentrée lorsque la baie est visible depuis la pièce. La capture de 800 × 160 pixels est réutilisée tant que la position de l’observateur et l’ambiance restent stables. Les vitrages éloignés et les transitions utilisent les captures précalculées. Les voilages et les rideaux se déforment sous le vent, sauf si la réduction des animations est activée.
 

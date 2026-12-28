@@ -26,7 +26,16 @@ export const gardenObstacles=[];
 function block(x,z,w,d) {
   gardenObstacles.push([x-w/2,x+w/2,z-d/2,z+d/2]);
 }
-block(0,0,22.8,17.2);
+// The main portico has a clear opening between columns 0 and 1.
+block(0,-4.26,22.8,8.7);
+for(const side of [-1,1]){
+  block(side*9.1,3.6,4.6,7.3);
+  for(const z of [2.3,4.4]) block(side*5.5,z,1.16,1.25);
+  block(side*3.96,1,.87,.87);
+}
+block(-3.15,4.08,2.66,.96);
+block(-5.63,7.83,11.64,1.57);
+block(6.55,7.83,9.9,1.57);
 
 function surface(m,x,z,w,d,y,repeat) {
   const g=new T.PlaneGeometry(w,d);

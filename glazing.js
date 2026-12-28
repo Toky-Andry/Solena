@@ -118,12 +118,21 @@ export function planarWindows(renderer,world,glass){
   const bounds=new T.Box3(),frustum=new T.Frustum(),matrix=new T.Matrix4();
   const uniforms=glass.uniforms;
   uniforms.live.value=target.texture;
-  let previous='',stamp=0;
+  let previous='',stamp=0,ready=false;
   return {
+    // The linear render target uses different shader variants from the
+    // canvas. Compile them ahead of the first window-facing arrival.
+    prepare(){
+      const saved=renderer.getRenderTarget();
+      renderer.setRenderTarget(target);
+      try{
+        renderer.compileAsync(world,mirror).then(()=>{ready=true;});
+      }finally{renderer.setRenderTarget(saved);}
+    },
     update(camera,enabled,mode){
       uniforms.plane.value=0;
       const eye=camera.position,base=flat.position.y;
-      if(!enabled || Math.abs(eye.z)>4.87 || Math.abs(eye.x)>7.45) return;
+      if(!ready || !enabled || Math.abs(eye.z)>4.87 || Math.abs(eye.x)>7.45) return;
       const side=eye.z<-.25?-1:1;
       // A wide frustum intersects a sliver of the bay even while walking
       // away from it. Reserve the mirror pass for a view towards the glass.

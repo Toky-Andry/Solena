@@ -1,0 +1,220 @@
+import * as T from 'three';
+import {world,base,mat,box,part,batch,canvasMap,light,wood,brass,black,stone,painting,shadow,plant} from './model.js';
+import {finish,model,furnish} from './library.js';
+
+export const lobby=10, landing=11;
+export const liftX=[-1.68,1.68];
+export const hallHeight=.79;
+const [floor,walnut,armchair]=await Promise.all([
+  finish('calacatta',0xf1e4d7,2,1,.7),finish('walnut',0xffcc99,1,1,.81),model('mid_century_lounge_chair')
+]);
+const bronze=mat(0x977352,null,.34,.38);
+// Brushed lift steel with a soft vertical reflection across each panel.
+const brushed=canvasMap(256,(ctx,w)=>{
+  const gradient=ctx.createLinearGradient(0,0,w,0);
+  for(const [offset,color] of [[0,'#64554a'],[.07,'#ac9f90'],[.31,'#ebdfce'],[.8,'#908879'],[1,'#746756']])
+    gradient.addColorStop(offset,color);
+  ctx.fillStyle=gradient;ctx.fillRect(0,0,w,w);
+  for(let i=0;i<w;i++){
+    ctx.fillStyle=i%3?'#fff1':'#21150817';
+    ctx.fillRect(i,0,1,w);
+  }
+});
+const steel=mat(0xfff7ef,brushed,.39,.14);
+const panel=mat(0x37423e,null,.47,.17);
+const wall=mat(0xe5d6be,null,.87);
+const glass=new T.MeshPhongMaterial({color:0x9eb8b8,transparent:true,opacity:.19,depthWrite:false});
+const signMap=canvasMap(512,()=>{});
+const label=new T.MeshBasicMaterial({map:signMap,transparent:true});
+let display='';
+export function indicator(text){
+  if(display===text) return;
+  display=text;
+  const ctx=signMap.image.getContext('2d');
+  ctx.clearRect(0,0,512,512);
+  ctx.fillStyle='#ffe5a6';
+  ctx.font='500 128px Georgia';
+  ctx.textAlign='center';
+  ctx.fillText(text,256,306);
+  signMap.needsUpdate=true;
+}
+indicator('RDC');
+function plaque(g,x,y,z,size,reverse=false){
+  const mesh=part(g,new T.PlaneGeometry(size,size),label,x,y,z);
+  if(reverse) mesh.rotation.y=Math.PI;
+}
+function downlights(g,depth,width){
+  box(g,wall,0,3,depth/2,width,.12,depth);
+  for(const s of [-1,1]){
+    box(g,light,s*(width*.5-.18),2.923,depth/2,.044,.022,depth);
+    for(let k=0;k<4;k++){
+      const z=.77+k*depth*.244;
+      box(g,black,s*1.58,2.92,z,.158,.03,.158);
+      box(g,light,s*1.58,2.896,z,.125,.022,.125);
+    }
+    box(g,bronze,s*(width*.5-.17),.018,depth/2,.022,.008,depth);
+  }
+}
+function pair(parent,x,z,w,h,material){
+  const leaves=[-1,1].map(s=>{
+    const leaf=new T.Group();
+    box(leaf,material,0,h/2,0,w/2,h,.04);
+    for(const dir of [-1,1]) box(leaf,bronze,dir*(w*.25-.017),h/2,0,.034,h,.055);
+    if(material===steel){
+      box(leaf,black,-s*(w*.25-.008),h/2,0,.018,h,.062);
+      for(const dir of [-1,1]) box(leaf,brass,0,.12,dir*.024,w*.5,.025,.008);
+    }
+    if(material===glass) box(leaf,brass,-s*.29,1.18,.052,.033,.73,.038);
+    batch(leaf);
+    parent.add(leaf);
+    return leaf;
+  });
+  return t=>leaves.forEach((leaf,i)=>leaf.position.set(x+(i?1:-1)*w*(.25+t*.5),0,z));
+}
+const lobbyShell=new T.Group();
+lobbyShell.position.y=hallHeight;
+world.add(lobbyShell);
+const fixtures=new T.Group();
+box(fixtures,floor,0,-.014,3.54,18.8,.046,7.15);
+downlights(fixtures,7.1,18.8);
+for(const s of [-1,1]){
+  box(fixtures,walnut,s*6.32,1.5,0,6.36,3,.15);
+  box(fixtures,wall,s*7.16,1.5,3.5,.14,3,7);
+  for(let i=0;i<17;i++) box(fixtures,wood,s*(3.36+.11*i),1.48,.113,.047,2.93,.084);
+  box(fixtures,light,s*3.34,1.5,.124,.025,2.76,.028);
+  box(fixtures,bronze,s*5.95,1.69,.107,1.84,1.51,.05);
+  box(fixtures,mat(0xffffff,painting),s*5.95,1.69,.14,1.74,1.4,.04);
+  plant(fixtures,s*3.96,.02,1,1.34);
+  shadow(fixtures,s*3.96,1,1.64,1.63,.015);
+  for(const z of [2.3,4.4]){
+    furnish(fixtures,armchair,s*5.5,.022,z,-s*1.42,[1,1,1]);
+    shadow(fixtures,s*5.5,z,1.7,1.5,.018);
+  }
+}
+box(fixtures,walnut,-3.15,.51,4.08,2.5,1,.84,.043);
+box(fixtures,stone,-3.15,1.036,4.08,2.63,.074,.92,.026);
+box(fixtures,light,-3.15,.895,4.51,2.43,.022,.02);
+box(fixtures,black,-3.25,1.28,4,.58,.36,.045,.018);
+box(fixtures,brass,-3.25,1.114,4,.07,.14,.047);
+const logo=canvasMap(512,(c)=>{
+  c.fillStyle='#ffdda0';c.font='58px Georgia';c.textAlign='center';c.fillText('S O L É N A',256,280);
+});
+part(fixtures,new T.PlaneGeometry(1.6,1.6),new T.MeshBasicMaterial({map:logo,transparent:true}),-3.15,.55,4.513);
+box(fixtures,bronze,.92,2.69,7.1,2.03,.47,.13);
+part(fixtures,new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({map:logo,transparent:true}),.92,2.69,7.18);
+box(fixtures,glass,0,1.48,7.08,.27,2.95,.04);
+batch(fixtures);
+lobbyShell.add(fixtures);
+export const frontDoors=pair(lobbyShell,.92,7.1,1.5,2.47,glass);
+frontDoors(0);
+const doorWall=new T.Group();
+for(const x of [-.01,1.78])box(doorWall,bronze,x,1.23,7.09,.32,2.46,.085);
+batch(doorWall);lobbyShell.add(doorWall);
+
+export const corridor=new T.Scene();
+corridor.background=new T.Color(0x39291c);
+const fill=new T.HemisphereLight(0xffeddc,0xf3c995,1.62);
+const key=new T.DirectionalLight(0xffdfab,1.36);
+key.position.set(2,6,3);
+corridor.add(fill,key);
+const upper=new T.Group();
+corridor.add(upper);
+const shell=new T.Group();
+const pool=canvasMap(128,(ctx,w)=>{
+  const grad=ctx.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);
+  grad.addColorStop(0,'#ffdb9888');grad.addColorStop(1,'#ffca7700');
+  ctx.fillStyle=grad;ctx.fillRect(0,0,w,w);
+});
+const wash=new T.MeshBasicMaterial({map:pool,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+for(const s of [-1,1]){
+  part(shell,new T.PlaneGeometry(2.3,2.8),wash,s*1.13,1.37,5.37).rotation.y=Math.PI;
+  part(shell,new T.PlaneGeometry(2.4,3),wash,s*1.16,.05,4.91).rotation.x=-Math.PI/2;
+}
+box(shell,floor,0,-.014,2.85,7,.046,5.7);
+downlights(shell,5.7,7);
+box(shell,mat(0x42504a),0,.021,2.89,1.72,.019,4.66);
+for(const s of [-1,1]){
+  box(shell,wall,s*3.43,1.48,2.8,.14,3,5.7);
+  box(shell,walnut,s*2.07,1.48,5.59,2.85,3,.18);
+  box(shell,bronze,s*.675,1.25,5.48,.073,2.5,.12);
+  box(shell,light,s*.78,1.59,5.476,.022,2.18,.025);
+  box(shell,black,s*.77,.035,2.89,.016,.008,4.64);
+  for(let i=0;i<11;i++) box(shell,wood,s*(1.99+i*.113),1.49,5.45,.054,3,.13);
+  plant(shell,s*2.54,.03,4.66,1.17);
+  shadow(shell,s*2.54,4.66,1.7,1.7,.017);
+  for(const z of [1,2.8,4.6]){
+    box(shell,brass,s*3.33,1.6,z,.1,.93,.12);
+    box(shell,light,s*3.26,1.6,z,.044,.76,.07);
+  }
+}
+box(shell,walnut,0,2.75,5.6,1.4,.52,.18);
+box(shell,wall,0,1.46,7.4,4,3,.2);
+box(shell,mat(0xffffff,painting),0,1.43,7.25,2.2,1.35,.07);
+box(shell,floor,0,0,6.53,4,.03,1.88);
+batch(shell);upper.add(shell);
+const door=new T.Group();
+box(door,wood,-.65,1.24,0,1.3,2.48,.086);
+for(const x of [-1.16,-.14])box(door,brass,x,1.24,-.046,.014,2.44,.014);
+box(door,brass,-1.07,1.08,-.095,.23,.04,.074);
+plaque(door,-.65,1.59,-.055,.84,true);
+batch(door);door.position.set(.65,0,5.55);upper.add(door);
+export function suiteDoor(t){door.rotation.y=t*1.47;}
+
+const cabins=new T.Group();
+const liftBank=new T.Group();
+const sliders=[];
+for(const x of liftX){
+  for(const s of [-1,1]){
+    box(liftBank,walnut,x+s*1.15,1.49,0,.84,3,.11);
+    box(liftBank,brass,x+s*.742,1.21,.058,.057,2.42,.073);
+    box(liftBank,wood,x+s*1.11,1.3,-1.25,.08,2.6,2.5);
+    box(liftBank,brass,x+s*1.04,.92,-1.22,.04,.052,2.3);
+    box(liftBank,light,x+s*.94,2.52,-1.22,.045,.04,2.34);
+  }
+  box(liftBank,brass,x,.027,.021,1.52,.034,.15);
+  box(liftBank,light,x,2.426,.084,1.51,.028,.043);
+  for(const s of [-1,1]){
+    box(liftBank,black,x+s*.798,1.46,.06,.058,2.9,.041);
+    box(liftBank,light,x+s*1.43,1.43,.063,.025,2.76,.018);
+  }
+  box(liftBank,wood,x,1.31,-2.45,2.23,2.64,.09);
+  box(liftBank,brass,x,.94,-2.34,2.11,.044,.052);
+  for(const s of [-1,1]) box(liftBank,light,x+s*.89,1.47,-2.389,.024,2.02,.022);
+  box(liftBank,stone,x,-.022,-1.23,2.29,.069,2.48);
+  box(liftBank,wall,x,2.59,-1.23,2.29,.09,2.49);
+  box(liftBank,walnut,x,2.68,0,1.51,.58,.14);
+  box(liftBank,black,x,2.651,.087,.75,.32,.037);
+  plaque(liftBank,x,2.65,.11,.76);
+  box(liftBank,bronze,x+.94,1.27,.093,.15,.4,.032);
+  box(liftBank,light,x+.94,1.27,.114,.05,.05,.01);
+  box(liftBank,black,x-.93,1.47,-.086,.27,.69,.034);
+  plaque(liftBank,x-.93,1.66,-.11,.43,true);
+  for(let i=0;i<6;i++)box(liftBank,light,x-1.005+.071*(i%3),1.28+.079*Math.floor(i/3),-.112,.035,.035,.015);
+  sliders.push(pair(cabins,x,0,1.43,2.42,steel));
+}
+box(liftBank,panel,0,1.48,0,.25,3,.14);
+for(const s of [-1,1]) box(liftBank,walnut,s*3.34,1.49,0,.26,3,.12);
+batch(liftBank);cabins.add(liftBank);
+export function liftDoors(i,t){sliders.forEach((open,k)=>open(k===i?t:0));}
+liftDoors(0,0);
+export function setLanding(n){
+  const y=n?base(n):hallHeight;
+  cabins.visible=true;
+  (n?corridor:world).add(cabins);
+  upper.position.y=cabins.position.y=y;
+  upper.visible=!!n;
+  indicator(n?String(n).padStart(2,'0'):'RDC');
+}
+export function transit(y,n){
+  cabins.visible=true;corridor.add(cabins);upper.visible=false;cabins.position.y=y;
+  indicator(n?String(n).padStart(2,'0'):'RDC');
+}
+setLanding(0);
+export function lobbyVisible(visible){
+  lobbyShell.visible=visible;
+  if(cabins.parent===world) cabins.visible=visible;
+}
+export function onLanding(x,z,pad=.2){
+  return Math.abs(x)<3.3-pad && z>.1+pad && z<5.38-pad &&
+    !(Math.abs(x)>1.95-pad && z>4.12-pad);
+}

@@ -11,7 +11,9 @@ export const destinations = [
   {name:'Cuisine',x:1.52,z:4.27,yaw:1.02},
   {name:'Jardins',x:-21.5,z:16.3,yaw:.03},
   {name:'Pergola',x:-19.41,z:4.67,yaw:1.3},
-  {name:'Bassin',x:-26.12,z:10.3,yaw:0}
+  {name:'Bassin',x:-26.12,z:10.3,yaw:0},
+  {name:'Hall',x:.92,z:5.22,yaw:-.15},
+  {name:'Palier',x:0,z:2.1,yaw:Math.PI}
 ];
 
 const defaults=destinations.map(p=>({...p}));

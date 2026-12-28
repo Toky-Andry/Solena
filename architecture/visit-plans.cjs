@@ -15,10 +15,10 @@ const assert=require('node:assert');
  console.log('startup ms',Date.now()-start);
  const levels=args.filter(v=>!v.startsWith('--')).map(Number);
  await p.click('#info');
- assert.ok(await p.locator('dialog').isVisible());
+ assert.ok(await p.locator('#about').isVisible());
  await p.click('#close');
 for(const i of levels.length?levels:[10,1,2,3,4,5,6,7,8,9,11,12,13,14]){
-  await p.locator('#levels button').nth(i-1).click();
+  while(+await p.locator('#floor').textContent()!==i) await p.click(+await p.locator('#floor').textContent()<i?'#up':'#down');
   const mode=i%2 || args.includes('--night') ? 'night':'day';
   await p.click('#'+mode);
   assert.equal(await p.getAttribute('#'+mode,'aria-pressed'),'true');
