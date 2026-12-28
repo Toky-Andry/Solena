@@ -41,7 +41,7 @@ vec3 sampleRoom(vec3 p,vec3 ray,float blur) {
 `;
 
 export function addReflections(shader,texture,mode) {
-  shader.uniforms.probes={value:texture};
+  shader.uniforms.probes=texture;
   shader.vertexShader='varying vec3 localPoint;\n'+shader.vertexShader.replace(
     '#include <begin_vertex>','#include <begin_vertex>\nlocalPoint=position;'
   );

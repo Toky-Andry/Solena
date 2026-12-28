@@ -1,5 +1,5 @@
 import {addReflections} from './reflections.js';
-import {night} from './model.js';
+
 import * as T from 'three';
 
 // Each surface has a second UV set for its illumination. Keep the packing
@@ -86,12 +86,24 @@ export function unwrap(group) {
   }
 }
 
+// Share one sampler per atlas across all materials, including the duplex clones.
+export const probes={value:null};
+let dayMap,nightMap,dayRooms,nightRooms;
+const bakedMaterials=new Set();
+export function switchLightmaps(enabled){
+  probes.value=enabled?nightRooms:dayRooms;
+  for(const m of bakedMaterials) m.lightMap=enabled?nightMap:dayMap;
+}
 export async function lightApartment(group,texture) {
-  const [lighting,probes]=await Promise.all(['indirect','probes'].map(texture));
-  lighting.channel=1;
-  lighting.generateMipmaps=false;
-  lighting.minFilter=T.LinearFilter;
-  lighting.flipY=false;
+  [dayMap,nightMap,dayRooms,nightRooms]=await Promise.all(
+    ['indirect','moonlight','probes','nocturne'].map(texture));
+  for(const map of [dayMap,nightMap]){
+    map.channel=1;
+    map.generateMipmaps=false;
+    map.minFilter=T.LinearFilter;
+    map.flipY=false;
+  }
+  switchLightmaps(false);
   for(const mesh of group.children) {
     if(mesh.material?.name==='display') {
       const display=new T.MeshStandardMaterial({color:0x121a25,roughness:.1,emissive:0x101e30});
@@ -101,14 +113,14 @@ export async function lightApartment(group,texture) {
     }
     if(!mesh.material?.isMeshStandardMaterial) continue;
     const material=mesh.material=mesh.material.clone();
-    material.lightMap=lighting;
+    material.lightMap=dayMap;
+    bakedMaterials.add(material);
     material.lightMapIntensity=3.25*Math.PI;
     const mode=material.metalness===.25?'mirror':material.roughness<.48?'polished':'matte';
     const woven=material.name==='woven';
     material.customProgramCacheKey=()=>woven?'woven':mode;
     material.onBeforeCompile=shader=>{
-      shader.uniforms.solenaNight=night;
-      shader.fragmentShader='uniform float solenaNight;\n'+shader.fragmentShader.replace(
+      shader.fragmentShader=shader.fragmentShader.replace(
         '#include <lights_fragment_maps>',
         'irradiance = vec3(0.0);\n#include <lights_fragment_maps>'
       );
@@ -121,18 +133,20 @@ export async function lightApartment(group,texture) {
         shader.fragmentShader=varyings+shader.fragmentShader.replace('#include <map_fragment>', `
           vec3 weight=pow(abs(normalize(weaveNormal)),vec3(5.));
           weight/=max(.001,dot(weight,vec3(1.)));
-          vec3 p=weavePosition*3.;
+          vec3 p=weavePosition*3.8;
           vec3 thread=texture2D(map,p.zy).rgb*weight.x
                      +texture2D(map,p.xz).rgb*weight.y
                      +texture2D(map,p.xy).rgb*weight.z;
-          diffuseColor.rgb*=mix(thread,vec3(.032,.05,.082),.39);
+          // A soft pile picks up light along the silhouette of the cushions.
+          float nap=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));
+          vec3 yarn=mix(thread,vec3(.032,.05,.082),.28);
+          diffuseColor.rgb*=yarn*(.94+.68*nap*nap);
         `);
       }
       if(mode!=='matte') addReflections(shader,probes,mode);
       // Smooth the highlight shoulder so white ceramics keep their detail.
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         outgoingLight=max(vec3(0.),outgoingLight-.52*reflectedLight.directDiffuse);
-        outgoingLight*=mix(vec3(1.),vec3(.86,.65,.48),solenaNight);
         float luminance=dot(outgoingLight,vec3(.2126,.7152,.0722));
         outgoingLight*=.81*(1.-.41/(1.+24.*luminance));
         vec3 above=max(outgoingLight-vec3(.72),vec3(0.));

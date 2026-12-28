@@ -1,19 +1,31 @@
 import * as T from 'three';
 import {flat,part,linen} from './model.js';
 
+const drape=linen.clone();
+drape.vertexColors=true;
+drape.map=linen.map.clone();
+drape.map.repeat.set(1.7,6);
+drape.bumpMap=drape.map;
+drape.bumpScale=.0016;
+drape.side=T.DoubleSide;
+
 export function curtain(x,z) {
   const folds=new T.PlaneGeometry(.65,2.92,52,12);
   const {position,uv}=folds.attributes;
+  const tones=[];
   for(let i=0;i<position.count;i++) {
     const u=uv.getX(i),v=uv.getY(i);
     const angle=u*36+.48*Math.sin(4*v+u*5);
+    // Preserve the baked folds and UV bounds. Double the cloth at each hem.
+    const hem=(u<.035 || u>.965 || v<.025 || v>.95)?.78:1;
+    const tone=hem*(.88+.12*Math.sin(angle)*Math.sign(z));
+    tones.push(tone,tone,tone);
     position.setX(i,position.getX(i)*(1.11-v*.2));
     position.setZ(i,.075*Math.sin(angle)+.012*Math.sin(2*angle)+.022*(1-v));
   }
   folds.computeVertexNormals();
-  const cloth=linen.clone();
-  cloth.side=T.DoubleSide;
-  part(flat,folds,cloth,x+.265,1.48,z);
+  folds.setAttribute('color',new T.Float32BufferAttribute(tones,3));
+  part(flat,folds,drape,x+.265,1.48,z);
 }
 
 // Pinch the edges and leave the centre full, with slight folds near the seams.

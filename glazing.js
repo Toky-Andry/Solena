@@ -61,7 +61,7 @@ export const windows=(await Promise.all(['lounge','sunset','night','dining'].map
 // even when the individual sliders are moving along their tracks.
 export function apartmentGlass(probes) {
   return new T.ShaderMaterial({
-    uniforms:{night,sky:{value:alps},probes:{value:probes},origin:{value:flat.position}},
+    uniforms:{night,sky:{value:alps},probes,origin:{value:flat.position}},
     side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
     vertexShader:`
       uniform vec3 origin;
@@ -82,9 +82,13 @@ export function apartmentGlass(probes) {
         vec3 incident=normalize(worldPoint-cameraPosition);
         vec3 ray=incident*vec3(1.,1.,-1.);
         float grazing=pow(1.-abs(incident.z),5.);
+        // Two air/glass interfaces. Room reflections dominate after sunset.
+        float fresnel=.043+.957*grazing;
+        float reflectance=2.*fresnel/(1.+fresnel);
         vec3 color;
         if(ray.z*localPoint.z<0.){
-          color=sampleRoom(localPoint,ray,.48);
+          color=sampleRoom(localPoint,ray,.26);
+          reflectance=mix(reflectance,1.,night*.27);
         }else{
           vec2 uv=horizonUV(ray);
           color=texture2D(sky,vec2(uv.x,clamp(uv.y,.01,.99))).rgb*mix(vec3(1.),vec3(.02,.064,.16),night);
@@ -92,7 +96,7 @@ export function apartmentGlass(probes) {
         vec2 edge=min(coord,1.-coord);
         float rim=1.-smoothstep(0.,.004,min(edge.x,edge.y));
         gl_FragColor=vec4(color*vec3(.91,.98,1.)+vec3(.065,.15,.16)*rim,
-                          min(.86,.103+.67*grazing+.24*rim));
+                          min(.91,reflectance+.24*rim));
         #include <colorspace_fragment>
       }`
   });

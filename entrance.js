@@ -1,13 +1,21 @@
 import './apartment.js';
 import * as T from 'three';
 import {gsap} from 'gsap';
-import {flat,fabric,surface,box,brass,black,part,shadow} from './model.js';
+import {flat,fabric,night,box,brass,black,part,shadow} from './model.js';
+import {probes} from './lighting.js';
 import {apartmentGlass} from './glazing.js';
 import {finish} from './library.js';
 
 // Backlit voiles behind the heavier bedroom drapes.
 const voile=new T.MeshBasicMaterial({map:fabric,color:0xfff9ec,transparent:true,
   opacity:.47,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,vertexColors:true});
+voile.onBeforeCompile=shader=>{
+  shader.uniforms.night=night;
+  shader.fragmentShader='uniform float night;\n'+shader.fragmentShader.replace(
+    '#include <opaque_fragment>',`
+      outgoingLight*=mix(vec3(1.),vec3(.28,.21,.17),night);
+      #include <opaque_fragment>`);
+};
 for(const center of [-4.09,4.35]){
   box(flat,brass,center,2.895,-4.898,3.28,.022,.026);
   for(const sign of [-1,1]){
@@ -18,7 +26,8 @@ for(const center of [-4.09,4.35]){
       const u=uv.getX(i),v=uv.getY(i),a=31*u+.42*Math.sin(5*v+3*u);
       position.setX(i,position.getX(i)*(1.15-.22*v));
       position.setZ(i,.034*Math.sin(a));
-      const light=.84+.16*Math.cos(a);
+      const hem=(v<.05 || v>.95 || u<.04 || u>.96)?.82:1;
+      const light=hem*(.77+.19*Math.cos(a)+.04*Math.sin(a*2.));
       shades.push(light,light,light);
     }
     cloth.setAttribute('color',new T.Float32BufferAttribute(shades,3));
@@ -30,7 +39,7 @@ for(const center of [-4.09,4.35]){
 const center=-2.425;
 const width=1.3875;
 const slider=gsap.timeline({paused:true});
-const glass=apartmentGlass(await surface('probes'));
+const glass=apartmentGlass(probes);
 for(const [x,z,w,h] of [
   [-4.09,-4.995,3.1,2.9],[0,-4.995,2.52,2.9],[4.35,-4.995,3.1,2.9],
   [-6.86,5,.86,2.9],[6.86,5,.86,2.9],[-5.78,5,1.16,2.75],[.93,5,1.16,2.75]

@@ -10,7 +10,7 @@ Faites glisser la souris pour regarder autour de vous. Cliquez sur le sol pour a
 
 Les boutons **Jour** et **Nuit** restent disponibles dans la tour et pendant la visite, y compris dans les jardins. Sur mobile, touchez le soleil ou la lune. Le changement conserve la position et l’étage. La scène démarre de jour après un rechargement.
 
-Le mode nuit utilise une lumière ambiante froide, un ciel étoilé, des vitrages aux intensités variables et des halos regroupés par zone dans `evening.js`. Les pièces utilisent la carte de lumière Cycles existante, avec une modulation nocturne des couleurs et des intensités. Le jardin est écarté du rendu lorsque la projection de ses limites tient dans la dalle sous la caméra.
+Le mode nuit utilise une lumière ambiante froide, un ciel étoilé, des vitrages aux intensités variables et des halos regroupés par zone dans `evening.js`. Les surfaces fixes de l’étage type basculent entre deux cartes Cycles de 2 048 × 2 048 pixels. Le calcul nocturne de Blender utilise un ciel froid, les neuf sources de l’étage et cinq panneaux lumineux supplémentaires. Les vitres, écrans et surfaces polies utilisent cinq captures par ambiance. Les reflets restent approximatifs pour le mobilier propre à chaque étage. Le jardin est écarté du rendu lorsque la projection de ses limites tient dans la dalle sous la caméra.
 
 ## Développement
 
@@ -38,7 +38,7 @@ Pour régénérer le profil des balcons et les coussins du canapé, lancez `blen
 
 ## Chambres par étage
 
-Le sélecteur affiche le nom de l’ambiance de la suite. Les niveaux 1 à 3 sont des studios avec coin nuit ouvert, les niveaux 4 à 9 des logements familiaux. Les deux duplex occupent les paires 10–11 et 12–13. Le niveau 14 accueille un penthouse avec salle de réception. Les surfaces affichées sont des estimations de la maquette. Les variantes dans `plans.js` partagent une structure de base et modifient les cloisons, les zones meublées, les obstacles et les destinations. Chaque duplex a un escalier. Sélectionnez Escalier ou Palier puis le bouton de montée ou descente, ou avancez face aux marches. Ces aménagements sont propres à la visite WebGL, le fichier Blender conserve l’étage type. `interiors.js` modifie les têtes de lit, le linge de lit, les luminaires et les tableaux. La chambre secondaire utilise une autre palette de la même collection. Les surfaces conservées réutilisent une seule carte de lumière indirecte calculée avec Cycles (jusqu’à 40 échantillons et six rebonds diffus), ainsi que les reflets précalculés au dixième étage. Les variantes de décoration sont appliquées dans le navigateur.
+Le sélecteur affiche le nom de l’ambiance de la suite. Les niveaux 1 à 3 sont des studios avec coin nuit ouvert, les niveaux 4 à 9 des logements familiaux. Les deux duplex occupent les paires 10–11 et 12–13. Le niveau 14 accueille un penthouse avec salle de réception. Les surfaces affichées sont des estimations de la maquette. Les variantes dans `plans.js` partagent une structure de base et modifient les cloisons, les zones meublées, les obstacles et les destinations. Chaque duplex a un escalier. Sélectionnez Escalier ou Palier puis le bouton de montée ou descente, ou avancez face aux marches. Ces aménagements sont propres à la visite WebGL, le fichier Blender conserve l’étage type. `interiors.js` modifie les têtes de lit, le linge de lit, les luminaires et les tableaux. La chambre secondaire utilise une autre palette de la même collection. Les surfaces conservées réutilisent deux cartes de lumière indirecte calculées avec Cycles (40 échantillons de jour, 20 de nuit et jusqu’à six rebonds diffus), ainsi que les reflets précalculés au dixième étage. Les variantes de décoration sont appliquées dans le navigateur.
 
 ## Domaine des Collines
 
@@ -60,7 +60,7 @@ Certains modèles glTF et une partie des textures proviennent de [Poly Haven](ht
 
 Le [fichier Blender](architecture/Solena.blend) inclut la tour, le hall, les jardins, le mobilier et six caméras. Ouvrez la scène **Résidence** pour le rendu Cycles. La scène **Étage type • édition** donne accès aux objets de l’appartement à l’échelle métrique. La tour utilise des collections liées. Seul le dixième étage affiche son mobilier dans la vue de travail pour alléger la scène.
 
-Le site charge les éléments Blender dans `assets/architecture.glb`, `assets/facade.glb` et `assets/portico.glb`. Il conserve le changement d’étage, les baies animées, les meubles et les jardins interactifs dans Three.js. Pour le web, Cycles calcule une carte de lumière diffuse sur les triangles de la visite. Embree complète cette carte avec deux rebonds diffus, les sources d’appoint et les ombres de contact. Le navigateur réutilise la texture composée et cinq captures de réflexion. Le soleil reste dynamique. La résolution peut baisser pendant un déplacement lent à afficher, puis revient à sa valeur initiale à l’arrêt. Il n’est pas nécessaire d’installer Blender pour visiter le site.
+Le site charge les éléments Blender dans `assets/architecture.glb`, `assets/facade.glb` et `assets/portico.glb`. Il conserve le changement d’étage, les baies animées, les meubles et les jardins interactifs dans Three.js. Pour le web, Cycles calcule une carte de lumière diffuse sur les triangles de la visite. Embree complète cette carte avec deux rebonds diffus, les sources d’appoint et les ombres de contact. Le navigateur réutilise la texture composée et cinq captures de réflexion par ambiance. Le soleil reste dynamique. La résolution peut baisser pendant un déplacement lent à afficher, puis revient à sa valeur initiale à l’arrêt. Il n’est pas nécessaire d’installer Blender pour visiter le site.
 
 ### Régénérer le modèle et les textures
 
@@ -85,7 +85,11 @@ blender -b --factory-startup --python-exit-code 1 --python architecture/residenc
 blender -b architecture/Solena.blend --python-exit-code 1 --python architecture/cycles.py
 python architecture/compose.py
 node architecture/lightmap.cjs
+blender -b architecture/Solena.blend --python-exit-code 1 --python architecture/cycles.py -- --night
+python architecture/compose.py --night
+node architecture/lightmap.cjs --night
 node architecture/probes.cjs
+node architecture/probes.cjs --night
 npm run offline
 npm run build
 ```

@@ -1,3 +1,4 @@
+import {switchLightmaps} from './lighting.js';
 import * as T from 'three';
 import {world,night,ambient,sun,flat,base,canvasMap,part,batch} from './model.js';
 import {estate} from './estate.js';
@@ -81,6 +82,7 @@ estate.traverse(m=>{
 });
 export function setNight(enabled){
   night.value=enabled?1:0;
+  switchLightmaps(enabled);
   sky.visible=path.visible=balconies.visible=enabled;
   sun.color.setHex(enabled?0x91b8fc:0xffe3bd);
   sun.intensity=enabled?.29:2.25;

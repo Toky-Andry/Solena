@@ -2,13 +2,14 @@
 Run after export.cjs using blender -b architecture/Solena.blend --python architecture/cycles.py.
 The source blend stays unmodified. Output is linear irradiance divided by pi.
 """
-import bpy, json, numpy as np
+import bpy, sys, json, numpy as np
 from pathlib import Path
 
 root=Path(__file__).resolve().parents[1]/'.tools'
 scene=bpy.context.scene
 scene.render.engine='CYCLES'
-scene.cycles.samples=40
+night='--night' in sys.argv
+scene.cycles.samples=20 if night else 40
 scene.cycles.max_bounces=7
 scene.cycles.diffuse_bounces=6
 scene.cycles.use_denoising=False
@@ -20,6 +21,28 @@ for c in scene.collection.children:
     c.hide_render=not c.name.startswith('07 |')
 for obj in scene.objects:
     if obj.type=='LIGHT' and obj.data.type=='SUN': obj.hide_render=True
+if night:
+    # Cool skylight and soft pools from practicals, without a solar component.
+    scene.world=bpy.data.worlds.new('Ciel nocturne')
+    scene.world.use_nodes=True
+    bg=scene.world.node_tree.nodes.get('Background')
+    bg.inputs['Color'].default_value=(.14,.29,.64,1)
+    bg.inputs['Strength'].default_value=.17
+    for lamp in scene.objects:
+        if lamp.type=='LIGHT' and lamp.data.type=='AREA':
+            lamp.data.energy*=1.32
+            lamp.data.color=(1,.65,.37) if lamp.data.size<1 else (1,.76,.54)
+    for x,z,h,w,power in [(4.4,.22,2.68,3,38),(-5.95,2.6,2.84,1.3,32),
+                          (0,.55,2.85,1,35),(-3,5.85,2.82,2,22),(4,5.85,2.82,2,22)]:
+        source=bpy.data.lights.new('Nuit','AREA')
+        source.energy=power
+        source.color=(1,.59,.29)
+        source.shape='RECTANGLE'
+        source.size=w
+        source.size_y=.19
+        emitter=bpy.data.objects.new('Nuit',source)
+        emitter.location=(x,-z,h+35)
+        scene.collection.objects.link(emitter)
 tri=np.fromfile(root/'geometry.bin',dtype=np.float32).reshape(-1,8)
 groups=np.array(json.loads((root/'reflectance.json').read_text()),dtype=np.float32)
 verts=tri[:,[0,2,1]].copy()
@@ -62,4 +85,4 @@ pixels=np.empty(2048*2048*4,dtype=np.float32)
 target.pixels.foreach_get(pixels)
 rgb=pixels.reshape(2048,2048,4)[:,:,:3]
 print('Cycles linear',np.percentile(rgb,[5,25,50,75,95,99]),flush=True)
-np.save(root/'cycles.npy',rgb)
+np.save(root/('cycles-night.npy' if night else 'cycles.npy'),rgb)
