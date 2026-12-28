@@ -3,6 +3,8 @@
 import {useEffect, useRef} from 'react';
 
 const icons = {
+  day:'M12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5m0-15.6-1.5 1.5M5.7 18.3l-1.5 1.5M17.5 12a5.5 5.5 0 1 1-11 0 5.5 5.5 0 1 1 11 0',
+  night:'M21.5 14.2A9.7 9.7 0 0 1 9.8 2.5a9.8 9.8 0 1 0 11.7 11.7ZM17 3v6m-3-3h6',
   leaf:'M4 20 17 7M5 17C-1 4 14 5 21 2c0 13-5 20-16 15Z',
   bed: 'M2 19V5m20 14v-8a3 3 0 0 0-3-3h-8v6M2 14h20M9 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
   area: 'M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6M8 16l8-8M8 12v4h4m0-8h4v4',
@@ -48,21 +50,37 @@ export default function Visit() {
     <div className="shade"></div>
     <header>
       <button id="home" aria-label="Vue extérieure">
-        <svg viewBox="0 0 44 48" width="44" height="48" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M2 44V18L22 4l20 14v26M8 44V21l14-10 14 10v23M14 44V24l8-6 8 6v20M20 44V27l2-2 2 2v17"/></svg>
-        <span>SOLÉNA<small>RÉSIDENCES</small></span>
+        <svg className="seal" viewBox="0 0 56 56" width="52" height="52" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+          <path d="M6 36V25a22 22 0 0 1 44 0v11M11 33v-8a17 17 0 0 1 34 0v8"/>
+          <circle cx="28" cy="23" r="7" fill="currentColor" stroke="none"/>
+          <path d="M3 34q12-6 25 0t25 0M3 39q12-6 25 0t25 0M8 44q9-4 20 0t20 0M16 48q5-1 12 1.5t11 1"/>
+        </svg>
+        <span>Soléna<small>Résidences</small></span>
       </button>
       <div className="place"><Icon name="pin" /> Domaine des Collines</div>
-      <button className="glass" id="info"><Icon name="info" /> La résidence</button>
+      <div className="period" role="group" aria-label="Éclairage">
+        <button id="day" aria-label="Jour" aria-pressed="true"><Icon name="day" /><span>Jour</span></button>
+        <button id="night" aria-label="Nuit" aria-pressed="false"><Icon name="night" /><span>Nuit</span></button>
+      </div>
+      <button className="glass" id="info" aria-label="La résidence" aria-haspopup="dialog"><Icon name="info" /><span>La résidence</span></button>
       <button className="glass circle" id="full" aria-label="Plein écran"><Icon name="full" /></button>
     </header>
     <section id="panel">
-      <h1>Choisissez votre étage</h1>
-      <div className="picker">
-        <button id="down" className="circle" aria-label="Étage inférieur"><Icon name="minus" /></button>
-        <output id="floor"></output>
-        <button id="up" className="circle" aria-label="Étage supérieur"><Icon name="plus" /></button>
+      <div className="floorChoice">
+        <svg id="elevation" viewBox="0 0 70 94" aria-hidden="true" fill="none">
+          <path stroke="currentColor" strokeWidth=".8" d="M4 90h62M13 90V12h44v78M20 12V6h30v6M24 12v77m22-77v77"/>
+          {Array.from({length:14},(_,i)=><rect key={i} x={8+Math.round(Math.sin(i)*2)} y={82-i*5.36} width="54" height="3.45" rx="1.45"/>)}
+        </svg>
+        <div>
+          <h1>Choisir un étage</h1>
+          <div className="picker">
+            <button id="down" className="circle" aria-label="Étage inférieur"><Icon name="minus" /></button>
+            <output id="floor" aria-label="Étage sélectionné"></output>
+            <button id="up" className="circle" aria-label="Étage supérieur"><Icon name="plus" /></button>
+          </div>
+        </div>
       </div>
-      <div className="ambience"><span id="kind" /> · <strong id="ambience" /></div>
+      <div className="ambience" aria-live="polite"><span id="kind" /><strong id="ambience" /></div>
       <div className="details"><span><Icon name="bed" /><span id="beds" /></span><span><Icon name="area" /><span id="area" /></span></div>
       <button id="enter">Visiter l’appartement <Icon name="arrow" /></button>
       <button id="garden"><Icon name="leaf" /> Explorer les jardins</button>
@@ -78,14 +96,19 @@ export default function Visit() {
     </section>
     <nav aria-label="Points de visite"></nav>
     <div id="status" role="status">Préparation de la visite 3D…</div>
-    <dialog>
-    <button id="close" className="circle" aria-label="Fermer">×</button>
-    <h2>Soléna Résidences</h2>
-    <p>Domaine des Collines</p>
-    <p>Du 1er au 3e étage, visitez les studios avec coin nuit ouvert. Du 4e au 9e, découvrez les appartements familiaux. Les duplex occupent les étages 10 et 11 puis 12 et 13. Le penthouse du 14e possède une salle de réception.</p>
-    <p>Sélectionnez un niveau sur la façade ou avec ↑ et ↓. Dans un duplex, rejoignez l’escalier puis utilisez le bouton pour changer de niveau. Les surfaces indiquées sont approximatives.</p>
-    <p>Sur la terrasse, cliquez sur Salon pour entrer. Choisissez ensuite une pièce ou cliquez au sol pour avancer. Glissez pour regarder autour de vous. Pour marcher, utilisez les flèches, ZQSD ou WASD. Sur mobile, maintenez la flèche à l’écran.</p>
-    <small>Projet fictif · Maquette 3D interactive</small>
+    <dialog aria-labelledby="about-title">
+      <button id="close" className="circle" aria-label="Fermer">×</button>
+      <h2 id="about-title">Soléna Résidences</h2>
+      <p className="address"><Icon name="pin" /> Domaine des Collines</p>
+      <dl>
+        <div><dt>01 – 03</dt><dd>Studios avec coin nuit ouvert</dd></div>
+        <div><dt>04 – 09</dt><dd>Appartements familiaux</dd></div>
+        <div><dt>10 – 13</dt><dd>Deux duplex avec escalier intérieur</dd></div>
+        <div><dt>14</dt><dd>Penthouse avec salle de réception</dd></div>
+      </dl>
+      <p>Choisissez un étage sur la façade ou avec les flèches ↑ et ↓. Dans les duplex, suivez l’escalier pour changer de niveau.</p>
+      <p>Glissez pour regarder autour de vous. Pour avancer, cliquez au sol, utilisez les flèches ou maintenez le bouton ↑ sur mobile.</p>
+      <small>Projet fictif · Surfaces approximatives</small>
     </dialog>
     </main>
   );

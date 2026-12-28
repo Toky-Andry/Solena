@@ -12,23 +12,11 @@ i { display:flex }
 .shade { pointer-events:none; background:linear-gradient(#06192c59,transparent 19%,transparent 68%,#06131cb8) }
 main:not(.visiting) .shade { background:linear-gradient(#06192c50,transparent 19%,transparent 75%,#06131c47) }
 header { position:absolute; top:4vh; left:var(--edge); right:var(--edge); display:flex; gap:12px; align-items:center; text-shadow:0 1px 6px #0004 }
-#home { margin-right:auto; font:26px Georgia,serif; letter-spacing:.14em; text-shadow:inherit }
-#home small { display:block; font:9px Arial; letter-spacing:.42em; margin-top:4px }
-.place { display:flex; gap:8px; align-items:center; font-size:14px; position:absolute; left:50%; transform:translateX(-50%) }
 .glass,.circle { border-radius:50px; border:1px solid #ffffff70; height:44px; padding:0 19px; font-size:14px }
 .glass { background:#17212d42; backdrop-filter:blur(18px) }
 .circle { width:44px; padding:0 }
 .glass:hover,.circle:enabled:hover { background:#ffffff40 }
-#panel { position:absolute; top:47%; transform:translateY(-50%); right:8%; width:350px; padding:32px; border:1px solid #ffffff61; border-radius:26px; background:linear-gradient(140deg,#392d296e,#141c25a8); backdrop-filter:blur(26px); box-shadow:0 16px 60px #28130325; text-align:center }
 h1,h2 { font:normal 29px Georgia,serif; margin:0; letter-spacing:-.03em }
-.picker,.details { display:flex; align-items:center; justify-content:space-between }
-.picker { padding:20px 14px }
-output { font:84px/1 Georgia,serif; letter-spacing:-.055em }
-.details { border-top:1px solid #fff5; padding:22px 0; justify-content:center; font-size:14px }
-.details span { display:flex; gap:9px; padding:0 17px; align-items:center }
-.details span+span { border-left:1px solid #fff6 }
-#enter { background:#fffcf4; color:#262520; width:100%; border-radius:40px; height:54px; font-weight:600; gap:18px }
-#enter:hover { background:#ffe7c5 }
 #inside,.visiting #panel,.visiting #levels,.visiting #marker,.visiting .place { opacity:0; pointer-events:none; visibility:hidden }
 #tour {  cursor:grab; touch-action:none }
 #tour:active { cursor:grabbing }
@@ -48,35 +36,21 @@ dialog::backdrop { background:#121b2580; backdrop-filter:blur(6px) }
 #close { float:right; height:30px; width:30px; font-size:26px }
 
 @media(max-width:1050px) {
- .place { display:none }
- #panel { right:4%; width:315px; padding:24px }
  #marker { left:48% }
 }
 @media(max-width:800px),(max-aspect-ratio:11/10) {
  header { top:20px; gap:7px }
- #home { font-size:19px; gap:6px }
- #home svg { width:31px }
- #home small { font-size:7px }
  .glass { font-size:12px; padding:0 11px; height:38px; gap:5px }
  .circle { width:38px; height:38px; padding:0 }
- #panel { top:auto; bottom:5vh; left:50%; transform:translateX(-50%); width:min(91%,410px); padding:15px 18px; display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:10px }
  h1 { font-size:21px; text-align:left }
- .picker { padding:0 }
- output { font-size:40px }
- .details { display:none }
- #enter { grid-column:1/-1; height:44px; font-size:14px }
  #marker { left:46%; padding:7px 10px; font-size:11px }
  #hint { bottom:14vh }
  .caption,#zoom { bottom:22vh }
  .caption h2 { font-size:32px }
 }
 @media(max-height:600px) and (orientation:landscape) {
- #panel { top:46%; bottom:auto; left:auto; right:3%; transform:translateY(-50%); width:310px; padding:12px; display:grid; grid-template-columns:1fr 1fr; gap:8px }
  h1 { font-size:19px }
- .picker { padding:0 }
- output { font-size:36px }
  .details,#hint,.place { display:none }
- #enter { grid-column:1/-1; height:36px }
  #marker { left:45%; font-size:10px; padding:6px }
  header { top:6px }
  #back { top:19vh }
@@ -121,41 +95,110 @@ main:not(.visiting) nav,.moving #points,.moving #hint,.moving #walk,.moving #zoo
 }
 
 
-#garden { grid-column:1/-1; width:100%; height:44px; margin:10px 0 -12px; border-radius:28px; font-size:14px }
-#garden:hover { background:#ffffff20 }
-@media(max-width:800px),(max-aspect-ratio:11/10),(max-height:600px) {
-  #garden { margin:0; height:32px; font-size:13px }
-}
 @media(max-height:400px) and (orientation:landscape) {
   header { top:2px }
-  #panel { top:56%; gap:4px }
 }
 main[aria-busy="true"] :is(#panel,#levels,#marker,header button) { visibility:hidden }
 main[aria-busy="true"] #status { top:48% }
-.ambience { grid-column:1/-1; margin:-5px 0 18px; font-size:14px; color:#fff9ed }
-.ambience strong { font-family:Georgia,serif; font-weight:400; font-size:19px; margin-left:6px }
-@media(max-width:800px),(max-aspect-ratio:11/10),(max-height:600px){
-  .ambience { margin:0; font-size:12px }
-  .ambience strong { font-size:16px }
-}
 #stairs {position:absolute;top:16%;left:50%;transform:translateX(-50%);background:#17212dbd;white-space:nowrap}
 #stairs[hidden] {display:none}
-.details span span {padding:0}
-.details>span {padding:0 10px}
-.ambience {font-size:13px}
-.ambience strong {margin-left:0;font-size:16px}
-@media(min-width:801px) and (min-aspect-ratio:11/10) and (min-height:601px){
-  #panel {width:304px;padding:23px 22px;border-radius:22px}
-  #panel h1 {font-size:25px}
-  .picker {padding:15px 10px}
-  output {font-size:67px}
-  #panel .circle {width:38px;height:38px}
-  .ambience {margin:0 0 13px}
-  .details {padding:16px 0;font-size:13px}
-  #enter {height:47px;font-size:14px}
-  #garden {margin:5px 0 -9px;height:40px}
-}
 @media(max-height:430px){
-  .ambience,.ambience strong {font-size:12px}
   #stairs {top:4%}
 }
+
+/* The elevation repeats the curved edges of the balcony slabs. */
+main { --ink:#153734; --paper:#faf9f4; --gold:#e9c482; --border:#18372f26; font-family:"Segoe UI",Arial,sans-serif }
+header { top:clamp(16px,3.6vh,44px); gap:10px }
+#home {margin-right:auto;gap:11px;text-shadow:0 2px 12px #07191bc4; text-align:left}
+.seal {color:#ffe2a8;filter:drop-shadow(0 1px 4px #10262590)}
+#home span {font: 38px/.94 Georgia,serif;letter-spacing:.015em}
+#home small {display:block;text-transform:uppercase;letter-spacing:.34em;font:500 9px/1.2 "Segoe UI",sans-serif;margin:7px 0 0 3px}
+.place,.address {display:flex;align-items:center;gap:7px}
+.place {font-size:14px;margin-right:24px;font-weight:500}
+header .glass,.period,#back,#zoom button {background:#0a2628bf;border:1px solid #ffffff42;backdrop-filter:blur(14px);height:43px}
+header .glass:hover,#back:hover,#zoom button:hover {background:#193c3b}
+header #info {font-weight:500;font-size:14px;gap:8px}
+.period {display:flex;padding:4px;border-radius:30px}
+.period button {font-size:13px;font-weight:500;gap:6px;padding:0 13px;border-radius:22px}
+.period svg {width:17px}
+.period button[aria-pressed=true] {background:var(--paper);color:var(--ink)}
+.period button[aria-pressed=false]:hover {background:#ffffff20}
+#marker {background:var(--paper);color:var(--ink);font-weight:600}
+#panel,dialog {background:var(--paper);color:var(--ink);border:1px solid #fff9;border-radius:20px;box-shadow:0 18px 60px #061a2645}
+#panel {position:absolute;right:6%;top:51%;transform:translateY(-50%);width:302px;padding:22px}
+.floorChoice {display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid var(--border);padding-bottom:15px}
+.floorChoice>div {flex:auto}
+#elevation {height:94px;width:69px;color:#52746b}
+#elevation rect {fill:#f8faf4;stroke:currentColor;stroke-width:.83}
+#elevation .selected {fill:#ab6a25;stroke:#ab6a25}
+h1 {font:500 15px/1.3 "Segoe UI",sans-serif;text-align:center;letter-spacing:.01em}
+.picker {display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.picker button,#close {border:1px solid #17383244;width:36px;height:36px}
+.picker button:hover:enabled,#close:hover {background:#dce6df}
+#panel button:focus-visible,dialog button:focus-visible {outline-color:#ae6621}
+output {font: 57px/1 Georgia,serif;letter-spacing:-.055em;padding-right:3px;font-variant-numeric:tabular-nums}
+.ambience,.details {display:flex;align-items:baseline;justify-content:space-between}
+.ambience {margin:14px 0 8px;gap:6px}
+#kind {font:24px/1.15 Georgia,serif;letter-spacing:-.035em}
+#ambience {font-size:13px;font-weight:500;color:#6d5639;text-align:right}
+.details {justify-content:flex-start;font-size:14px;color:#37534e;gap:13px;margin:0 0 18px}
+.details>span {display:flex;align-items:center;gap:7px;white-space:nowrap}
+.details>span+span {border-left:1px solid var(--border);padding-left:13px}
+.details svg {width:18px}
+#enter,#garden {font-size:14px;font-weight:600;width:100%;height:46px;border-radius:11px}
+#enter {background:var(--ink);color:white;gap:13px}
+#enter:hover {background:#24544e}
+#garden {margin:7px 0 -8px;height:39px}
+#garden:hover {background:#e1e9e2}
+dialog {padding:28px;max-height:85dvh}
+dialog h2 {font-size:28px}
+dialog p,dialog dl {font-size:14px}
+.address {margin:5px 0 21px;color:#4d695e}
+dialog dl div {display:flex;align-items:baseline;gap:13px;border-top:1px solid var(--border);padding:9px 0}
+dialog dt {width:62px;flex-shrink:0;color:#886134;font:17px Georgia,serif}
+dialog dd {margin:0}
+dialog small {opacity:.75}
+.night #panel {background:#10252bf5;border-color:#c7dbdd4d;color:#fffbf2;--border:#ffffff36}
+.night #ambience,.night #elevation {color:var(--gold)}
+.night #elevation rect {fill:#12282b}
+.night #elevation .selected,.night #enter {fill:var(--gold);stroke:var(--gold);background:var(--gold);color:#142627}
+.night #enter:hover {background:#ffe0aa}
+.night .details {color:#cdd9d4}
+.night #garden:hover,.night .picker button:hover:enabled {background:#ffffff18}
+.night .picker button {border-color:#ffffff54}
+@media(max-width:1040px){.place {display:none} #panel{right:3.5%}}
+@media(max-width:800px),(max-aspect-ratio:11/10),(max-height:600px){
+ header {gap:6px;top:14px}
+ #home {gap:6px}
+ #home span {font-size:26px}
+ #home small {font-size:6px;margin-top:5px}
+ .seal {width:34px;height:37px}
+ .place,#info span,.period span {display:none}
+ header #info,header #full,.period {height:38px}
+ header #info,header #full {width:38px;padding:0}
+ .period button {padding:0 9px}
+ #panel {top:auto;transform:translateX(-50%);left:50%;right:auto;bottom:3.5vh;width:min(92%,400px);border-radius:16px;padding:15px 18px}
+ .floorChoice {padding-bottom:10px;gap:10px}
+ #elevation {width:43px;height:56px}
+ .floorChoice>div {display:flex;gap:8px;justify-content:space-between;align-items:center}
+ .picker {gap:8px;margin:0}
+ h1 {font-size:14px}
+ output {font-size:38px}
+ .ambience {margin:10px 0 4px}
+ #kind {font-size:21px}
+ .details {margin-bottom:10px;font-size:13px}
+ #enter {height:42px}
+ #garden {height:34px;margin:3px 0 -6px}
+}
+@media(max-width:370px){#elevation{display:none}.picker{gap:4px}}
+@media(max-height:600px) and (orientation:landscape){
+ header {top:6px}
+ #panel {width:276px;right:3%;left:auto;bottom:auto;top:55%;transform:translateY(-50%);padding:12px}
+ #elevation {display:none}
+ .picker {gap:4px}
+ h1 {font-size:13px}
+ #kind {font-size:19px}
+ #ambience {font-size:12px}
+ #enter {height:36px}
+}
+@media(max-height:380px){.details{display:none}.ambience{margin:6px 0}.floorChoice{padding-bottom:5px}}

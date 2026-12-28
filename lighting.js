@@ -1,4 +1,5 @@
 import {addReflections} from './reflections.js';
+import {night} from './model.js';
 import * as T from 'three';
 
 // Each surface has a second UV set for its illumination. Keep the packing
@@ -106,7 +107,8 @@ export async function lightApartment(group,texture) {
     const woven=material.name==='woven';
     material.customProgramCacheKey=()=>woven?'woven':mode;
     material.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace(
+      shader.uniforms.solenaNight=night;
+      shader.fragmentShader='uniform float solenaNight;\n'+shader.fragmentShader.replace(
         '#include <lights_fragment_maps>',
         'irradiance = vec3(0.0);\n#include <lights_fragment_maps>'
       );
@@ -130,6 +132,7 @@ export async function lightApartment(group,texture) {
       // Smooth the highlight shoulder so white ceramics keep their detail.
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         outgoingLight=max(vec3(0.),outgoingLight-.52*reflectedLight.directDiffuse);
+        outgoingLight*=mix(vec3(1.),vec3(.86,.65,.48),solenaNight);
         float luminance=dot(outgoingLight,vec3(.2126,.7152,.0722));
         outgoingLight*=.81*(1.-.41/(1.+24.*luminance));
         vec3 above=max(outgoingLight-vec3(.72),vec3(0.));

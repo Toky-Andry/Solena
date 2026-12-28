@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {surface,box,part,mat,shadow,batch,canvasMap,black,light} from './model.js';
+import {night,surface,box,part,mat,shadow,batch,canvasMap,black,light} from './model.js';
 
 // Distances in metres. Keep the location of every tree stable across loads.
 let seed=327;
@@ -194,9 +194,10 @@ for(const mesh of built.children){
 }
 for(const piece of [...layers,built.children.find(m=>m.material===meadow)]) {
   piece.material.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.uniforms.solenaNight=night;
+    shader.fragmentShader='uniform float solenaNight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       float haze=smoothstep(72.,310.,gl_FragCoord.z/gl_FragCoord.w);
-      outgoingLight=mix(outgoingLight,vec3(.111,.17,.215),haze*.69);
+      outgoingLight=mix(outgoingLight,mix(vec3(.111,.17,.215),vec3(.004,.009,.021),solenaNight),haze*.69);
       #include <opaque_fragment>`);
   };
 }

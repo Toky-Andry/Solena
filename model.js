@@ -142,7 +142,9 @@ export function plant(group,x,y,z,s=1) {
 // The horizon and all reflective surfaces share an equirectangular sky.
 alps.wrapS=T.RepeatWrapping;
 alps.wrapT=T.ClampToEdgeWrapping;
+export const night={value:0};
 export const horizonGLSL=`
+  uniform float night;
   vec2 horizonUV(vec3 ray) {
     float a=asin(clamp(ray.y,-1.,1.));
     float elevation=.508+.052*smoothstep(2.,36.,cameraPosition.y)+.27*a+.081*tanh(4.4*a);
@@ -150,7 +152,7 @@ export const horizonGLSL=`
   }
 `;
 const sky = new T.Mesh(new T.SphereGeometry(420,64,32),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{image:{value:alps}},
+  side:T.BackSide,depthWrite:false,uniforms:{night,image:{value:alps}},
   vertexShader:`varying vec3 direction;
     void main(){
       direction = position;
@@ -162,6 +164,11 @@ const sky = new T.Mesh(new T.SphereGeometry(420,64,32),new T.ShaderMaterial({
     void main(){
       vec3 ray = normalize(direction);
       vec3 color=texture2D(image,horizonUV(ray)).rgb;
+      if(night>.5){
+        vec3 blue=color*vec3(.017,.046,.125);
+        float haze=exp(-abs(ray.y-.04)*7.);
+        color=blue+vec3(.008,.012,.026)*haze;
+      }
       gl_FragColor=vec4(color,1.);
       #include <colorspace_fragment>
     }`
@@ -170,7 +177,8 @@ sky.frustumCulled = false;
 // Shade the horizon only where opaque geometry left the depth buffer empty.
 sky.renderOrder = 1000;
 world.add(sky);
-world.add(new T.HemisphereLight(0xfff5ed,0xf6d4bb,1.33));
+export const ambient=new T.HemisphereLight(0xfff5ed,0xf6d4bb,1.33);
+world.add(ambient);
 export const sun = new T.DirectionalLight(0xffe3bd,2.25);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera,{left:-12,right:12,top:10,bottom:-10,near:.5,far:55});

@@ -8,6 +8,10 @@ Téléchargez [Solena.html](./Solena.html) avec le bouton **Download raw file** 
 
 Faites glisser la souris pour regarder autour de vous. Cliquez sur le sol pour avancer ou utilisez les flèches, ZQSD ou WASD. Sur mobile, maintenez la flèche à l’écran pour marcher.
 
+Les boutons **Jour** et **Nuit** restent disponibles dans la tour et pendant la visite, y compris dans les jardins. Sur mobile, touchez le soleil ou la lune. Le changement conserve la position et l’étage. La scène démarre de jour après un rechargement.
+
+Le mode nuit utilise une lumière ambiante froide, un ciel étoilé, des vitrages aux intensités variables et des halos regroupés par zone dans `evening.js`. Les pièces utilisent la carte de lumière Cycles existante, avec une modulation nocturne des couleurs et des intensités. Le jardin est écarté du rendu lorsque la projection de ses limites tient dans la dalle sous la caméra.
+
 ## Développement
 
 La V3 a été testée avec Node.js 24 et npm. Depuis la racine du dépôt, lancez ces commandes.
@@ -86,6 +90,6 @@ npm run offline
 npm run build
 ```
 
-Testez le parcours des quatorze étages et les quatre changements de niveau avec `node architecture/visit-plans.cjs` après l’export hors connexion. Le test de performance utilise le 6e étage par défaut et accepte par exemple `--floor=14`.
+Testez le parcours des quatorze étages et les quatre changements de niveau avec `node architecture/visit-plans.cjs` après l’export hors connexion. Le test de performance utilise le 6e étage par défaut et accepte par exemple `--floor=14`. Utilisez `--night` pour la nuit, et `--living` pour limiter le parcours à la terrasse et au salon.
 
 Pour mesurer la rotation dans le salon et les jardins, exécutez `node architecture/benchmark.cjs Solena.html`. Ce test Chrome chronomètre 120 intervalles après 15 images de chauffe, à 960 × 600 pixels sans résolution adaptative. Vous pouvez passer plusieurs fichiers HTML en arguments pour comparer les versions sur la même machine. Ajoutez `--walk` pour mesurer la marche avec la résolution adaptative. L’option `--all` inclut les neuf destinations. Le rapport indique la largeur finale du rendu et le 90e centile des intervalles entre images. Une commande de test sur le serveur local est `node architecture/benchmark.cjs --walk --all http://127.0.0.1:3014/`.

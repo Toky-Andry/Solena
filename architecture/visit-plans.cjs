@@ -9,12 +9,20 @@ const assert=require('node:assert');
  p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,400))});
  p.setDefaultTimeout(24000);
  const start=Date.now();
- await p.goto(require('node:url').pathToFileURL('Solena.html').href);
+ const args=process.argv.slice(2);
+ await p.goto(args.includes('--local')?'http://127.0.0.1:3014/':require('node:url').pathToFileURL('Solena.html').href);
  await p.waitForSelector('#levels button');
  console.log('startup ms',Date.now()-start);
- const levels=process.argv.slice(2).map(Number);
+ const levels=args.filter(v=>!v.startsWith('--')).map(Number);
+ await p.click('#info');
+ assert.ok(await p.locator('dialog').isVisible());
+ await p.click('#close');
 for(const i of levels.length?levels:[10,1,2,3,4,5,6,7,8,9,11,12,13,14]){
   await p.locator('#levels button').nth(i-1).click();
+  const mode=i%2 || args.includes('--night') ? 'night':'day';
+  await p.click('#'+mode);
+  assert.equal(await p.getAttribute('#'+mode,'aria-pressed'),'true');
+  assert.equal(await p.locator('#elevation rect.selected').count(),1);
   await p.click('#enter');
   await p.waitForSelector('main:not(.moving)');
   for(const id of [2,3,4,6,5]){
@@ -30,6 +38,8 @@ for(const i of levels.length?levels:[10,1,2,3,4,5,6,7,8,9,11,12,13,14]){
     await p.locator('nav button').nth(6).click();
     await p.waitForSelector('main:not(.moving)');
   }
+  await p.click(mode==='night'?'#day':'#night');
+  assert.equal(await p.getAttribute('#'+mode,'aria-pressed'),'false');
   await p.click('#back');
   await p.waitForSelector('main:not(.moving):not(.visiting)',{timeout:3600});
   console.log(i,'ok');

@@ -1,6 +1,6 @@
 import {architecture} from './architecture/materials.js';
 import * as T from 'three';
-import {world, flat, base, height, sun, box, tube, part, mat, plain, light, black, stone, batch, canvasMap, shadow, surface} from './model.js';
+import {night,world, flat, base, height, sun, box, tube, part, mat, plain, light, black, stone, batch, canvasMap, shadow, surface} from './model.js';
 
 import {model} from './library.js';
 import {glazing,windows} from './glazing.js';
@@ -110,6 +110,19 @@ balcony.traverse(piece=>{
   if(piece.material.name==='Porcelain') sunScreens.push(stack);
   stack.receiveShadow=true;
   stack.material=stack.material.clone();
+  if(piece.material.name==='Porcelain'){
+    // Spill from the concealed strip onto the rounded porcelain fascia.
+    stack.material.onBeforeCompile=shader=>{
+      shader.uniforms.evening=night;
+      shader.vertexShader='varying float fasciaY;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\nfasciaY=position.y;');
+      shader.fragmentShader='uniform float evening; varying float fasciaY;\n'+shader.fragmentShader.replace(
+        '#include <opaque_fragment>',`
+          float edge=smoothstep(.04,.268,-fasciaY);
+          outgoingLight+=vec3(.72,.32,.079)*evening*edge*edge;
+          #include <opaque_fragment>`);
+    };
+  }
   slabParts.push(stack);
   world.add(stack);
 });

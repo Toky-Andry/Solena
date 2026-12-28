@@ -16,9 +16,10 @@ async function measure(browser,file) {
     await p.waitForSelector('#levels button');
     const level=Number(process.argv.find(v=>v.startsWith('--floor='))?.split('=')[1]||6);
     await p.locator('#levels button').nth(level-1).click();
+    if(process.argv.includes('--night')) await p.click('#night');
     await p.click('#enter');
     await p.waitForSelector('main:not(.moving)');
-    for(const id of all?[1,2,3,4,5,6,7,8,9]:[2,7]){
+    for(const id of all?[1,2,3,4,5,6,7,8,9]:process.argv.includes('--living')?[1,2]:[2,7]){
       await p.emulateMedia({reducedMotion:'reduce'});
       const button=p.locator('nav button').nth(id);
       await button.click();

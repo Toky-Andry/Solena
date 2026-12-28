@@ -9,6 +9,7 @@ import {seconds} from './fountain.js';
 import {gsap} from 'gsap';
 import {opening} from './entrance.js';
 
+import {setNight,showFacadeGlow} from './evening.js';
 import {changePlan,adjacentVisible} from './plans.js';
 import {selectInterior} from './interiors.js';
 import {treeDetail} from './trees.js';
@@ -165,11 +166,11 @@ function resolution(now) {
   const elapsed=now-lastMotion;
   lastMotion=now;
   if(elapsed>110) slowFrames=0;
-  else if(elapsed>23) slowFrames+=Math.min(3,Math.round(elapsed/16.67)-.65);
+  else if(elapsed>21) slowFrames+=Math.min(3,Math.round(elapsed/16.67)-.45);
   else if(elapsed>0) slowFrames=Math.max(0,slowFrames-.08);
   if(slowFrames>=3){
     const ratio=renderer.getPixelRatio();
-    if(ratio===fullRatio) renderer.setPixelRatio(fullRatio*.82);
+    if(ratio===fullRatio) renderer.setPixelRatio(fullRatio*.84);
     else if(ratio>fullRatio*.68) renderer.setPixelRatio(fullRatio*.68);
     slowFrames=0;
   }
@@ -182,6 +183,20 @@ function resolution(now) {
       draw();
     },170);
   }
+}
+// Project the garden bounds onto the slab at eye level. If even the
+// treetops project inside the opaque footprint, the entire site is hidden.
+function gardenHidden(aspect){
+  const eye=pose.y-base(level);
+  if(eye<1.4 || eye>1.6 || pose.y<=12 || Math.abs(pose.z)>7.12 || crossing) return false;
+  const t=eye/(pose.y-10.5);
+  if(Math.abs(pose.x)*(1-t)+34.2*t>8.12) return false;
+  const extent=Math.tan(pose.fov*Math.PI/360);
+  const forward=Math.cos(pose.yaw)*Math.cos(pose.pitch);
+  const span=extent*(Math.abs(Math.sin(pose.yaw))*aspect+
+                    Math.abs(Math.cos(pose.yaw)*Math.sin(pose.pitch)));
+  const near=pose.z*(1-t);
+  return (forward>span || near+24.2*t<7.12) && (forward< -span || near-24.2*t> -7.12);
 }
 function draw() {
   poolFrame=performance.now();
@@ -196,10 +211,11 @@ function draw() {
   // From the upper apartments the continuous balcony slab completely
   // masks the site at ground level. Restore it before crossing the sill.
   const interior=pose.y>31 && Math.abs(pose.z)<4.8 && Math.abs(pose.x)<7.4;
+  showFacadeGlow(Math.hypot(pose.x,pose.z)>38);
   setEstateDetail(pose.y);
   adjacentVisible(pose,crossing);
   apartmentDetail(level,pose.y>4.5,interior);
-  gardens.visible=podium.visible=!interior;
+  gardens.visible=podium.visible=!interior && !gardenHidden(w/h);
   if(gardens.visible){
     treeDetail(camera);
     updatePlants(camera);
@@ -226,6 +242,8 @@ function selectLevel(n) {
   for(const {button} of anchors) button.textContent=destinations[button.dataset.target].name;
   outsideLight=false;
   renderer.shadowMap.needsUpdate=true;
+  for(const [i,rect] of Array.from(get('#elevation').querySelectorAll('rect')).entries())
+    rect.classList.toggle('selected',i===level-1);
   get('#floor').value=String(level).padStart(2,'0');
   get('#marker').textContent=label(level);
   get('#down').disabled=level===1;
@@ -443,6 +461,15 @@ get('#up').onclick=()=>selectLevel(level+1);
 get('#garden').onclick=()=>visit(gardenStart);
 get('#enter').onclick=get('#marker').onclick=()=>visit(1);
 get('#home').onclick=get('#back').onclick=()=>visit(0);
+function timeOfDay(isNight){
+  main.classList.toggle('night',isNight);
+  get('#night').ariaPressed=String(isNight);
+  get('#day').ariaPressed=String(!isNight);
+  setNight(isNight);
+  draw();
+}
+get('#day').onclick=()=>timeOfDay(false);
+get('#night').onclick=()=>timeOfDay(true);
 get('#info').onclick=()=>dialog.showModal();
 get('#close').onclick=()=>dialog.close();
 const full=get('#full');
@@ -536,6 +563,7 @@ document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()),{signal});
 window.addEventListener('resize',resize,{signal});
 selectLevel(level);
 resize();
+timeOfDay(main.classList.contains('night'));
 status.textContent='';
 main.setAttribute('aria-busy','false');
 return () => {

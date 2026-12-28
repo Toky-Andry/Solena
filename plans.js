@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {cushion,bedspread} from './textiles.js';
-import {world,flat,base,height,mat,fabric,carpet as weave,painting,wood,stone,marble,black,brass,linen,light,box,tube,rod,oval,batch,shadow} from './model.js';
+import {night,world,flat,base,height,mat,fabric,carpet as weave,painting,wood,stone,marble,black,brass,linen,light,box,tube,rod,oval,batch,shadow} from './model.js';
 import {obstacles} from './apartment.js';
 import {stairOpening} from './tower.js';
 import {usePlan} from './paths.js';
@@ -10,7 +10,34 @@ const carpet=mat(0xcbb59b,weave);
 const framed=mat(0xffffff,painting);
 const softGreen=mat(0x627a67,fabric),softBlue=mat(0x586b8a,fabric);
 const cream=mat(0xffe2c1,fabric);
+const crystal=new T.MeshPhongMaterial({color:0xc4e6e6,specular:0xffffed,shininess:95,transparent:true,opacity:.36,side:T.DoubleSide,depthWrite:false});
 const cache=new Map();
+// Movable furnishings have no UVs in the fixed Cycles atlas. Approximate
+// bounced light and local warm pools in their own floor coordinates.
+function finishRoom(group){
+  batch(group,true);
+  for(const mesh of group.children){
+    if(!mesh.material.isMeshStandardMaterial || mesh.material.transparent) continue;
+    const m=mesh.material=mesh.material.clone();
+    m.onBeforeCompile=shader=>{
+      shader.uniforms.evening=night;
+      shader.vertexShader='varying vec3 roomPos;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\nroomPos=position;');
+      shader.fragmentShader='uniform float evening; varying vec3 roomPos;\n'+shader.fragmentShader.replace(
+        '#include <opaque_fragment>',`
+          vec2 p=roomPos.xz;
+          vec2 offset=p-(p.y<0.?vec2(5.25,-2.8):vec2(4.2,2.45));
+          float overhead=1./(1.+.56*dot(offset,offset));
+          float falloff=smoothstep(0.,.58,roomPos.y);
+          vec3 warm=vec3(1.,.685,.39);
+          float bounce=.11+.15*falloff+.42*overhead;
+          outgoingLight+=warm*diffuseColor.rgb*bounce*(.26+.77*evening);
+          outgoingLight+=warm*metalnessFactor*(.045+.19*overhead);
+          outgoingLight*=.73+.27*falloff;
+          #include <opaque_fragment>`);
+    };
+  }
+}
 function build(n){
   const studio=n<=3, duplex=n>=10&&n<=13, pent=n===14;
   const upper=duplex && n%2===1, twin=[5,7,9].includes(n);
@@ -53,6 +80,10 @@ function build(n){
     b(wood,x,.78,z,w,.08,.63,.018);
     for(const side of [-1,1]) b(walnut,x+side*(w/2-.08),.397,z,.08,.76,.59);
     b(black,x,1.065,z-.14,.65,.39,.032,.012);
+    b(framed,x,1.065,z-.121,.612,.352,.006);
+    pillar(x-w*.34,z,.841,.036,.086,brass);
+    pillar(x-w*.34,z,1.038,.39,.013,brass);
+    pillar(x-w*.34,z,1.258,.092,.138,light);
     b(brass,x,.885,z-.14,.042,.15,.034);
     b(black,x,.829,z+.161,.42,.016,.14);
     pillar(x,z+.41,.435,.14,.263,moss);
@@ -78,6 +109,13 @@ function build(n){
       const tx=x+dx*(r-.225),tz=z+dz*(r-.225);
       pillar(tx,tz,.818,.019,.157,linen);
       pillar(tx,tz,.834,.015,.126,stone);
+      const gx=tx-.165*dx+.134*dz,gz=tz-.165*dz-.134*dx;
+      pillar(gx,gz,.813,.007,.042,brass);
+      pillar(gx,gz,.864,.097,.005,brass);
+      const cup=new T.LatheGeometry([[.004,.09],[.039,.113],[.044,.139],[.034,.185]].map(a=>new T.Vector2(...a)),20);
+      const stemware=new T.Mesh(cup,crystal);
+      stemware.position.set(gx,.81,gz);group.add(stemware);
+      b(softGreen,tx,.852,tz,.107,.019,.201,.008).rotation.y=angle;
       b(brass,tx+dz*.19,.817,tz-dx*.19,.019,.011,.23).rotation.y=angle;
       pillar(px,pz,.47,.12,.25,moss);
       pillar(px,pz,.244,.41,.058,brass);
@@ -100,6 +138,30 @@ function build(n){
       }
       oval(group,stone,x+(i%2?-.26:.26)*w,y+.158,z+.17,.126,.13,.105);
     }
+  }
+  // Bronze reading lights sit in the fluted oak either side of the screen.
+  for(const x of [-4.69,-1.08]){
+    b(black,x,1.55,-.061,.09,1.31,.059,.011);
+    b(brass,x,1.55,-.017,.048,1.34,.032,.008);
+    b(light,x,1.55,.002,.017,1.23,.008);
+  }
+  // Terrace side table with a ribbed pedestal and two hurricane lamps.
+  const tx=3.24,tz=6.15;
+  block(tx,tz,.65,.65);
+  shadow(group,tx,tz,1.33,1.33,.024);
+  pillar(tx,tz,.259,.48,.21,walnut);
+  for(let j=0;j<22;j++){
+    const a=j*Math.PI/11;
+    b(wood,tx+.213*Math.sin(a),.25,tz+.213*Math.cos(a),.042,.46,.03).rotation.y=a;
+  }
+  pillar(tx,tz,.493,.015,.34,brass);
+  pillar(tx,tz,.522,.045,.351,marble);
+  for(const s of [-1,1]){
+    const x=tx+.12*s,z=tz+.086*s,h=s<0?.26:.18;
+    pillar(x,z,.553,.018,.095,black);
+    pillar(x,z,.56+h*.5,h,.083,crystal);
+    pillar(x,z,.561+h*.33,h*.65,.055,light);
+    pillar(x,z,.56+h,.013,.088,brass);
   }
   if(studio){
     rooms[4]={name:'Coin nuit'};
@@ -222,7 +284,7 @@ function build(n){
       else shelves(5.33,-.61,1.45);
     }
   }
-  batch(group,true);
+  finishRoom(group);
   return {rooms,bounds,hidden,type,count,area,partner,stairs,group,studio};
 }
 
@@ -240,12 +302,20 @@ function flightOfSteps({from,to,z,lower}){
   box(steps,brass,7.22,height+.83,z,.063,1.41,1.24);
   box(steps,framed,7.177,height+.83,z,.033,1.35,1.18);
   box(steps,light,7.129,height+1.61,z,.073,.025,1.33);
+  for(const side of [-1,1]){
+    for(let i=0;i<5;i++){
+      const offset=side*(.735+i*.089);
+      box(steps,wood,7.246,3.17,z+offset,.118,6.32,.053);
+    }
+    box(steps,light,7.187,3.17,z+side*.684,.014,6.24,.017);
+  }
   const rise=height/17,run=(to-from)/17;
   for(let i=0;i<17;i++){
     const x=from+run*(i+.5),y=rise*(i+1);
     box(steps,wood,x,y-.038,z,run+.018,.076,1.37);
     box(steps,walnut,x-run/2,y-rise*.5,z,.026,rise,1.35);
     box(steps,light,x-run/2-.012,y-.047,z,.01,.011,1.2);
+    box(steps,brass,x-run/2+.029,y+.002,z,.012,.004,1.31);
     for(const side of [-1,1]){
       if(i%2===0) box(steps,black,x,y+.446,z+side*.633,.028,.95,.026);
     }
@@ -260,7 +330,7 @@ function flightOfSteps({from,to,z,lower}){
   }
   for(let j=-2;j<=2;j++) box(steps,black,from,height+.46,z+j*.35,.026,.933,.026);
   box(steps,brass,from,height+.93,z,.047,.05,1.46);
-  batch(steps,true);
+  finishRoom(steps);
   return steps;
 }
 let active,other,staircase;
