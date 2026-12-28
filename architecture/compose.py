@@ -18,6 +18,13 @@ if night:
     # Reuse only the coverage mask and the geometric occlusion from Embree.
     # Compress bright pools and keep a low floor under occluded/back-facing texels.
     light=1.12*cycles/(1+.38*cycles)+np.array([.019,.016,.016],np.float32)
+if '--accent' in sys.argv:
+    accent=np.load(root/'accent.npy')
+    if accent.shape!=light.shape or not np.isfinite(accent).all():
+        raise ValueError('Invalid accent lightmap')
+    # Preserve the hue of the bounce while rolling off near-emitter peaks.
+    accent*=((.26 if night else .51)/(1+.64*accent.max(axis=2,keepdims=True)))
+    light+=accent
 light*=np.maximum(.33,1.-1.12*contact[:,:,None])
 nearest=distance_transform_edt(~used,return_distances=False,return_indices=True)
 light=gaussian_filter(light[tuple(nearest)],(1.11,1.11,0))

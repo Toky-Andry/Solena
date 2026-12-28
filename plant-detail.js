@@ -45,7 +45,7 @@ export async function preparePlants(group){
     for(let i=0;i<source.count;i++){
       source.getMatrixAt(i,matrix);
       const sphere=g.boundingSphere.clone().applyMatrix4(matrix);
-      sphere.radius+=tree?.46:.07;
+      sphere.radius+=tree?.98:.08;
       plants.push({sphere,level:-1});
     }
     group.remove(source);

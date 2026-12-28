@@ -9,6 +9,9 @@ root=Path(__file__).resolve().parents[1]/'.tools'
 scene=bpy.context.scene
 scene.render.engine='CYCLES'
 night='--night' in sys.argv
+accent='--accent' in sys.argv
+if accent and (night or '--floor' in sys.argv):
+    raise ValueError('Bake the shared accent pass separately')
 scene.cycles.samples=20 if night else 40
 scene.cycles.max_bounces=7
 scene.cycles.diffuse_bounces=6
@@ -21,6 +24,38 @@ for c in scene.collection.children:
     c.hide_render=not c.name.startswith('07 |')
 for obj in scene.objects:
     if obj.type=='LIGHT' and obj.data.type=='SUN': obj.hide_render=True
+if accent:
+    # A separate additive layer lets the browser keep the original day and
+    # night intensities. Local Y in Blender corresponds to negative web Z.
+    from mathutils import Vector
+    scene.world=bpy.data.worlds.new('Accent only')
+    scene.world.color=(0,0,0)
+    scene.cycles.samples=16
+    scene.cycles.adaptive_min_samples=6
+    scene.cycles.sample_clamp_indirect=3.0
+    for light in scene.objects:
+        if light.type=='LIGHT': light.hide_render=True
+    def strip(name,x,z,h,width,length,watts,tint,axis):
+        data=bpy.data.lights.new(name,'AREA')
+        data.energy=watts
+        data.color=tint
+        data.shape='RECTANGLE'
+        data.size=width
+        data.size_y=length
+        obj=bpy.data.objects.new(name,data)
+        obj.location=(x,-z,35+h)
+        obj.rotation_euler=Vector(axis).to_track_quat('-Z','Y').to_euler()
+        scene.collection.objects.link(obj)
+    honey=(1,.66,.35)
+    cream=(1,.81,.61)
+    strip('Salon indirect',-2.89,2.42,2.48,3.6,3.8,185,cream,(0,0,1))
+    strip('Lavage du noyer',-2.92,.64,2.69,3.86,.17,54,honey,(0,1,-.94))
+    strip('Baie',-2.63,4.65,2.57,4.9,.18,72,cream,(0,1,-1))
+    strip('Bain',0,-2.71,2.58,2.96,2.92,116,cream,(0,0,1))
+    strip('Miroir',-1.34,-2.12,2.36,1.98,.12,25,honey,(-1,0,-.9))
+    for side in [-1,1]:
+        strip('Suite',side*4.52,-2.65,2.57,3.7,3.13,103,cream,(0,0,1))
+    strip('Cuisine',4.28,2.29,2.52,3.2,3.55,114,cream,(0,0,1))
 if night:
     # Cool skylight and soft pools from practicals, without a solar component.
     scene.world=bpy.data.worlds.new('Ciel nocturne')
@@ -92,4 +127,5 @@ pixels=np.empty(2048*2048*4,dtype=np.float32)
 target.pixels.foreach_get(pixels)
 rgb=pixels.reshape(2048,2048,4)[:,:,:3]
 print('Cycles linear',np.percentile(rgb,[5,25,50,75,95,99]),flush=True)
-np.save(root/(f'cycles{floor}-night.npy' if night else f'cycles{floor}.npy'),rgb)
+output='accent.npy' if accent else (f'cycles{floor}-night.npy' if night else f'cycles{floor}.npy')
+np.save(root/output,rgb)

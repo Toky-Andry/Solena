@@ -70,6 +70,10 @@ Pour suivre les transitions en mouvement, utilisez `node architecture/transition
 
 ## Jardins et éclairage
 
+La compétence locale [solena-render](.agents/skills/solena-render/SKILL.md) réunit les fichiers à modifier, les commandes de rendu et les tests. Le calcul Cycles `--accent` éclaire indirectement les plafonds et les boiseries. La composition ajoute cette passe aux deux cartes de l’appartement type avant export. Le fichier Blender source et les bandes de mobilier particulières aux duplex et au penthouse restent indépendants de cette passe.
+
+`microfinish.js` crée trois petites textures de relief répétables pour le bois, la pierre et le lin. Leur intensité diminue avec la distance. La variation des massifs et la forme des arbres dépendent de leur position pour conserver les mêmes silhouettes après rechargement.
+
 Chaque espèce est répartie par niveau de détail selon la distance à la caméra. Les instances hors champ sont écartées individuellement et seuls les groupes modifiés sont renvoyés au GPU. Le bassin dispose de sa propre sélection de plantes pour les reflets. Les feuilles réagissent au vent et leur éclairage varie selon la hauteur au-dessus du sol. Depuis le jardin, la caméra limite les étages affichés en tenant compte des ombres et des reflets.
 
 Les bassins et les portes métalliques partagent une capture planaire de 320 × 192 pixels, recalculée selon la position du visiteur. Elle reste fixe lorsque seule la direction du regard change. Les faisceaux sous les luminaires du hall, des paliers et des pergolas utilisent huit échantillons dans un volume local. `optics.js` extrait les hautes lumières à un cinquième de la résolution sur chaque axe, puis combine le halo, la correction des couleurs et le vignettage.
@@ -123,10 +127,11 @@ node architecture/furniture.cjs
 node architecture/furniture.cjs --garden
 blender -b --factory-startup --python-exit-code 1 --python architecture/residence.py -- assemble
 blender -b architecture/Solena.blend --python-exit-code 1 --python architecture/cycles.py
-python architecture/compose.py
+blender -b architecture/Solena.blend --python-exit-code 1 --python architecture/cycles.py -- --accent
+python architecture/compose.py --accent
 node architecture/lightmap.cjs
 blender -b architecture/Solena.blend --python-exit-code 1 --python architecture/cycles.py -- --night
-python architecture/compose.py --night
+python architecture/compose.py --night --accent
 node architecture/lightmap.cjs --night
 node architecture/export.cjs --plans
 for floor in 10 11 12 13 14; do

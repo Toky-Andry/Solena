@@ -157,8 +157,11 @@ const collections=new Map();
 function plant(source,i,x,z,size,angle,y=.856) {
   const mesh=source.children[i%source.children.length];
   if(!collections.has(mesh)) collections.set(mesh,[]);
-  const transform=new T.Matrix4().makeRotationY(angle);
-  transform.scale(new T.Vector3(size,size,size));
+  const patch=Math.sin(.87*x+.49*z);
+  const seed=Math.cos(24.38*x-43.21*z+i);
+  const transform=new T.Matrix4().makeRotationY(angle+.84*seed);
+  const spread=size*(.96+.12*seed);
+  transform.scale(new T.Vector3(spread,size*(.98+.14*patch+.09*seed),size*(.97-.12*seed)));
   transform.setPosition(x,y,z);
   collections.get(mesh).push(transform);
 }
@@ -171,16 +174,17 @@ function border(x,z,width,depth) {
   box(grounds,curb,x,.795,z,width+.18,.115,depth+.18);
   box(grounds,0x48352a,x,.852,z,width,.04,depth);
   for(let i=0;i<n;i++) {
-    const offset=(i+.5-n*.5)*.51;
+    const offset=(i+.5-n*.5)*.51+.087*Math.sin(47*i+.37*x+z);
     const shift=.18*Math.sin(i*9+x);
     const px=x+(side?offset:shift),pz=z+(side?shift:offset);
     for(const direction of [-1,1]){
       const edge=direction*(.39+.044*Math.sin(i*7.3));
       clumps.push([x+(side?offset:edge),z+(side?edge:offset)]);
     }
-    plant(i%3===2?anthurium:fern,i,px,pz,1.36+.28*Math.sin(i+x),i*2.4+z);
+    const patch=Math.sin(px*1.52+pz*.81);
+    plant(patch>.41?anthurium:fern,i,px,pz,1.36+.28*Math.sin(i+x),i*2.4+z);
     for(let j=-1;j<=1;j+=2) {
-      plant(flower,i+(j+1),px+(side?.1:j*.38),pz+(side?j*.38:.1),1.38+.53*Math.sin(x+i),i+j);
+      if(patch>-.34 || j===1)plant(flower,i+(j+1),px+(side?.1:j*.38),pz+(side?j*.38:.1),1.38+.53*Math.sin(x+i),i+j);
     }
     plant(fern,i+1,px+(side?.23:.16),pz+(side?.15:.23),1.72+.41*Math.cos(z+i),i*3.67);
     if(i%3===1) plant(bush,i%3,px-.19,pz-.12,1.32+.21*Math.sin(i),i*1.12);
@@ -300,8 +304,9 @@ for(const [mesh,transforms] of collections) {
     const row=new T.InstancedMesh(mesh.geometry,material,patch.length);
     patch.forEach((matrix,i)=>{
       row.setMatrixAt(i,matrix);
-      const tint=.5+.5*Math.cos(matrix.elements[12]*5+matrix.elements[14]*7);
-      row.setColorAt(i,new T.Color(.68+.38*tint,.84+.19*tint,.75+.19*tint));
+      const x=matrix.elements[12],z=matrix.elements[14];
+      const tint=.5+.32*Math.cos(x*.97+z*.68)+.18*Math.cos(x*5+z*7);
+      row.setColorAt(i,new T.Color(.61+.55*tint,.79+.28*tint,1.01-.32*tint));
     });
     row.castShadow=row.receiveShadow=true;
     planting.add(row);

@@ -1,3 +1,4 @@
+import {microfinish} from './microfinish.js';
 import {indexBakedMeshes} from './geometry.js';
 import {billow} from './wind.js';
 import {night,sunset} from './model.js';
@@ -100,6 +101,7 @@ export function planLight(material,floor){
   material.lightMap=night.value?planNight:planDay;
   material.lightMapIntensity=3.25*Math.PI;
   material.onBeforeCompile=shader=>{
+    microfinish(shader,material);
     shader.uniforms.stripOffset={value:offset};
     shader.vertexShader='uniform float stripOffset;\n'+shader.vertexShader.replace(
       '#include <uv_vertex>', '#include <uv_vertex>\nvLightMapUv.y+=stripOffset;');
@@ -146,8 +148,9 @@ export async function lightApartment(group,texture) {
     const mode=material.metalness===.25?'mirror':material.roughness<.48?'polished':'matte';
     const woven=material.name==='woven';
     const drape=material.name==='drape';
-    material.customProgramCacheKey=()=>drape?'drape':woven?'woven':mode;
+    material.customProgramCacheKey=()=>(drape?'drape':woven?'woven':mode)+(material.userData.finish||'');
     material.onBeforeCompile=shader=>{
+      microfinish(shader,material);
       if(drape) billow(shader,'sign(position.z)');
       shader.uniforms.sunset=sunset;
       shader.fragmentShader='uniform float sunset;\n'+shader.fragmentShader.replace(
@@ -169,7 +172,7 @@ export async function lightApartment(group,texture) {
                      +texture2D(map,p.xy).rgb*weight.z;
           // A soft pile picks up light along the silhouette of the cushions.
           float nap=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));
-          vec3 yarn=mix(thread,vec3(.032,.05,.082),.28);
+          vec3 yarn=mix(thread,vec3(.014,.071,.208),.48);
           diffuseColor.rgb*=yarn*(.94+.68*nap*nap);
         `);
       }
@@ -179,7 +182,7 @@ export async function lightApartment(group,texture) {
         outgoingLight=max(vec3(0.),outgoingLight-.52*reflectedLight.directDiffuse);
         outgoingLight*=mix(vec3(1.),vec3(.94,.64,.43),sunset);
         float luminance=dot(outgoingLight,vec3(.2126,.7152,.0722));
-        outgoingLight*=.81*(1.-.41/(1.+24.*luminance));
+        outgoingLight*=.945*(1.-.34/(1.+24.*luminance));
         vec3 above=max(outgoingLight-vec3(.72),vec3(0.));
         outgoingLight=min(outgoingLight,vec3(.72))+.28*above/(.28+above);
         #include <opaque_fragment>`);

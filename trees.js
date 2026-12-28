@@ -48,7 +48,9 @@ function crown(count,scale,detailed){
     const first=i*5,mid=first+2,a=pos.length/3;
     const [x,y,u,v,width]=blades[i%blades.length];
     const rx=u-x,ry=v-y,k=width/Math.hypot(rx,ry);
-    const tint=.82+.18*Math.sin(i*4.37);
+    const cluster=Math.sin(3.12*p.getX(mid)+1.44*p.getZ(mid)+p.getY(mid)*2.55);
+    const exposure=T.MathUtils.smoothstep(p.getY(mid),1.7,4.1);
+    const tint=(.8+.14*Math.sin(i*4.37)+.12*cluster)*(.84+.2*exposure);
     const light=Math.min(5.3,1.3+c.getY(mid)*10.8)*tint;
     const roll=.46*Math.sin(i*2.37);
     function vertex(t,w,bend){
@@ -60,7 +62,10 @@ function crown(count,scale,detailed){
       pos.push(coord(0),coord(1)+scale*(bend+w*.042*roll),coord(2));
       uv.push((x+t*rx-w*ry*k)/512,(y+t*ry+w*rx*k)/512);
       const l=light*(.82+.26*t-.07*Math.abs(w));
-      colors.push(l*1.03,l*1.28,l*.82);
+      // Copper tips, cooler shaded leaves, and a few mature ochre leaves.
+      const mature=i%37===0;
+      colors.push(l*(mature?1.78:.91+.22*exposure+.12*cluster),
+        l*(mature?.87:1.25),l*(.96-.23*exposure));
     }
     vertex(0,0,0);
     if(detailed){
@@ -91,13 +96,19 @@ export function grove(group,grounds,sites){
     if(leaves)row.userData.crowns=crowns;
     row.castShadow=row.receiveShadow=true;
     sites.forEach(([x,z],i)=>{
-      const size=1.18+.21*Math.sin(x+z);
-      const transform=new T.Matrix4().makeRotationY(x*1.33+z);
-      transform.scale(new T.Vector3(size,1.19+.19*Math.cos(z),size*(1+.135*Math.cos(x))));
+      // Stable variation per planting site. Keep wood and leaves registered
+      // across all detail levels, including when reflected in the pond.
+      const seed=2.17*x+.83*z;
+      const age=.5+.5*Math.sin(seed);
+      const spread=.94+.44*age;
+      const transform=new T.Matrix4().makeRotationFromEuler(new T.Euler(
+        .057*Math.cos(seed*2),x*1.33+z,.071*Math.sin(seed*3),'YXZ'));
+      transform.scale(new T.Vector3(spread,1.06+.28*age+.12*Math.cos(z),
+        spread*(1+.18*Math.sin(x*3.6))));
       row.setMatrixAt(i,transform.setPosition(x,.74,z));
       if(leaves){
         const hue=.5+.5*Math.sin(i*6.72+x);
-        row.setColorAt(i,new T.Color(.77+.51*hue,.88+.16*hue,.81+.37*(1-hue)));
+        row.setColorAt(i,new T.Color(.65+.52*hue,.79+.24*hue,1.15-.37*hue));
         shadow(grounds,x,z,5.5,5.1,.777);
         shadow(grounds,x,z,1.34,1.21,.781);
       }
@@ -151,7 +162,9 @@ export function ornamentalGrass(sites) {
   breeze(material,.033);
   const tufts=new T.InstancedMesh(shape,material,sites.length);
   sites.forEach(([x,z,y=.862],i)=>{
-    const s=.79+.27*Math.sin(i*2.81+x);
+    const moisture=.5+.5*Math.cos(.64*x+.87*z);
+    const s=.63+.21*Math.sin(i*2.81+x)+.33*moisture;
+    tufts.setColorAt(i,new T.Color(1.19-.42*moisture,.91+.12*moisture,.72+.28*moisture));
     const m=new T.Matrix4().makeRotationY(i*1.33);
     m.scale(new T.Vector3(1.1,s,1.1)).setPosition(x,y,z);
     tufts.setMatrixAt(i,m);

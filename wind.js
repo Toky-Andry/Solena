@@ -6,10 +6,23 @@ import {seconds} from './fountain.js';
 export function wind(shader,kind){
   shader.uniforms.windTime=seconds;
   const distant=kind==='forest'||kind==='top';
+  if(!distant){
+    // Expand some crowns and taper others around the same anchored trunk.
+    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec2 site=instanceMatrix[3].xz;
+      float crown=smoothstep(1.42,4.6,position.y);
+      float shape=sin(dot(site,vec2(1.33,.73)));
+      transformed.xz*=1.+shape*(crown-.26)*.29;
+      transformed.x+=crown*.22*shape;
+      transformed.y+=crown*.13*sin(position.x*1.7+site.y);
+    `);
+  }
   const deform=`
     vec2 root=instanceMatrix[3].xz;
     float phase=windTime*1.48-dot(root,vec2(.29,.15));
     float gust=sin(phase)+.44*sin(phase*.53+1.3);
+    gust*=.72+.28*sin(phase*.27+root.x*.21);
     float bend=${distant?
       (kind==='top'?'.52*length(instanceMatrix[1].xyz)':'max(0.,(position.y+.36)*length(instanceMatrix[1].xyz))'):
       'max(0.,position.y-.54)'};

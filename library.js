@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {microfinish} from './microfinish.js';
 import {surface} from './model.js';
 
 // Poly Haven CC0 models retain their original diffuse, normal and material maps.
@@ -28,6 +29,9 @@ export async function finish(name,color,repeatX,repeatY,roughness=1) {
   }
   normalMap.colorSpace=roughnessMap.colorSpace=T.NoColorSpace;
   const material=new T.MeshStandardMaterial({map,color,normalMap,roughnessMap,roughness});
+  material.userData.finish=name;
+  material.customProgramCacheKey=()=>name;
+  material.onBeforeCompile=shader=>microfinish(shader,material);
   const strength={deck:.73,pavers:.8,grass:.84,flax:.49}[name];
   if(strength){
     // Packed ARM uses red for occlusion and green for roughness, UV0 for both.
