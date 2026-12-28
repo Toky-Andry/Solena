@@ -522,6 +522,16 @@ for(const z of [1.61,2.51,3.41]) {
 for(const side of [-1,1]) {
   const target=side<0?contacts:new T.Group();
   if(side>0){ target.userData.zone='eastBed';flat.add(target); }
+  // Keep the woven border and valance in the same visibility zone as the bed.
+  for(const edge of [-1,1]){
+    for(const inset of [.065,.09]){
+      box(target,linen,side*5.71,.046,-2.66+edge*(1.865-inset),3.14-2*inset,.002,.009);
+      box(target,linen,side*(5.71+edge*(1.57-inset)),.046,-2.66,.009,.002,3.73-2*inset);
+    }
+    box(target,brass,side*6.03,.166,-2.66+edge*1.096,2.23,.014,.009);
+  }
+  box(target,brass,side*4.893,.166,-2.66,.008,.014,2.19);
+  if(side>0)batch(target);
   shadow(target,side*6.03,-2.66,3.57,3.89,.047);
   for(const z of [-4.23,-1.09]) shadow(target,side*6.61,z,1.16,1.06,.047);
 }

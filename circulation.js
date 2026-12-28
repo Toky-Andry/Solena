@@ -1,13 +1,18 @@
 import * as T from 'three';
-import {world,base,mat,box,part,batch,canvasMap,light,wood,brass,black,stone,painting,shadow,plant} from './model.js';
+import {world,base,mat,box,part,batch,canvasMap,light,wood,brass,black,stone,painting,shadow} from './model.js';
 import {finish,model,furnish} from './library.js';
 
 export const lobby=10, landing=11;
 export const liftX=[-1.68,1.68];
 export const hallHeight=.79;
-const [floor,walnut,armchair]=await Promise.all([
-  finish('calacatta',0xf1e4d7,2,1,.7),finish('walnut',0xffcc99,1,1,.81),model('mid_century_lounge_chair')
+const [floor,walnut,armchair,foliage,runner]=await Promise.all([
+  finish('calacatta',0xf1e4d7,2,1,.7),finish('walnut',0xffcc99,1,1,.81),model('mid_century_lounge_chair'),
+  model('potted_plant_02'),finish('flax',0x385149,3,7,.95)
 ]);
+function planter(group,x,z,scale){
+  furnish(group,foliage,x,.024,z,x,[scale,scale,scale]);
+  part(group,new T.CylinderGeometry(.185*scale,.185*scale,.01,24),black,x,.024+.307*scale,z);
+}
 const bronze=mat(0x977352,null,.34,.38);
 // Brushed lift steel with a soft vertical reflection across each panel.
 const brushed=canvasMap(256,(ctx,w)=>{
@@ -84,7 +89,7 @@ for(const s of [-1,1]){
   box(fixtures,light,s*3.34,1.5,.124,.025,2.76,.028);
   box(fixtures,bronze,s*5.95,1.69,.107,1.84,1.51,.05);
   box(fixtures,mat(0xffffff,painting),s*5.95,1.69,.14,1.74,1.4,.04);
-  plant(fixtures,s*3.96,.02,1,1.34);
+  planter(fixtures,s*3.96,1,1.89);
   shadow(fixtures,s*3.96,1,1.64,1.63,.015);
   for(const z of [2.3,4.4]){
     furnish(fixtures,armchair,s*5.5,.022,z,-s*1.42,[1,1,1]);
@@ -126,35 +131,42 @@ const pool=canvasMap(128,(ctx,w)=>{
   ctx.fillStyle=grad;ctx.fillRect(0,0,w,w);
 });
 const wash=new T.MeshBasicMaterial({map:pool,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+const spill=wash.clone();
+spill.opacity=.42;
 for(const s of [-1,1]){
   part(shell,new T.PlaneGeometry(2.3,2.8),wash,s*1.13,1.37,5.37).rotation.y=Math.PI;
   part(shell,new T.PlaneGeometry(2.4,3),wash,s*1.16,.05,4.91).rotation.x=-Math.PI/2;
 }
 box(shell,floor,0,-.014,2.85,7,.046,5.7);
 downlights(shell,5.7,7);
-box(shell,mat(0x42504a),0,.021,2.89,1.72,.019,4.66);
+box(shell,runner,0,.021,2.89,1.72,.019,4.66);
 for(const s of [-1,1]){
+  box(shell,bronze,s*3.35,.074,2.8,.045,.148,5.6);
+  box(shell,brass,s*1.35,.066,5.47,1.22,.132,.036);
+  if(s>0)for(const z of [.63,5.15])box(shell,brass,0,.035,z,1.54,.007,.012);
   box(shell,wall,s*3.43,1.48,2.8,.14,3,5.7);
   box(shell,walnut,s*2.07,1.48,5.59,2.85,3,.18);
   box(shell,bronze,s*.675,1.25,5.48,.073,2.5,.12);
   box(shell,light,s*.78,1.59,5.476,.022,2.18,.025);
-  box(shell,black,s*.77,.035,2.89,.016,.008,4.64);
+  box(shell,brass,s*.77,.035,2.89,.016,.008,4.64);
   for(let i=0;i<11;i++) box(shell,wood,s*(1.99+i*.113),1.49,5.45,.054,3,.13);
-  plant(shell,s*2.54,.03,4.66,1.17);
+  planter(shell,s*2.54,4.66,1.69);
   shadow(shell,s*2.54,4.66,1.7,1.7,.017);
   for(const z of [1,2.8,4.6]){
+    part(shell,new T.PlaneGeometry(1.68,2.9),wash,s*3.345,1.57,z).rotation.y=-s*Math.PI/2;
     box(shell,brass,s*3.33,1.6,z,.1,.93,.12);
     box(shell,light,s*3.26,1.6,z,.044,.76,.07);
   }
 }
 box(shell,walnut,0,2.75,5.6,1.4,.52,.18);
-box(shell,wall,0,1.46,7.4,4,3,.2);
-box(shell,mat(0xffffff,painting),0,1.43,7.25,2.2,1.35,.07);
-box(shell,floor,0,0,6.53,4,.03,1.88);
+box(shell,brass,0,.023,5.53,1.32,.024,.15);
 batch(shell);upper.add(shell);
 const door=new T.Group();
 box(door,wood,-.65,1.24,0,1.3,2.48,.086);
 for(const x of [-1.16,-.14])box(door,brass,x,1.24,-.046,.014,2.44,.014);
+box(door,bronze,-1.16,1.03,-.049,.09,.23,.019,.009);
+box(door,black,-1.16,.98,-.064,.029,.047,.01,.004);
+box(door,brass,-1.16,1.08,-.078,.046,.046,.06);
 box(door,brass,-1.07,1.08,-.095,.23,.04,.074);
 plaque(door,-.65,1.59,-.055,.84,true);
 batch(door);door.position.set(.65,0,5.55);upper.add(door);
@@ -171,6 +183,17 @@ for(const x of liftX){
     box(liftBank,brass,x+s*1.04,.92,-1.22,.04,.052,2.3);
     box(liftBank,light,x+s*.94,2.52,-1.22,.045,.04,2.34);
   }
+  for(const s of [-1,1]){
+    box(liftBank,bronze,x+s*1.056,.089,-1.23,.037,.163,2.41);
+    box(liftBank,steel,x+s*1.057,1.59,-1.23,.028,1.21,1.94);
+    for(const z of [-2.12,-.33])box(liftBank,brass,x+s*1.054,.92,z,.079,.04,.042);
+    part(liftBank,new T.PlaneGeometry(1.68,2.84),spill,x+s*1.39,1.46,.084);
+    part(liftBank,new T.PlaneGeometry(1.64,1.82),spill,x+s*1.38,.019,.67).rotation.x=-Math.PI/2;
+    box(liftBank,bronze,x+s*.65,.018,-1.24,.022,.008,2.23);
+  }
+  box(liftBank,bronze,x,1.61,-2.388,1.62,1.25,.052);
+  box(liftBank,panel,x,1.61,-2.351,1.57,1.2,.026);
+  part(liftBank,new T.PlaneGeometry(1.32,1.32),new T.MeshBasicMaterial({map:logo,transparent:true}),x,1.59,-2.326);
   box(liftBank,brass,x,.027,.021,1.52,.034,.15);
   box(liftBank,light,x,2.426,.084,1.51,.028,.043);
   for(const s of [-1,1]){
@@ -186,10 +209,18 @@ for(const x of liftX){
   box(liftBank,black,x,2.651,.087,.75,.32,.037);
   plaque(liftBank,x,2.65,.11,.76);
   box(liftBank,bronze,x+.94,1.27,.093,.15,.4,.032);
-  box(liftBank,light,x+.94,1.27,.114,.05,.05,.01);
-  box(liftBank,black,x-.93,1.47,-.086,.27,.69,.034);
+  for(const y of [1.2,1.34]){
+    part(liftBank,new T.CylinderGeometry(.044,.044,.014,24),light,x+.94,y,.115).rotation.x=Math.PI/2;
+    part(liftBank,new T.CylinderGeometry(.035,.035,.015,24),panel,x+.94,y,.12).rotation.x=Math.PI/2;
+    for(const s of [-1,1])box(liftBank,light,x+.94+s*.009,y,.129,.028,.005,.004).rotation.z=(y>1.27?-s:s)*.72;
+  }
+  box(liftBank,black,x-.93,1.43,-.086,.29,.84,.034);
   plaque(liftBank,x-.93,1.66,-.11,.43,true);
-  for(let i=0;i<6;i++)box(liftBank,light,x-1.005+.071*(i%3),1.28+.079*Math.floor(i/3),-.112,.035,.035,.015);
+  for(let i=0;i<15;i++){
+    const bx=x-1.01+.08*(i%3),y=1.106+.085*Math.floor(i/3);
+    part(liftBank,new T.CylinderGeometry(.031,.031,.014,16),brass,bx,y,-.108).rotation.x=Math.PI/2;
+    part(liftBank,new T.CylinderGeometry(.022,.022,.016,16),light,bx,y,-.11).rotation.x=Math.PI/2;
+  }
   sliders.push(pair(cabins,x,0,1.43,2.42,steel));
 }
 box(liftBank,panel,0,1.48,0,.25,3,.14);

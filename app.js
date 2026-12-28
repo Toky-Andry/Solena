@@ -28,12 +28,12 @@ const tour=get('#tour');
 const status=get('#status');
 const nav=get('nav');
 const dialog=get('#about'),liftDialog=get('#liftDialog');
-let upstairs=false,entry=null,car=0;
+let portal=false,upstairs=false,entry=null,car=0;
 setLanding(0);
 suiteDoor(0);
 liftDoors(0,0);
 const canvas=document.createElement('canvas');
-const context=canvas.getContext('webgl2',{antialias:false,alpha:false});
+const context=canvas.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
 if(!context) {
   status.textContent='La visite nécessite WebGL 2. Ouvrez le fichier dans Chrome ou Edge avec l’accélération graphique activée.';
   throw Error('WebGL 2 indisponible');
@@ -195,14 +195,15 @@ function resolution(now) {
     if(renderer.getPixelRatio()!==fullRatio) renderer.setPixelRatio(fullRatio);
     return;
   }
-  const elapsed=now-lastMotion;
+  const elapsed=lastMotion?now-lastMotion:0;
   lastMotion=now;
-  if(elapsed>110) slowFrames=0;
+  if(elapsed>500) slowFrames=0;
   else if(elapsed>21) slowFrames+=Math.min(3,Math.round(elapsed/16.67)-.45);
   else if(elapsed>0) slowFrames=Math.max(0,slowFrames-.08);
   if(slowFrames>=3){
     const ratio=renderer.getPixelRatio();
-    if(ratio===fullRatio) renderer.setPixelRatio(fullRatio*.84);
+    if(elapsed>50 && ratio>fullRatio*.68) renderer.setPixelRatio(fullRatio*.68);
+    else if(ratio===fullRatio) renderer.setPixelRatio(fullRatio*.84);
     else if(ratio>fullRatio*.68) renderer.setPixelRatio(fullRatio*.68);
     slowFrames=0;
   }
@@ -218,7 +219,7 @@ function resolution(now) {
 }
 // Project the garden bounds onto the slab at eye level. If even the
 // treetops project inside the opaque footprint, the entire site is hidden.
-function gardenHidden(aspect){
+function gardenHidden(aspect,pose){
   const eye=pose.y-base(level);
   if(eye<1.4 || eye>1.6 || pose.y<=12 || Math.abs(pose.z)>7.12 || crossing) return false;
   const t=eye/(pose.y-10.5);
@@ -235,15 +236,34 @@ function draw() {
   resolution(poolFrame);
   if(!reduced.matches) seconds.value=poolFrame*.001;
   const w=innerWidth,h=innerHeight;
-  camera.position.set(pose.x,pose.y,pose.z);
-  camera.rotation.set(pose.pitch,-pose.yaw,0,'YXZ');
-  camera.fov=pose.fov;
-  camera.setViewOffset(w,h,w*pose.shift,h*pose.lift,w,h);
-  if(upstairs){
-    renderer.render(corridor,camera);
-    if(!flight) positionPoints();
-    return;
+  if(!upstairs || portal){
+    const view=portal?intoHome(pose):pose;
+    setCamera(view,w,h);
+    renderWorld(view,w/h);
   }
+  if(upstairs){
+    setCamera(pose,w,h);
+    if(portal){
+      // The opening in the landing is a view into the live apartment.
+      // Draw only the foreground over it, from the matching perspective.
+      const background=corridor.background;
+      corridor.background=null;
+      renderer.autoClear=false;
+      renderer.clearDepth();
+      renderer.render(corridor,camera);
+      renderer.autoClear=true;
+      corridor.background=background;
+    }else renderer.render(corridor,camera);
+  }
+  if(!flight) room ? positionPoints() : positionFloors();
+}
+function setCamera(view,w,h){
+  camera.position.set(view.x,view.y,view.z);
+  camera.rotation.set(view.pitch,-view.yaw,0,'YXZ');
+  camera.fov=view.fov;
+  camera.setViewOffset(w,h,w*view.shift,h*view.lift,w,h);
+}
+function renderWorld(pose,aspect){
   frontDoors(1-THREE.MathUtils.smoothstep(Math.hypot(pose.x-.92,pose.z-7.1),.94,2.8));
   lighting(Math.abs(pose.z)>18 || Math.abs(pose.x)>11.6 || pose.y<4.7);
   // From the upper apartments the continuous balcony slab completely
@@ -252,15 +272,15 @@ function draw() {
   const interior=indoor && pose.y>31;
   const terrace=pose.z>4.8 && pose.z<7.15 && Math.abs(pose.x)<7.4 &&
     Math.abs(pose.y-base(level)-1.49)<.06 && Math.cos(pose.yaw)>.76 && !crossing;
-  const distant=Math.hypot(pose.x,pose.z)>38;
+  const radius=Math.hypot(pose.x,pose.z),distant=radius>38;
   showFacadeGlow(distant);
   setEstateDetail(pose.y);
   // Prime the selected apartment while the tower is still. Its detailed
   // geometry is hidden behind a façade proxy during orbit and distant travel.
-  const proxy=distant && !!(spinning || drag || flight);
+  const proxy=distant && !!(spinning || drag || (flight && (!entry || radius>54)));
   adjacentVisible(pose,crossing,proxy);
   apartmentDetail(level,!proxy && pose.y>4.5,indoor || terrace);
-  gardens.visible=podium.visible=!interior && !gardenHidden(w/h);
+  gardens.visible=podium.visible=!interior && !gardenHidden(aspect,pose);
   lobbyVisible(podium.visible && Math.hypot(pose.x,pose.z)<45);
   if(gardens.visible){
     treeDetail(camera);
@@ -269,7 +289,6 @@ function draw() {
   reflection.update(camera,!flight && room>1 && room<gardenStart,
     get('#night').ariaPressed==='true'?'night':get('#sunset').ariaPressed==='true'?'sunset':'day');
   renderer.render(world,camera);
-  if(!flight) room ? positionPoints() : positionFloors();
 }
 function resize() {
   fullRatio=Math.min(devicePixelRatio,1.6,1900/innerWidth);
@@ -497,7 +516,7 @@ function visit(id) {
       parts.push(walk(start,exit,true));
     }
     if(!fromGarden && entry){
-      parts.push(flyThrough(outside(),exit,entry.face,entry.id,true,canvas,blend,opening));
+      parts.push(flyThrough(outside(),exit,entry.face,entry.id,true,opening,plan.studio));
     }else parts.push(approach(true,fromGarden));
   }
   if(entering && (!room || entry)){
@@ -528,7 +547,7 @@ function enterFacade(hit){
   if(flight || room) return;
   if(spinning) spin(false);
   entry=hit;
-  play([flyThrough(pose,inside(destinations[hit.id]),hit.face,hit.id,false,canvas,blend,opening)],hit.id);
+  play([flyThrough(pose,inside(destinations[hit.id]),hit.face,hit.id,false,opening,plan.studio)],hit.id);
 }
 function groundRoom(z){
   if(upstairs) return landing;
@@ -589,33 +608,36 @@ function ride(to){
     motion(exit,end,920,u=>liftDoors(car,1-u))
   ],to?landing:lobby);
 }
+// Align the landing door with the open sliding bay. The two local
+// coordinate systems differ by a half turn and a translation.
+function intoHome(view){
+  return {...view,x:-2.425-view.x,z:10.65-view.z,yaw:view.yaw-Math.PI};
+}
 function apartmentDoor(reverse){
   if(flight) return;
   const home=inside(destinations[2]);
   const lobbySide={...inside(destinations[landing]),z:4.32};
-  const end={...lobbySide,z:5.97};
-  const begin={...home,x:-2.43,z:5.21};
-  const via={...home,yaw:Math.PI};
-  let switched=false;
-  const threshold={duration:1510,frame(time){
+  const end={...home,x:-2.425-home.x,z:10.65-home.z,yaw:home.yaw+Math.PI};
+  let initialized=false;
+  const threshold={duration:1910,frame(time){
     const t=reverse?1-time:time;
-    suiteDoor(THREE.MathUtils.smoothstep(t,0,.46));
-    if(!switched && (reverse?t<.76:t>=.76)){
-      switched=true;
-      upstairs=reverse;
-      setLanding(reverse?level:0);
+    if(!initialized){
+      initialized=true;
       opening(1);
       entry=null;
-      renderer.shadowMap.needsUpdate=true;
+      if(reverse)setLanding(level);
     }
-    canvas.style.opacity=String(THREE.MathUtils.smoothstep(Math.abs(t-.76),.008,.119));
-    const state=t<.76?blend(lobbySide,end,ease(t/.76)):blend(begin,home,ease((t-.76)/.24));
-    if(reverse) state.yaw=t<.76?0:Math.PI;
-    return state;
+    suiteDoor(THREE.MathUtils.smoothstep(t,0,.46));
+    const state=blend(lobbySide,end,THREE.MathUtils.smoothstep(t,.14,1));
+    state.x=end.x*THREE.MathUtils.smoothstep(t,.69,1);
+    upstairs=state.z<5.55;
+    portal=upstairs && t>0;
+    if(!reverse && time===1)setLanding(0);
+    return upstairs?state:intoHome(state);
   }};
   if(reverse){
-    play([walk(pose,via),threshold,
-      motion({...lobbySide,yaw:0},{...lobbySide,yaw:0,z:3.66},830)],landing);
+    play([walk(pose,home),threshold,
+      motion(lobbySide,{...lobbySide,yaw:0,z:3.66},1250)],landing);
   }else play([walk(pose,lobbySide),threshold],2);
 }
 function exitLanding(){

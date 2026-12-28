@@ -103,7 +103,7 @@ export function apartmentGlass(probes) {
         vec2 edge=min(coord,1.-coord);
         float rim=1.-smoothstep(0.,.004,min(edge.x,edge.y));
         gl_FragColor=vec4(color*vec3(.91,.98,1.)+vec3(.065,.15,.16)*rim,
-                          min(.91,reflectance+.24*rim));
+                          min(.91,reflectance+.24*rim)*smoothstep(.07,.61,abs(worldPoint.z-cameraPosition.z)));
         #include <colorspace_fragment>
       }`
   });
