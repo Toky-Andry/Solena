@@ -16,7 +16,24 @@ async function measure(browser,file) {
     await p.waitForSelector('#levels button');
     const level=Number(process.argv.find(v=>v.startsWith('--floor='))?.split('=')[1]||6);
     await p.locator('#levels button').nth(level-1).click();
+    if(process.argv.includes('--sunset')) await p.click('#sunset');
+    if(process.argv.includes('--orbit')){
+      await p.emulateMedia({reducedMotion:'no-preference'});
+      await p.click('#spin');
+      await p.waitForTimeout(700);
+      const stats=await p.evaluate(async()=>{
+        const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+        const start=await frame();
+        for(let i=0;i<180;i++) await frame();
+        return [Math.round(1800000/(performance.now()-start))/10,document.querySelector('canvas').width];
+      });
+      assert.deepEqual(errors,[]);
+      console.log('Orbit',stats[0],'fps',stats[1],'px');
+      await p.click('#spin');
+      await p.emulateMedia({reducedMotion:'reduce'});
+    }
     if(process.argv.includes('--night')) await p.click('#night');
+    if(process.argv.includes('--arrival')) await p.emulateMedia({reducedMotion:'no-preference'});
     await p.click('#enter');
     await p.waitForSelector('main:not(.moving)');
     for(const id of process.argv.includes('--suites')?[1,2,5,6,7]:all?[1,2,3,4,5,6,7,8,9]:process.argv.includes('--living')?[1,2]:[2,7]){
@@ -25,7 +42,7 @@ async function measure(browser,file) {
       await button.click();
       await p.waitForSelector('main:not(.moving)');
       const room=await p.locator('#room').textContent();
-      assert.equal(room,await button.textContent());
+      assert.equal(room,await button.textContent(),room+' to '+await button.textContent()+' '+await p.locator('#status').textContent());
       if(walk){
         await p.emulateMedia({reducedMotion:'no-preference'});
         await p.keyboard.down('w');

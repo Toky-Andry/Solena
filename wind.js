@@ -22,3 +22,18 @@ export function wind(shader,kind){
   const project=T.ShaderChunk.project_vertex.replace('gl_Position =',deform+'\ngl_Position =');
   shader.vertexShader='uniform float windTime;\n'+shader.vertexShader.replace('#include <project_vertex>',project);
 }
+
+// The upper hem stays pinned to the track. Bias movement into the room
+// to keep the fabric in front of the glass.
+export function billow(shader,side){
+  shader.uniforms.clothTime=seconds;
+  shader.vertexShader='uniform float clothTime;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>',`
+      #include <begin_vertex>
+      float freeHem=(1.-uv.y)*(1.-uv.y);
+      float wave=sin(1.67*clothTime+position.x*2.7+uv.y*3.);
+      float ripple=sin(2.48*clothTime+uv.x*8.-uv.y*4.);
+      transformed.z-=${side}*freeHem*(.072+.049*wave+.019*ripple);
+      transformed.x+=freeHem*(.029*wave+.009*ripple);
+      transformed.y+=freeHem*.006*(1.+wave);`);
+}

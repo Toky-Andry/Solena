@@ -7,7 +7,8 @@ import {gardenStart,walkable,location,destinations,pathTo} from './paths.js';
 
 import {seconds} from './fountain.js';
 import {gsap} from 'gsap';
-import {opening} from './entrance.js';
+import {planarWindows} from './glazing.js';
+import {glass,opening} from './entrance.js';
 
 import {setNight,showFacadeGlow} from './evening.js';
 import {changePlan,adjacentVisible} from './plans.js';
@@ -32,6 +33,7 @@ if(!context) {
   throw Error('WebGL 2 indisponible');
 }
 const renderer=new THREE.WebGLRenderer({canvas,context,antialias:true});
+const reflection=planarWindows(renderer,world,glass);
 renderer.localClippingEnabled=true;
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFShadowMap;
@@ -56,17 +58,21 @@ function canWalk(x,z) {
   return room>=gardenStart?gardenWalkable(x,z):walkable(x,z);
 }
 let flight=null;
-let drag=null;
+let drag=null,dragged=false;
 let timer;
 let hintTimer;
+const front=Math.atan(.5);
+let azimuth=front, altitude=38, distance=1, spinning=false, lastSpin=0;
 let pose=outside();
 function label(n) {
   return n+(n===1?'er':'e')+' étage';
 }
-function outside() {
+function outside(angle=azimuth,elevation=altitude,zoom=distance) {
   const narrow=innerWidth<=800 || innerWidth/innerHeight<=1.1;
   const scale=narrow ? Math.max(1.48,.67*innerHeight/innerWidth) : 1;
-  return {x:-45*scale,y:38,z:90*scale,yaw:Math.atan(.5),pitch:-.145/scale,fov:45,
+  const radius=Math.hypot(45,90)*scale*zoom;
+  return {x:-radius*Math.sin(angle),y:elevation,z:radius*Math.cos(angle),yaw:angle,
+    pitch:Math.atan2(23.3-elevation,radius),fov:45,
     shift:narrow?0:.16,lift:narrow?.095:0};
 }
 function inside(point) {
@@ -86,17 +92,20 @@ function project(x,y,z) {
   return {x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2,visible:Math.abs(v.z)<1};
 }
 function positionFloors() {
+  const markerWidth=get('#marker').offsetWidth;
+  const dx=Math.cos(azimuth),dz=Math.sin(azimuth);
+  const radius=9.7*Math.abs(dx)+7.1*Math.abs(dz);
   Array.from(get('#levels').children).forEach((item,i)=>{
     const y=base(i+1);
-    const center=project(0,y+1.5,7);
-    const top=project(0,y+3.35,7);
-    const left=project(-9.7,y,5);
-    const right=project(9.7,y,5);
+    const center=project(0,y+1.5,0);
+    const top=project(0,y+3.35,0);
+    const left=project(-radius*dx,y,-radius*dz);
+    const right=project(radius*dx,y,radius*dz);
     Object.assign(item.style,{left:center.x+'px',top:center.y+'px',
       width:(right.x-left.x)*.91+'px',height:Math.abs(top.y-center.y)*1.81+'px'});
     if(level===i+1) {
       get('#marker').style.top=center.y+'px';
-      const max=innerWidth-get('#marker').offsetWidth-10;
+      const max=innerWidth-markerWidth-10;
       get('#marker').style.left=Math.min(max,right.x+innerWidth*.025)+'px';
     }
   });
@@ -141,16 +150,22 @@ function positionPoints() {
     }
   }
 }
-// Only exterior views need continuous motion. Keep interiors idle.
-const outdoors=()=>room===0 || room===1 || room>=gardenStart;
+// The curtains, trees and fountains share one animation clock.
+const animated=()=>room!==3;
 let poolFrame=0,poolRequest=0;
 reduced.addEventListener('change',schedulePool,{signal});
 function schedulePool(){
-  if(!poolRequest && outdoors() && !reduced.matches) poolRequest=requestAnimationFrame(animatePool);
+  if(!poolRequest && animated() && (!reduced.matches || spinning)) poolRequest=requestAnimationFrame(animatePool);
 }
 function animatePool(now) {
   poolRequest=0;
-  if(!outdoors() || reduced.matches) return;
+  if(!animated() || (reduced.matches && !spinning)) return;
+  if(spinning && !flight && !dialog.open){
+    orbit(azimuth+.00019*Math.min(45,now-lastSpin));
+    lastSpin=now;
+    schedulePool();
+    return;
+  }
   if(!flight && !drag && !keys.size && now-poolFrame>12){
     // Water and wind only change shader time. Reuse the camera, visibility
     // and projected DOM labels until the next interaction.
@@ -164,7 +179,7 @@ function animatePool(now) {
 // projection and hit testing independent of the drawing buffer resolution.
 let fullRatio=1, slowFrames=0, lastMotion=0, restoreTimer=0;
 function resolution(now) {
-  if(reduced.matches || !(flight || drag || keys.size)) {
+  if(reduced.matches || !(flight || drag || spinning || keys.size)) {
     slowFrames=0;
     lastMotion=0;
     if(renderer.getPixelRatio()!==fullRatio) renderer.setPixelRatio(fullRatio);
@@ -184,7 +199,7 @@ function resolution(now) {
   if(renderer.getPixelRatio()!==fullRatio){
     clearTimeout(restoreTimer);
     restoreTimer=setTimeout(()=>{
-      if(flight || keys.size || renderer.getPixelRatio()===fullRatio) return;
+      if(flight || keys.size || spinning || drag || renderer.getPixelRatio()===fullRatio) return;
       renderer.setPixelRatio(fullRatio);
       slowFrames=0;
       draw();
@@ -214,19 +229,27 @@ function draw() {
   camera.rotation.set(pose.pitch,-pose.yaw,0,'YXZ');
   camera.fov=pose.fov;
   camera.setViewOffset(w,h,w*pose.shift,h*pose.lift,w,h);
-  lighting(pose.z>18 || Math.abs(pose.x)>11.6 || pose.y<4.7);
+  lighting(Math.abs(pose.z)>18 || Math.abs(pose.x)>11.6 || pose.y<4.7);
   // From the upper apartments the continuous balcony slab completely
   // masks the site at ground level. Restore it before crossing the sill.
   const interior=pose.y>31 && Math.abs(pose.z)<4.8 && Math.abs(pose.x)<7.4;
-  showFacadeGlow(Math.hypot(pose.x,pose.z)>38);
+  const terrace=pose.z>4.8 && pose.z<7.15 && Math.abs(pose.x)<7.4 &&
+    Math.abs(pose.y-base(level)-1.49)<.06 && Math.cos(pose.yaw)>.76 && !crossing;
+  const distant=Math.hypot(pose.x,pose.z)>38;
+  showFacadeGlow(distant);
   setEstateDetail(pose.y);
-  adjacentVisible(pose,crossing);
-  apartmentDetail(level,pose.y>4.5,interior);
+  // Prime the selected apartment while the tower is still. Its detailed
+  // geometry is hidden behind a façade proxy during orbit and distant travel.
+  const proxy=distant && !!(spinning || drag || flight);
+  adjacentVisible(pose,crossing,proxy);
+  apartmentDetail(level,!proxy && pose.y>4.5,interior || terrace);
   gardens.visible=podium.visible=!interior && !gardenHidden(w/h);
   if(gardens.visible){
     treeDetail(camera);
-    updatePlants(camera);
+    updatePlants(camera,distant);
   }
+  reflection.update(camera,!flight && room>1 && room<gardenStart,
+    get('#night').ariaPressed==='true'?'night':get('#sunset').ariaPressed==='true'?'sunset':'day');
   renderer.render(world,camera);
   if(!flight) room ? positionPoints() : positionFloors();
 }
@@ -283,7 +306,7 @@ function message(text) {
 // A single continuous flight over the rail, followed by walking at eye height.
 function approach(reverse=false,garden=false) {
   const entry=inside(destinations[garden?gardenStart:1]);
-  const start=outside();
+  const start=outside(front,38,1);
   const points=garden?[
     start,
     {...entry,x:-35,y:21,z:53,yaw:.37,pitch:-.28,fov:54},
@@ -428,7 +451,8 @@ function visit(id) {
     pending=id;
     return;
   }
-  if(!room && !id) return;
+  if(spinning) spin(false);
+  if(!room && !id){ orbit(front,38,1);return; }
   const parts=[];
   const fromGarden=room>=gardenStart;
   const toGarden=id>=gardenStart;
@@ -442,6 +466,15 @@ function visit(id) {
     }
     parts.push(approach(true,fromGarden));
   }
+  if(entering && !room){
+    const delta=Math.atan2(Math.sin(front-azimuth),Math.cos(front-azimuth));
+    const a=azimuth,h=altitude,d=distance;
+    if(Math.abs(delta)>.001 || h!==38 || d!==1){
+      parts.push({duration:480+Math.abs(delta)*530,frame:t=>
+        outside(a+delta*ease(t),mix(h,38,ease(t)),mix(d,1,ease(t)))});
+    }
+    azimuth=front;altitude=38;distance=1;
+  }
   if(entering) {
     parts.push(approach(false,toGarden));
     start=inside(destinations[toGarden?gardenStart:1]);
@@ -454,7 +487,7 @@ function visit(id) {
 for(let i=1;i<=14;i++) {
   const button=document.createElement('button');
   button.ariaLabel=label(i);
-  button.onclick=()=>selectLevel(i);
+  button.onclick=e=>{if(!dragged || !e.detail) selectLevel(i);};
   get('#levels').append(button);
 }
 destinations.forEach(({name},i)=>{
@@ -468,13 +501,17 @@ get('#up').onclick=()=>selectLevel(level+1);
 get('#garden').onclick=()=>visit(gardenStart);
 get('#enter').onclick=get('#marker').onclick=()=>visit(1);
 get('#home').onclick=get('#back').onclick=()=>visit(0);
-function timeOfDay(isNight){
+function timeOfDay(isNight,golden=false){
   main.classList.toggle('night',isNight);
   get('#night').ariaPressed=String(isNight);
-  get('#day').ariaPressed=String(!isNight);
-  setNight(isNight);
+  get('#day').ariaPressed=String(!isNight && !golden);
+  get('#sunset').ariaPressed=String(golden);
+  setNight(isNight,golden);
+  focusLight(level,outsideLight);
+  renderer.shadowMap.needsUpdate=true;
   draw();
 }
+get('#sunset').onclick=()=>timeOfDay(false,true);
 get('#day').onclick=()=>timeOfDay(false);
 get('#night').onclick=()=>timeOfDay(true);
 get('#info').onclick=()=>dialog.showModal();
@@ -484,29 +521,63 @@ full.hidden=!document.fullscreenEnabled;
 full.onclick=()=>document.fullscreenElement?document.exitFullscreen():main.requestFullscreen();
 document.addEventListener('fullscreenchange',()=>full.ariaLabel=document.fullscreenElement?'Quitter le plein écran':'Plein écran',{signal});
 
+function orbit(angle,h=altitude,d=distance){
+  if(room || flight) return;
+  azimuth=angle;
+  altitude=clamp(h,9,72);
+  distance=clamp(d,.79,1.42);
+  pose=outside();
+  draw();
+}
+function spin(enabled){
+  spinning=enabled;
+  lastSpin=performance.now();
+  get('#spin').ariaPressed=String(enabled);
+  get('#spin').querySelector('span').textContent=enabled?'Pause':'Vue 360°';
+  if(!enabled && !room && !flight) draw();
+  schedulePool();
+}
+get('#spin').onclick=()=>spin(!spinning);
+function rotateBy(step){spin(false);orbit(azimuth+step*Math.PI/8);}
+get('#leftView').onclick=()=>rotateBy(-1);
+get('#rightView').onclick=()=>rotateBy(1);
 function zoom(delta) {
-  if(!room || flight) return;
+  if(flight) return;
+  if(!room) return orbit(azimuth,altitude,distance+delta*.015);
   pose.fov=clamp(pose.fov+delta,40,92);
   draw();
 }
 get('#near').onclick=()=>zoom(-6);
 get('#far').onclick=()=>zoom(6);
-tour.onwheel=e=>zoom(Math.sign(e.deltaY)*3);
-tour.onpointerdown=e=>{
-  if(!room || flight) return;
-  canvas.setPointerCapture(e.pointerId);
+const levels=get('#levels');
+levels.onwheel=tour.onwheel=e=>zoom(Math.sign(e.deltaY)*3);
+levels.onpointerdown=tour.onpointerdown=e=>{
+  if(flight) return;
+  if(!room && spinning) spin(false);
+  dragged=false;
+  const target=e.target;
+  target.setPointerCapture(e.pointerId);
+  target.onlostpointercapture=()=>{
+    drag=null;
+    if(!room && !flight) draw();
+  };
   drag={x:e.clientX,y:e.clientY,yaw:pose.yaw,pitch:pose.pitch};
+  drag.h=altitude;
   get('#hint').hidden=true;
 };
-tour.onpointermove=e=>{
+levels.onpointermove=tour.onpointermove=e=>{
   if(!drag || flight) return;
+  if(Math.hypot(drag.x-e.clientX,drag.y-e.clientY)>5) dragged=true;
+  if(!room && !dragged) return;
+  if(!room) return orbit(drag.yaw+(drag.x-e.clientX)*Math.PI*2/innerWidth,
+    drag.h+(e.clientY-drag.y)*72/innerHeight);
   const scale=pose.fov*Math.PI/180/innerHeight;
   pose.yaw=drag.yaw+(drag.x-e.clientX)*scale;
   pose.pitch=clamp(drag.pitch+(e.clientY-drag.y)*scale,-1.22,1.22);
   draw();
 };
 tour.onpointerup=e=>{
-  if(!drag || flight || Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6) return;
+  if(!room || !drag || flight || Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6) return;
   const ray=new THREE.Raycaster();
   ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},camera);
   const point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),room>=gardenStart?-groundLevel:-base(level)),new THREE.Vector3());
@@ -559,6 +630,8 @@ document.addEventListener('keydown',e=>{
   if(key==='escape') visit(0);
   if(flight) return;
   if(!room) {
+    if(key==='arrowleft') rotateBy(-1);
+    if(key==='arrowright') rotateBy(1);
     if(key==='arrowup') selectLevel(level+1);
     if(key==='arrowdown') selectLevel(level-1);
   } else if(['w','a','s','d','z','q','arrowup','arrowdown','arrowleft','arrowright'].includes(key)) {
@@ -582,6 +655,7 @@ return () => {
   cancelAnimationFrame(poolRequest);
   clearTimeout(timer);
   clearTimeout(hintTimer);
+  reflection.dispose();
   renderer.dispose();
   canvas.remove();
   for(const container of [nav,get('#levels'),get('#points')]) container.replaceChildren();

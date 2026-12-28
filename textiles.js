@@ -2,6 +2,7 @@ import * as T from 'three';
 import {flat,part,linen} from './model.js';
 
 const drape=linen.clone();
+drape.name='drape';
 drape.vertexColors=true;
 drape.map=linen.map.clone();
 drape.map.repeat.set(1.7,6);

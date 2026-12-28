@@ -1,4 +1,5 @@
 import './apartment.js';
+import {billow} from './wind.js';
 import * as T from 'three';
 import {gsap} from 'gsap';
 import {flat,fabric,night,box,brass,black,part,shadow} from './model.js';
@@ -10,6 +11,7 @@ import {finish} from './library.js';
 const voile=new T.MeshBasicMaterial({map:fabric,color:0xfff9ec,transparent:true,
   opacity:.47,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,vertexColors:true});
 voile.onBeforeCompile=shader=>{
+  billow(shader,'-1.');
   shader.uniforms.night=night;
   shader.fragmentShader='uniform float night;\n'+shader.fragmentShader.replace(
     '#include <opaque_fragment>',`
@@ -39,7 +41,7 @@ for(const center of [-4.09,4.35]){
 const center=-2.425;
 const width=1.3875;
 const slider=gsap.timeline({paused:true});
-const glass=apartmentGlass(probes);
+export const glass=apartmentGlass(probes);
 for(const [x,z,w,h] of [
   [-4.09,-4.995,3.1,2.9],[0,-4.995,2.52,2.9],[4.35,-4.995,3.1,2.9],
   [-6.86,5,.86,2.9],[6.86,5,.86,2.9],[-5.78,5,1.16,2.75],[.93,5,1.16,2.75]

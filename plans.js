@@ -1,9 +1,10 @@
 import * as T from 'three';
+import {MeshoptSimplifier} from 'three/addons/libs/meshopt_simplifier.module.js';
 import {cushion,bedspread} from './textiles.js';
 import {night,world,flat,base,height,mat,fabric,carpet as weave,painting,wood,stone,marble,black,brass,linen,light,box,tube,rod,oval,batch,shadow} from './model.js';
 import {obstacles} from './apartment.js';
 import {stairOpening} from './tower.js';
-import {finish} from './library.js';
+import {finish,model} from './library.js';
 import {unwrap,planLight} from './lighting.js';
 import {usePlan} from './paths.js';
 
@@ -13,6 +14,48 @@ const [walnut,tableStone]=await Promise.all([
 walnut.normalScale.setScalar(.44);
 tableStone.normalScale.setScalar(.24);
 const moss=mat(0x43584c), sand=mat(0xe4c6a1), ink=mat(0x374354);
+// Share meshes, normal maps and one draw call per chair model in a room.
+const dining=await model('dining_chair_02'),writing=await model('gallinera_chair');
+// Reduce distant seating while keeping the full leather seams at table height.
+if(MeshoptSimplifier.supported) await MeshoptSimplifier.ready;
+const chairLODs=new Map();
+const chairView=new T.Vector3();
+function seatSet(group,source,placements){
+  if(!placements.length) return;
+  const original=source.getObjectByProperty('isMesh',true);
+  const material=original.material.clone();
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.evening=night;
+    shader.fragmentShader='uniform float evening;\n'+shader.fragmentShader.replace(
+      '#include <opaque_fragment>',`
+      outgoingLight+=diffuseColor.rgb*vec3(.54,.34,.19)*(.46+.62*evening);
+      #include <opaque_fragment>`);
+  };
+  const chairs=new T.InstancedMesh(original.geometry,material,placements.length);
+  const seat=new T.Object3D();
+  placements.forEach(([x,y,z,yaw],i)=>{
+    seat.position.set(x,y,z);
+    seat.rotation.y=yaw;
+    seat.updateMatrix();
+    chairs.setMatrixAt(i,seat.matrix);
+  });
+  if(MeshoptSimplifier.supported){
+    const g=original.geometry;
+    if(!chairLODs.has(g)){
+      const pos=g.attributes.position;
+      const coords=pos.isInterleavedBufferAttribute?pos.clone().array:pos.array;
+      const [indices]=MeshoptSimplifier.simplify(g.index.array,coords,3,7800,.017,['Prune','Permissive']);
+      const low=new T.BufferGeometry();
+      low.attributes={...g.attributes};
+      low.setIndex(new T.BufferAttribute(indices,1));
+      chairLODs.set(g,low);
+    }
+    chairs.computeBoundingBox();
+    chairs.userData.seating=source===dining?'dining':'writing';
+  }
+  chairs.castShadow=chairs.receiveShadow=true;
+  group.add(chairs);
+}
 const carpet=mat(0xcbb59b,weave);
 const framed=mat(0xffffff,painting);
 const softGreen=mat(0x627a67,fabric),softBlue=mat(0x586b8a,fabric);
@@ -77,6 +120,7 @@ function build(n){
     return true;
   });
   const group=new T.Group();
+  const diners=[],office=[];
   const block=(x,z,w,d)=>bounds.push([x-w/2,x+w/2,z-d/2,z+d/2]);
   const b=(...args)=>box(group,...args);
   const pillar=(x,z,y,h,r,m)=>tube(group,m,x,y,z,r,h);
@@ -97,9 +141,8 @@ function build(n){
     pillar(x-w*.34,z,1.258,.092,.138,light);
     b(brass,x,.885,z-.14,.042,.15,.034);
     b(black,x,.829,z+.161,.42,.016,.14);
-    pillar(x,z+.41,.435,.14,.263,moss);
-    pillar(x,z+.41,.216,.4,.05,brass);
-    pillar(x,z+.41,.036,.04,.2,black);
+    office.push([x,.017,z+.48,Math.PI]);
+    shadow(group,x,z+.48,.79,.87,.023);
   }
   function table(x,z,r,seats){
     block(x,z,2*r+.76,2*r+.76);
@@ -128,10 +171,8 @@ function build(n){
       stemware.position.set(gx,.81,gz);group.add(stemware);
       b(softGreen,tx,.852,tz,.107,.019,.201,.008).rotation.y=angle;
       b(brass,tx+dz*.19,.817,tz-dx*.19,.019,.011,.23).rotation.y=angle;
-      pillar(px,pz,.47,.12,.25,moss);
-      pillar(px,pz,.244,.41,.058,brass);
-      pillar(px,pz,.05,.05,.19,black);
-      b(moss,px+dx*.218,.725,pz+dz*.218,.48,.46,.078,.036).rotation.y=angle;
+      diners.push([px,.031,pz,angle+Math.PI]);
+      shadow(group,px,pz,.79,.85,.034);
     }
     shadow(group,x,z,3*r,3*r,.031);
   }
@@ -304,6 +345,8 @@ function build(n){
     }
   }
   finishRoom(group,n);
+  seatSet(group,dining,diners);
+  seatSet(group,writing,office);
   return {rooms,bounds,hidden,type,count,area,partner,stairs,group,studio};
 }
 
@@ -394,9 +437,16 @@ export function changePlan(n){
   flat.add(plan.group);
   return plan;
 }
-export function adjacentVisible(pose,crossing){
+export function adjacentVisible(pose,crossing,distant){
+  for(const seat of active.group.children){
+    if(!seat.userData.seating) continue;
+    const original=seat.userData.seating==='dining'?dining:writing;
+    const g=original.getObjectByProperty('isMesh',true).geometry;
+    const near=seat.boundingBox.distanceToPoint(chairView.set(pose.x,1.49,pose.z))<3.4;
+    seat.geometry=near?g:chairLODs.get(g);
+  }
   if(other){
-    other.visible=crossing || (pose.x>1.5 && pose.z<.5);
-    staircase.visible=pose.y>4.5;
+    other.visible=crossing || (!distant && pose.x>1.5 && pose.z<.5);
+    staircase.visible=!distant && pose.y>4.5;
   }
 }

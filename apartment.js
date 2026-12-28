@@ -160,7 +160,8 @@ solid(-6.86,3.99,.48,.48);
 
 
 furnish(flat,coffeeTable,-2.86,.044,2.4,0,[1.16,1.2,1.16]);
-solid(-2.86,2.4,1.41,1.41);
+// Close the 2.5 cm navigation gap between the armchair and coffee table.
+solid(-2.86,2.4,1.49,1.41);
 vase(-2.66,.49,2.48,.96,0x7e472b);
 b(black,-3.11,.52,2.22,.4,.06,.27).rotation.y=.26;
 b(linen,-3.11,.563,2.22,.37,.04,.28).rotation.y=.12;

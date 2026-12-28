@@ -1,4 +1,5 @@
-import {night} from './model.js';
+import {billow} from './wind.js';
+import {night,sunset} from './model.js';
 import {addReflections} from './reflections.js';
 
 import * as T from 'three';
@@ -142,9 +143,12 @@ export async function lightApartment(group,texture) {
     material.lightMapIntensity=3.25*Math.PI;
     const mode=material.metalness===.25?'mirror':material.roughness<.48?'polished':'matte';
     const woven=material.name==='woven';
-    material.customProgramCacheKey=()=>woven?'woven':mode;
+    const drape=material.name==='drape';
+    material.customProgramCacheKey=()=>drape?'drape':woven?'woven':mode;
     material.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace(
+      if(drape) billow(shader,'sign(position.z)');
+      shader.uniforms.sunset=sunset;
+      shader.fragmentShader='uniform float sunset;\n'+shader.fragmentShader.replace(
         '#include <lights_fragment_maps>',
         'irradiance = vec3(0.0);\n#include <lights_fragment_maps>'
       );
@@ -171,6 +175,7 @@ export async function lightApartment(group,texture) {
       // Smooth the highlight shoulder so white ceramics keep their detail.
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         outgoingLight=max(vec3(0.),outgoingLight-.52*reflectedLight.directDiffuse);
+        outgoingLight*=mix(vec3(1.),vec3(.94,.64,.43),sunset);
         float luminance=dot(outgoingLight,vec3(.2126,.7152,.0722));
         outgoingLight*=.81*(1.-.41/(1.+24.*luminance));
         vec3 above=max(outgoingLight-vec3(.72),vec3(0.));

@@ -1,11 +1,11 @@
 import * as T from 'three';
-import {night,alps,horizonGLSL} from './model.js';
+import {night,sunset,alps,horizonGLSL} from './model.js';
 
 export const seconds={value:0};
 // The two pools share a material. Local coordinates place each splash
 // directly under its jet, even after the landscape meshes are batched.
 export const pool=new T.ShaderMaterial({
-  uniforms:{night,sky:{value:alps},time:seconds},
+  uniforms:{night,sunset,sky:{value:alps},time:seconds},
   vertexShader:`
     varying vec3 point;
     void main(){
@@ -34,7 +34,7 @@ export const pool=new T.ShaderMaterial({
       vec3 n=normalize(vec3(slope.x,1.,slope.y));
       vec3 eye=normalize(cameraPosition-point);
       vec3 ray=reflect(-eye,n);
-      vec3 skyColor=texture2D(sky,horizonUV(ray)).rgb;
+      vec3 skyColor=dusk(texture2D(sky,horizonUV(ray)).rgb,ray);
       float fresnel=.105+.78*pow(1.-clamp(dot(eye,n),0.,1.),3.);
       vec2 tile=abs(fract((p+slope*.6)*7.)-.5);
       float grout=smoothstep(.46,.5,max(tile.x,tile.y));

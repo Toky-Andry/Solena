@@ -1,6 +1,6 @@
 import {wind} from './wind.js';
 import * as T from 'three';
-import {night,surface,box,part,mat,shadow,batch,canvasMap,black,light} from './model.js';
+import {night,sunset,surface,box,part,mat,shadow,batch,canvasMap,black,light} from './model.js';
 
 // Distances in metres. Keep the location of every tree stable across loads.
 let seed=327;
@@ -199,9 +199,13 @@ for(const piece of [...layers,built.children.find(m=>m.material===meadow)]) {
   piece.material.onBeforeCompile=shader=>{
     if(kind!=='meadow') wind(shader,kind);
     shader.uniforms.solenaNight=night;
-    shader.fragmentShader='uniform float solenaNight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.uniforms.goldenHour=sunset;
+    shader.fragmentShader='uniform float solenaNight,goldenHour;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       float haze=smoothstep(72.,310.,gl_FragCoord.z/gl_FragCoord.w);
-      outgoingLight=mix(outgoingLight,mix(vec3(.111,.17,.215),vec3(.004,.009,.021),solenaNight),haze*.69);
+      vec3 mist=mix(vec3(.111,.17,.215),vec3(.004,.009,.021),solenaNight);
+      mist=mix(mist,vec3(.23,.099,.05),goldenHour);
+      outgoingLight*=mix(vec3(1.),vec3(1.1,.81,.63),goldenHour);
+      outgoingLight=mix(outgoingLight,mist,haze*.69);
       #include <opaque_fragment>`);
   };
 }

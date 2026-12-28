@@ -202,3 +202,22 @@ dialog small {opacity:.75}
  #enter {height:36px}
 }
 @media(max-height:380px){.details{display:none}.ambience{margin:6px 0}.floorChoice{padding-bottom:5px}}
+
+#tour,#levels button{cursor:grab;touch-action:none}
+#tour:active,#levels button:active{cursor:grabbing}
+#orbit{position:absolute;bottom:4vh;left:var(--edge);display:flex;align-items:center;padding:4px;
+ background:#0a2628ca;border:1px solid #ffffff52;backdrop-filter:blur(14px);border-radius:28px}
+#orbit button{height:36px;border-radius:24px;font:24px Georgia;width:36px}
+#orbit #spin{width:auto;font:500 14px 'Segoe UI',sans-serif;padding:0 12px;gap:7px}
+#orbit button:hover{background:#ffffff24}
+#orbit #spin[aria-pressed=true],#sunset[aria-pressed=true]{background:#ffdda6;color:#2c271e}
+.visiting #orbit,main[aria-busy=true] #orbit{display:none}
+@media(max-width:1030px){.place{display:none}}
+@media(max-width:800px),(max-aspect-ratio:11/10){
+ #orbit{top:73px;bottom:auto;padding:2px}
+ #orbit button{width:30px;height:31px}
+ #orbit #spin{font-size:12px;padding:0 7px}
+}
+@media(max-width:410px){.period button{padding:0 6px}header{gap:4px}#home span{font-size:22px}}
+@media(max-width:360px){header #full{display:none}}
+@media(max-height:600px) and (orientation:landscape){#orbit{top:auto;bottom:10px}}

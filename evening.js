@@ -1,6 +1,6 @@
 import {switchLightmaps} from './lighting.js';
 import * as T from 'three';
-import {world,night,ambient,sun,flat,base,canvasMap,part,batch} from './model.js';
+import {world,night,sunset,ambient,sun,flat,base,canvasMap,part,batch} from './model.js';
 import {estate} from './estate.js';
 import {gardens} from './garden.js';
 
@@ -80,7 +80,8 @@ estate.traverse(m=>{
   if(m.material?.isMeshBasicMaterial && m.material.alphaTest>0)
     original.set(m.material,m.material.color.clone());
 });
-export function setNight(enabled){
+export function setNight(enabled,golden=false){
+  sunset.value=golden?1:0;
   night.value=enabled?1:0;
   switchLightmaps(enabled);
   sky.visible=path.visible=balconies.visible=enabled;
@@ -90,6 +91,15 @@ export function setNight(enabled){
   ambient.groundColor.setHex(enabled?0x716660:0xf6d4bb);
   ambient.intensity=enabled?.42:1.33;
   for(const [m,color] of original) m.color.copy(color).multiplyScalar(enabled?.064:1);
+  if(golden){
+    sun.color.setHex(0xffac60);
+    sun.intensity=3.1;
+    ambient.color.setHex(0xffdbc9);
+    ambient.groundColor.setHex(0xffbf90);
+    ambient.intensity=.86;
+    for(const [m,color] of original) m.color.copy(color).multiplyScalar(.58);
+    balconies.visible=true;
+  }
   flat.traverse(obj=>{
     if(obj.isSprite){
       obj.userData.daylight??=obj.material.opacity;

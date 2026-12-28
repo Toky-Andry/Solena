@@ -4,6 +4,7 @@ import {useEffect, useRef} from 'react';
 
 const icons = {
   day:'M12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5m0-15.6-1.5 1.5M5.7 18.3l-1.5 1.5M17.5 12a5.5 5.5 0 1 1-11 0 5.5 5.5 0 1 1 11 0',
+  sunset:'M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 3v5m-3-3 3 3 3-3M2 10l2 2m18-2-2 2',
   night:'M21.5 14.2A9.7 9.7 0 0 1 9.8 2.5a9.8 9.8 0 1 0 11.7 11.7ZM17 3v6m-3-3h6',
   leaf:'M4 20 17 7M5 17C-1 4 14 5 21 2c0 13-5 20-16 15Z',
   bed: 'M2 19V5m20 14v-8a3 3 0 0 0-3-3h-8v6M2 14h20M9 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
@@ -60,11 +61,21 @@ export default function Visit() {
       <div className="place"><Icon name="pin" /> Domaine des Collines</div>
       <div className="period" role="group" aria-label="Éclairage">
         <button id="day" aria-label="Jour" aria-pressed="true"><Icon name="day" /><span>Jour</span></button>
+        <button id="sunset" aria-label="Coucher de soleil" title="Coucher de soleil" aria-pressed="false"><Icon name="sunset" /><span>Crépuscule</span></button>
         <button id="night" aria-label="Nuit" aria-pressed="false"><Icon name="night" /><span>Nuit</span></button>
       </div>
       <button className="glass" id="info" aria-label="La résidence" aria-haspopup="dialog"><Icon name="info" /><span>La résidence</span></button>
       <button className="glass circle" id="full" aria-label="Plein écran"><Icon name="full" /></button>
     </header>
+    <div id="orbit" role="group" aria-label="Tourner autour de la résidence">
+      <button id="leftView" aria-label="Tourner à gauche">‹</button>
+      <button id="spin" aria-pressed="false" aria-label="Rotation automatique" title="Rotation automatique">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+          <path d="M9 17C-2 16 0 7 12 7S26 16 15 17m2-4-3 4 4 3"/>
+        </svg><span>Vue 360°</span>
+      </button>
+      <button id="rightView" aria-label="Tourner à droite">›</button>
+    </div>
     <section id="panel">
       <div className="floorChoice">
         <svg id="elevation" viewBox="0 0 70 94" aria-hidden="true" fill="none">

@@ -45,6 +45,13 @@ export function pathTo(start,end,allowed=walkable) {
   const resolution=allowed===walkable?10:4;
   if(!allowed(end.x,end.z)) return null;
   if(clear(start,end,allowed)) return [start,end];
+  // Keep the regular grid for wide routes. If the visitor stopped in a
+  // gap narrower than a grid cell, align a second search to their position.
+  return search(start,end,allowed,resolution,false) ||
+    search(start,end,allowed,resolution,true);
+}
+function search(start,end,allowed,resolution,aligned){
+  const ox=aligned?start.x:0,oz=aligned?start.z:0;
   const queue=[start];
   const visited=new Set();
   const steps=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
@@ -60,12 +67,13 @@ export function pathTo(start,end,allowed=walkable) {
       return points.reverse();
     }
     for(const [dx,dz] of steps) {
-      const x=Math.round(current.x*resolution)+dx;
-      const z=Math.round(current.z*resolution)+dz;
+      const x=Math.round((current.x-ox)*resolution)+dx;
+      const z=Math.round((current.z-oz)*resolution)+dz;
       const id=x*512+z;
       if(visited.has(id)) continue;
       visited.add(id);
-      if(allowed(x/resolution,z/resolution,.25)) queue.push({x:x/resolution,z:z/resolution,parent:current});
+      const next={x:ox+x/resolution,z:oz+z/resolution,parent:current};
+      if(allowed(next.x,next.z,aligned?.2:.25) && (!aligned || clear(current,next,allowed))) queue.push(next);
     }
   }
   return null;

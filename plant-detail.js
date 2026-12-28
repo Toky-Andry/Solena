@@ -29,8 +29,10 @@ export async function preparePlants(group){
     beds.push({mesh,bounds:mesh.boundingBox,levels:variants.get(g)});
   }
 }
-export function updatePlants(camera){
+export function updatePlants(camera,distant){
   for(const {mesh,bounds,levels} of beds){
+    mesh.visible=!distant;
+    if(distant) continue;
     const distance=bounds.distanceToPoint(camera.position);
     mesh.geometry=levels[distance<4?0:distance<12?1:2];
   }

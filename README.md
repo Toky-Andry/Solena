@@ -56,6 +56,16 @@ La simplification utilise meshoptimizer inclus dans Three.js, sous [licence MIT]
 
 Certains modèles glTF et une partie des textures proviennent de [Poly Haven](https://polyhaven.com/license) sous licence CC0. Les nouveaux modèles sont le [fauteuil](https://polyhaven.com/a/mid_century_lounge_chair), la [table d’appoint](https://polyhaven.com/a/side_table_01), les [suspensions](https://polyhaven.com/a/modern_ceiling_lamp_01), le [canapé](https://polyhaven.com/a/sofa_03) et la [plante en pot](https://polyhaven.com/a/potted_plant_02). Les textures ont été compressées et le gravier de la plante a été remplacé par une surface simple. Le moteur [Three.js](https://threejs.org/) est distribué sous [licence MIT](./THREE-LICENSE.txt).
 
+## Tour de la résidence et crépuscule
+
+Faites glisser la vue extérieure pour tourner autour de la tour et changer de hauteur. La molette rapproche ou éloigne la caméra. Les flèches gauche et droite changent l’angle de 22,5°. Le bouton Vue 360° lance ou suspend la rotation automatique. La visite revient vers la façade avant de rejoindre la terrasse.
+
+Le mode Crépuscule utilise le calcul diffus de jour avec une correction chaude, un soleil rasant et des ombres directionnelles. Les vitrages des appartements utilisent une caméra de réflexion décentrée lorsque la baie est visible depuis la pièce. La capture de 800 × 160 pixels est réutilisée tant que la position de l’observateur et l’ambiance restent stables. Les vitrages éloignés et les transitions utilisent les captures précalculées. Les voilages et les rideaux se déforment sous le vent, sauf si la réduction des animations est activée.
+
+Les modèles [Dining Chair 02](https://polyhaven.com/a/dining_chair_02) et [Gallinera Chair](https://polyhaven.com/a/gallinera_chair) de Poly Haven sont utilisés sous licence CC0. Les chaises sont instanciées par pièce et utilisent des ombres de contact. Elles restent séparées des cartes de lumière des meubles fixes.
+
+Pour tester la rotation puis la visite au crépuscule, lancez `node architecture/benchmark.cjs --orbit --walk --sunset --suites --floor=14`.
+
 ## Matériaux et vent
 
 Les textures de couleur, de normales et de rugosité du [marbre](https://polyhaven.com/a/marble_01) et du [placage de noyer américain](https://polyhaven.com/a/american_walnut_veneer) proviennent de Poly Haven sous licence CC0. Les trois cartes de chaque matériau sont compressées en WebP 2K. Les plans de travail et le sol du séjour partagent le marbre. Le parquet, les rangements et le mobilier utilisent le noyer.
