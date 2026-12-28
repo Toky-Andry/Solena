@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {MeshoptSimplifier as opt} from 'three/addons/libs/meshopt_simplifier.module.js';
 
 // The lightmap unwrap expands every triangle. Restore shared vertex indices
 // after baking, without welding across UV seams or hard normal boundaries.
@@ -43,5 +44,46 @@ export function indexBakedMeshes(root){
       g.setAttribute(name,new T.BufferAttribute(data,w,a.normalized));
     }
     g.setIndex(new T.BufferAttribute(size<65535?new Uint16Array(index):index,1));
+  }
+}
+
+const furniture=[];
+const localEye=new T.Vector3();
+
+// Distant props reuse their original normal, texture and Cycles chart buffers.
+// Constrain the error in metres and preserve seams at chart boundaries.
+export async function prepareFurniture(flat){
+  if(!opt.supported || furniture.length)return;
+  await opt.ready;
+  for(const mesh of flat.children){
+    const g=mesh.geometry;
+    if(!g?.index || g.index.count<4500 || !g.attributes.uv1 || mesh.userData.zone==='slab')continue;
+    const {position,normal,uv1}=g.attributes;
+    if(!normal || !position || position.isInterleavedBufferAttribute)continue;
+    const attrs=new Float32Array(position.count*5);
+    for(let i=0;i<position.count;i++){
+      attrs[i*5]=normal.getX(i);
+      attrs[i*5+1]=normal.getY(i);
+      attrs[i*5+2]=normal.getZ(i);
+      attrs[i*5+3]=uv1.getX(i);
+      attrs[i*5+4]=uv1.getY(i);
+    }
+    const [index]=opt.simplifyWithAttributes(g.index.array,position.array,3,
+      attrs,5,[.012,.012,.012,.28,.28],null,3*Math.floor(g.index.count*.11),.008,['ErrorAbsolute']);
+    if(index.length>g.index.count*.86 || !index.length)continue;
+    g.computeBoundingBox();
+    const low=new T.BufferGeometry();
+    low.attributes={...g.attributes};
+    low.setIndex(new T.BufferAttribute(index,1));
+    furniture.push({mesh,g,low,box:g.boundingBox.clone().applyMatrix4(mesh.matrix)});
+  }
+}
+
+export function furnitureDetail(pose,base){
+  localEye.set(pose.x,pose.y-base,pose.z);
+  for(const {mesh,g,low,box} of furniture){
+    const d=box.distanceToPoint(localEye);
+    if(d>3.1)mesh.geometry=low;
+    if(d<2.55)mesh.geometry=g;
   }
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {setEstateDetail} from './estate.js';
-import {world,base} from './model.js';
+import {prepareFurniture,furnitureDetail} from './geometry.js';
+import {world,base,flat} from './model.js';
 import {groundLevel,gardenWalkable,gardens,planting} from './garden.js';
 import {band,apartmentDetail,setFloor,focusLight,podium} from './tower.js';
 import {gardenStart,walkable,location,destinations,pathTo,landingPoint} from './paths.js';
@@ -18,9 +19,8 @@ import {glass,opening} from './entrance.js';
 import {setNight,showFacadeGlow} from './evening.js';
 import {changePlan,adjacentVisible} from './plans.js';
 import {selectInterior} from './interiors.js';
-import {treeDetail} from './trees.js';
 import {preparePlants,updatePlants} from './plant-detail.js';
-await preparePlants(planting);
+await Promise.all([preparePlants(planting),prepareFurniture(flat)]);
 
 /** @param {HTMLElement} main */
 export function mountVisit(main) {
@@ -196,12 +196,15 @@ function animatePool(now) {
 // projection and hit testing independent of the drawing buffer resolution.
 let fullRatio=1, slowFrames=0, lastMotion=0, restoreTimer=0;
 function resolution(now) {
-  if(reduced.matches || !(flight || drag || spinning || keys.size)) {
+  const moving=!!(flight || drag || spinning || keys.size);
+  if(!moving)main.classList.remove('travelling');
+  if(reduced.matches || !moving) {
     slowFrames=0;
     lastMotion=0;
     if(renderer.getPixelRatio()!==fullRatio) renderer.setPixelRatio(fullRatio);
     return;
   }
+  if(!lastMotion)main.classList.add('travelling');
   const elapsed=lastMotion?now-lastMotion:0;
   lastMotion=now;
   if(elapsed>500) slowFrames=0;
@@ -214,15 +217,11 @@ function resolution(now) {
     else if(ratio>fullRatio*.68) renderer.setPixelRatio(fullRatio*.68);
     slowFrames=0;
   }
-  if(renderer.getPixelRatio()!==fullRatio){
-    clearTimeout(restoreTimer);
-    restoreTimer=setTimeout(()=>{
-      if(flight || keys.size || spinning || drag || renderer.getPixelRatio()===fullRatio) return;
-      renderer.setPixelRatio(fullRatio);
-      slowFrames=0;
-      draw();
-    },170);
-  }
+  // Restore full-detail plants as well as the drawing buffer after walking.
+  clearTimeout(restoreTimer);
+  restoreTimer=setTimeout(()=>{
+    if(!flight && !keys.size && !spinning && !drag && lastMotion)draw();
+  },170);
 }
 // Project the garden bounds onto the slab at eye level. If even the
 // treetops project inside the opaque footprint, the entire site is hidden.
@@ -297,14 +296,14 @@ function renderWorld(pose,aspect){
   const trimTower=pose.y<4.5 && !renderer.shadowMap.needsUpdate &&
     Math.hypot(Math.abs(pose.x)-26.1,pose.z+Math.sign(pose.x)*4.9)>9;
   apartmentDetail(level,!proxy && pose.y>4.5,indoor || terrace,trimTower?camera:null);
+  if(flat.visible)furnitureDetail(pose,base(level));
   gardens.visible=podium.visible=!interior && !gardenHidden(aspect,pose);
   lobbyVisible(podium.visible && radius<45,indoor || portal);
+  if(!portal)mirrors.update(camera,world,false,flight || drag || keys.size);
   if(gardens.visible){
     const fast=renderer.getPixelRatio()<fullRatio || (pose.y<4.5 && !!(flight || keys.size || drag));
-    treeDetail(camera,fast);
-    updatePlants(camera,distant,fast);
+    updatePlants(camera,distant,fast,renderer.shadowMap.needsUpdate);
   }
-  if(!portal)mirrors.update(camera,world,false,flight || drag || keys.size);
   reflection.update(camera,!flight && room>1 && room<gardenStart,
     get('#night').ariaPressed==='true'?'night':get('#sunset').ariaPressed==='true'?'sunset':'day');
   renderer.render(world,camera);
@@ -760,7 +759,7 @@ levels.onpointerdown=tour.onpointerdown=e=>{
   target.setPointerCapture(e.pointerId);
   target.onlostpointercapture=()=>{
     drag=null;
-    if(!room && !flight) draw();
+    if(!flight && !keys.size && (!room || lastMotion))draw();
   };
   drag={x:e.clientX,y:e.clientY,yaw:pose.yaw,pitch:pose.pitch};
   drag.h=altitude;
@@ -807,7 +806,6 @@ tour.onpointerup=e=>{
   if(Math.hypot(target.x-pose.x,target.z-pose.z)<.06) return;
   play([walk(pose,{...pose,...target})],room>=gardenStart?groundRoom(target):location(target.x,target.z));
 };
-canvas.onlostpointercapture=()=>drag=null;
 let lastStep=0;
 function step(now) {
   if(!keys.size || flight || dialog.open || liftDialog.open) {
@@ -923,6 +921,6 @@ return () => {
   renderer.dispose();
   canvas.remove();
   for(const container of [nav,get('#levels'),get('#points')]) container.replaceChildren();
-  main.classList.remove('visiting','moving');
+  main.classList.remove('visiting','moving','travelling');
 };
 }

@@ -14,7 +14,12 @@ const [pot,grass,paving,deck,fern,shrub,anthurium,cafe,sofa,flower,bush]=await P
 sofa.traverse(piece=>{
   if(piece.isMesh) piece.material.color.multiplyScalar(1.42);
 });
-paving.color.multiplyScalar(2.35);
+paving.color.multiplyScalar(2.22);
+paving.normalScale.setScalar(1.3);
+paving.roughness=.89;
+grass.normalScale.setScalar(.82);
+deck.normalScale.setScalar(1.12);
+deck.roughness=.83;
 const grounds=new T.Group();
 export const planting=new T.Group();
 const shadeStructure=new T.Group();
@@ -106,6 +111,7 @@ function pergola(x,z) {
       box(shadeStructure,wood,px,2.27,pz,.22,3,.22);
       box(shadeStructure,black,px,1.02,pz,.25,.44,.25);
       box(shadeStructure,light,px,1.28,pz,.227,.06,.227);
+      shadow(grounds,px,pz,.82,.82,.814);
       block(px,pz,.26,.26);
     }
     box(shadeStructure,wood,x,3.74,z+sign*3,7.1,.23,.21);
@@ -161,6 +167,7 @@ function border(x,z,width,depth) {
   const side=width>depth;
   const n=Math.floor(Math.max(width,depth)/.51);
   block(x,z,width,depth);
+  shadow(grounds,x,z,width+.96,depth+.96,.761);
   box(grounds,curb,x,.795,z,width+.18,.115,depth+.18);
   box(grounds,0x48352a,x,.852,z,width,.04,depth);
   for(let i=0;i<n;i++) {
@@ -218,7 +225,8 @@ for(const sign of [-1,1]) {
         tube(grounds,brass,px,1.446,pz,.439,.034);
         tube(grounds,0x493126,px,1.469,pz,.407,.016);
         block(px,pz,.82,.82);
-        shadow(grounds,px,pz,1.71,1.71,.772);
+        shadow(grounds,px,pz,1.75,1.75,.772);
+        shadow(grounds,px,pz,.92,.92,.775);
         for(let i=0;i<7;i++){
           const source=i%2?fern:anthurium;
           plant(source,i,px+.22*Math.cos(i*2.4),pz+.22*Math.sin(i*2.4),1.17+.28*Math.cos(i),i*2.4,1.452);
@@ -238,19 +246,20 @@ for(const side of [-1,1]) for(const x of [-21.5,21.5]) {
     if(j%3===0) plant(flower,j,px,pz,1.72+.33*Math.cos(j),j*.91,.764);
   }
 }
-// Bound the instances locally so the frustum can reject whole beds behind the camera.
-function sectors(items,point){
-  const groups=new Map();
-  for(const item of items){
-    const [x,z]=point(item);
-    const key=Math.floor(x/9)+','+Math.floor(z/9);
-    if(!groups.has(key)) groups.set(key,[]);
-    groups.get(key).push(item);
+// Stagger the crowns above the walk, keeping the paving and pergolas clear.
+for(const s of [-1,1]){
+  for(const [x,z] of [[-23.96,13.25],[-18.34,11.96],[-24.77,-2.68],[-17.96,-5.76],[-28.24,-9.06]]){
+    const px=x*s,pz=z*s;
+    trees.push([px,pz]);
+    block(px,pz,.62,.62);
+    for(let j=0;j<9;j++){
+      const a=j*2.4,r=.39+.29*Math.sin(j*2.4+x)**2;
+      clumps.push([px+Math.cos(a)*r,pz+Math.sin(a)*r,.76]);
+    }
   }
-  return groups.values();
 }
-for(const tree of trees) planting.add(grove(shadeStructure,[tree]));
-for(const patch of sectors(clumps,p=>p)) planting.add(ornamentalGrass(patch));
+grove(planting,grounds,trees);
+planting.add(ornamentalGrass(clumps));
 const lampShell=plain(0xffdfa5);
 for(const side of [-1,1]) {
   for(let i=-4;i<=4;i++) {
@@ -258,6 +267,7 @@ for(const side of [-1,1]) {
     box(grounds,black,x,1.08,z,.155,.62,.155);
     box(grounds,lampShell,x,1.403,z,.139,.085,.139);
     box(grounds,black,x,1.46,z,.16,.028,.16);
+    shadow(grounds,x,z,.51,.53,.789);
     block(x,z,.17,.17);
   }
 }
@@ -285,7 +295,8 @@ for(const [mesh,transforms] of collections) {
       reflectedLight.indirectDiffuse+=diffuseColor.rgb*irradiance*vec3(.036,.044,.021);
     `);
   };
-  for(const patch of sectors(transforms,m=>[m.elements[12],m.elements[14]])){
+  {
+    const patch=transforms;
     const row=new T.InstancedMesh(mesh.geometry,material,patch.length);
     patch.forEach((matrix,i)=>{
       row.setMatrixAt(i,matrix);

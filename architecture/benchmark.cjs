@@ -13,6 +13,21 @@ async function measure(browser,file) {
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>{if(m.type()==='error') errors.push(m.text().slice(0,300));});
+    if(process.argv.includes('--gpu'))await p.addInitScript(()=>{
+      const gl=WebGL2RenderingContext.prototype;
+      const stats=window.renderStats={calls:0,triangles:0};
+      for(const name of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced']){
+        const draw=gl[name];
+        gl[name]=function(...args){
+          stats.calls++;
+          if(args[0]===this.TRIANGLES){
+            stats.triangles+=(name.startsWith('drawArrays')?args[2]:args[1])*
+              (name.endsWith('Instanced')?args.at(-1):1)/3;
+          }
+          return draw.apply(this,args);
+        };
+      }
+    });
     await p.goto(file.startsWith('http://127.0.0.1:')?file:pathToFileURL(file).href);
     await p.waitForSelector('#levels button');
     const level=Number(process.argv.find(v=>v.startsWith('--floor='))?.split('=')[1]||6);
@@ -37,7 +52,7 @@ async function measure(browser,file) {
     if(process.argv.includes('--arrival')) await p.emulateMedia({reducedMotion:'no-preference'});
     await p.click('#enter');
     await p.waitForSelector('main:not(.moving)');
-    for(const id of process.argv.includes('--suites')?[1,2,5,6,7]:all?[1,2,3,4,5,6,7,8,9]:process.argv.includes('--living')?[1,2]:[2,7]){
+    for(const id of process.argv.includes('--landscape')?[1,7,8,9]:process.argv.includes('--suites')?[1,2,5,6,7]:all?[1,2,3,4,5,6,7,8,9]:process.argv.includes('--living')?[1,2]:[2,7]){
       await p.emulateMedia({reducedMotion:'reduce'});
       const button=p.locator('nav button').nth(id);
       await button.click();
@@ -61,6 +76,7 @@ async function measure(browser,file) {
           if(!walk) tour.dispatchEvent(new PointerEvent('pointermove',{
             clientX:490+100*Math.sin(j*.2),clientY:295
           }));
+          if(j===15 && window.renderStats)Object.assign(window.renderStats,{calls:0,triangles:0});
           const now=await frame();
           if(j>=15) times.push(now-last);
           if(!walk && (canvas.width!==960 || canvas.height!==600)) throw Error('Unexpected canvas size');
@@ -68,12 +84,13 @@ async function measure(browser,file) {
         }
         times.sort((a,b)=>a-b);
         const mean=times.reduce((a,b)=>a+b)/times.length;
-        return {width:canvas.width,meanMs:mean,medianMs:times[60],p90Ms:times[108],fps:1000/mean};
+        return {stats:window.renderStats,width:canvas.width,meanMs:mean,medianMs:times[60],p90Ms:times[108],fps:1000/mean};
       },walk);
       assert.deepEqual(errors,[]);
       if(walk) await p.keyboard.up('w');
       else await p.mouse.up();
       assert.equal(await p.locator('#liftDialog').isVisible(),false,'Unexpected lift call from '+room);
+      if(report.stats)console.log(room,Math.round(report.stats.calls/120),'calls/frame',Math.round(report.stats.triangles/120),'triangles/frame');
       console.log(file,room,Math.round(report.fps*10)/10,'fps',report.width,'px',report.p90Ms.toFixed(1),'ms p90');
     }
   } finally {await p.close();}

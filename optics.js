@@ -1,24 +1,25 @@
 import * as T from 'three';
 import {night,sunset} from './model.js';
 
-// A compact two-pass bloom. Extract highlights at one fifth resolution,
+// Extract and blur highlights at one fifth resolution per axis,
 // then combine the soft halo and the colour grade in one screen pass.
 export function optics(renderer){
   const size=new T.Vector2(),step={value:new T.Vector2()};
   const color=new T.WebGLRenderTarget(1,1);
   color.texture.colorSpace=T.SRGBColorSpace;
   const bright=new T.WebGLRenderTarget(1,1,{depthBuffer:false});
+  const halo=bright.clone();
   const camera=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),null);
   quad.frustumCulled=false;
   const pass=fragmentShader=>new T.ShaderMaterial({
     depthTest:false,depthWrite:false,
-    uniforms:{night,sunset,stepUV:step,sceneColor:{value:color.texture},glow:{value:bright.texture}},
+    uniforms:{night,sunset,stepUV:step,sceneColor:{value:color.texture},glow:{value:bright.texture},halo:{value:halo.texture}},
     vertexShader:`varying vec2 coord;
       void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:`varying vec2 coord;
       uniform vec2 stepUV;
-      uniform sampler2D sceneColor,glow;
+      uniform sampler2D sceneColor,glow,halo;
       uniform float night,sunset;
     `+fragmentShader
   });
@@ -31,21 +32,34 @@ export function optics(renderer){
       gl_FragColor=vec4(.25*(highlight(vec2(.25,.25))+highlight(vec2(.25,-.25))+
         highlight(vec2(-.25,.25))+highlight(vec2(-.25,-.25))),1.);
     }`);
+  // Bilinear filtering combines adjacent taps. The final full-resolution
+  // pass only reads the scene and one prefiltered bloom sample.
+  const blur=pass(`
+    void main(){
+      vec2 d=stepUV*1.45;
+      vec3 b=texture2D(glow,coord).rgb*.2;
+      b+=.13*(texture2D(glow,coord+vec2(d.x,0.)).rgb+texture2D(glow,coord-vec2(d.x,0.)).rgb+
+              texture2D(glow,coord+vec2(0.,d.y)).rgb+texture2D(glow,coord-vec2(0.,d.y)).rgb);
+      b+=.07*(texture2D(glow,coord+d).rgb+texture2D(glow,coord-d).rgb+
+              texture2D(glow,coord+d*vec2(1.,-1.)).rgb+texture2D(glow,coord+d*vec2(-1.,1.)).rgb);
+      gl_FragColor=vec4(b,1.);
+    }`);
   const finish=pass(`
     void main(){
       vec3 c=texture2D(sceneColor,coord).rgb;
-      vec3 bloom=vec3(0.);
-      for(int i=0;i<8;i++){
-        float a=float(i)*2.39996;
-        bloom+=texture2D(glow,coord+stepUV*vec2(cos(a),sin(a))*(.62+.35*float(i))).rgb;
-      }
-      c+=bloom*(.008+.013*night+.006*sunset);
+      vec3 bloom=texture2D(halo,coord).rgb;
       float l=dot(c,vec3(.2126,.7152,.0722));
-      c=mix(vec3(l),c,.974);
-      c*=mix(vec3(.976,1.,1.035),vec3(1.033,1.007,.959),smoothstep(.045,.55,l));
+      // Keep foliage hue variations in the midtones and soften the
+      // transition to white on bright stone and sunlit glazing.
+      c=mix(vec3(l),c,1.015-.092*smoothstep(.45,.92,l));
+      c*=mix(vec3(.968,.995,1.044),vec3(1.038,1.008,.956),smoothstep(.035,.56,l));
+      c+=bloom*(.063+.098*night+.047*sunset);
+      c+=c*(.083-.073*night)*(c-.16)*(1.-c);
+      vec3 peak=max(vec3(0.),c-.76);
+      c-=peak*peak*.86;
       vec2 p=coord-.5;
-      c*=1.-.22*dot(p,p);
-      gl_FragColor=vec4(c,1.);
+      c*=1.-.17*dot(p,p);
+      gl_FragColor=vec4(max(c,vec3(0.)),1.);
       #include <colorspace_fragment>
     }`);
   return {
@@ -53,6 +67,7 @@ export function optics(renderer){
       renderer.getDrawingBufferSize(size);
       color.setSize(size.x,size.y);
       bright.setSize(Math.ceil(size.x/5),Math.ceil(size.y/5));
+      halo.setSize(bright.width,bright.height);
       step.value.set(1/bright.width,1/bright.height);
       renderer.setRenderTarget(color);
     },
@@ -60,12 +75,15 @@ export function optics(renderer){
       quad.material=extract;
       renderer.setRenderTarget(bright);
       renderer.render(quad,camera);
+      quad.material=blur;
+      renderer.setRenderTarget(halo);
+      renderer.render(quad,camera);
       quad.material=finish;
       renderer.setRenderTarget(null);
       renderer.render(quad,camera);
     },
     dispose(){
-      quad.geometry.dispose();extract.dispose();finish.dispose();bright.dispose();color.dispose();
+      quad.geometry.dispose();extract.dispose();blur.dispose();finish.dispose();halo.dispose();bright.dispose();color.dispose();
     }
   };
 }

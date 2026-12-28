@@ -419,6 +419,8 @@ plate(band,glow,20.13,15.64,-.238,.125,2.4);
 // reflection passes that need to see beyond the visitor's field of view.
 const repeatedFloors=[...new Set([...slabParts,...sunScreens.filter(m=>m.isInstancedMesh)])];
 const matrix=new T.Matrix4(),frustum=new T.Frustum();
+const transforms=repeatedFloors.map(mesh=>mesh.instanceMatrix.array.slice());
+let firstFloor=0;
 const floorBoxes=Array.from({length:15},(_,i)=>new T.Box3(
   new T.Vector3(-11,base(i+1)-.65,-8.5),new T.Vector3(11,base(i+1)+height,8.5)));
 function lastVisible(camera){
@@ -430,10 +432,20 @@ function lastVisible(camera){
 export function apartmentDetail(level,visible,inside,groundCamera){
   const top=groundCamera?lastVisible(groundCamera):15;
   clipFacade(level,inside,top);
-  for(const mesh of repeatedFloors){
+  // Slabs conceal the rest of the stack. Keep one neighbour above and
+  // below, including both levels of a duplex. Retain the full bound.
+  const start=inside?Math.max(0,Math.min(level,partner||level)-2):0;
+  const end=inside?Math.min(14,Math.max(level,partner)+1):Math.min(14,top);
+  for(let i=0;i<repeatedFloors.length;i++){
+    const mesh=repeatedFloors[i];
     if(!mesh.boundingSphere)mesh.computeBoundingSphere();
-    mesh.count=Math.min(14,top);
+    if(firstFloor!==start){
+      mesh.instanceMatrix.array.set(transforms[i].subarray(start*16));
+      mesh.instanceMatrix.needsUpdate=true;
+    }
+    mesh.count=end-start;
   }
+  firstFloor=start;
   flat.visible=visible;
   for(let i=0;i<skins.length;i++) skins[i].visible=i<top && !inside && ((i!==level-1 && i!==partner-1) || !visible);
 }

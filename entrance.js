@@ -2,7 +2,7 @@ import './apartment.js';
 import {billow} from './wind.js';
 import * as T from 'three';
 import {gsap} from 'gsap';
-import {flat,fabric,night,box,brass,black,part,shadow} from './model.js';
+import {flat,fabric,night,box,brass,black,part,shadow,batch} from './model.js';
 import {probes} from './lighting.js';
 import {apartmentGlass} from './glazing.js';
 import {finish} from './library.js';
@@ -72,7 +72,19 @@ export function opening(progress) {
 }
 
 const deck=await finish('deck',0xf2cfaf,5,1,.8);
+deck.normalScale.setScalar(1.17);
 const floor=part(flat,new T.PlaneGeometry(15.4,2.48),deck,0,.012,6.264);
 floor.rotation.x=-Math.PI/2;
-for(const x of [-5.65,4.75]) shadow(flat,x,6.13,3.26,1.76,.019);
-for(const x of [-7.05,6.83]) shadow(flat,x,6.3,1.44,1.56,.02);
+const contacts=new T.Group();
+for(const x of [-5.65,4.75]){
+  shadow(contacts,x,6.13,3.26,1.76,.019);
+  for(const dx of [-.83,.83])for(const dz of [-.32,.32])
+    shadow(contacts,x+dx,6.16+dz,.43,.36,.02);
+}
+for(const x of [-7.06,6.83]){
+  shadow(contacts,x,6.31,1.44,1.56,.02);
+  shadow(contacts,x,6.31,.88,.88,.021);
+}
+for(let i=-7;i<=7;i++)shadow(contacts,i,5.117,2.52,.51,.018);
+batch(contacts);
+flat.add(contacts);

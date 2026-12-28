@@ -19,7 +19,15 @@ const assert=require('node:assert/strict');
    if(expected)assert.equal(name,expected);
  }
  const item=n=>'nav button:nth-child('+(n+1)+')';
- await go('#garden','Jardins');
+ await go('#garden','Jardins');await shot('avenue');
+ await p.emulateMedia({reducedMotion:'no-preference'});
+ await p.mouse.move(430,370);
+ await p.mouse.down();
+ await p.mouse.move(570,380);
+ await p.waitForTimeout(250);
+ await p.mouse.up();
+ await p.waitForSelector('main:not(.travelling)');
+ await p.emulateMedia({reducedMotion:'reduce'});
  await go(item(8),'Pergola');
  await go(item(9),'Bassin');await shot('pool');
  await p.click('#night');await shot('poolnight');

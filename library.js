@@ -27,7 +27,14 @@ export async function finish(name,color,repeatX,repeatY,roughness=1) {
     texture.wrapS=texture.wrapT=T.RepeatWrapping;
   }
   normalMap.colorSpace=roughnessMap.colorSpace=T.NoColorSpace;
-  return new T.MeshStandardMaterial({map,color,normalMap,roughnessMap,roughness});
+  const material=new T.MeshStandardMaterial({map,color,normalMap,roughnessMap,roughness});
+  const strength={deck:.73,pavers:.8,grass:.84,flax:.49}[name];
+  if(strength){
+    // Packed ARM uses red for occlusion and green for roughness, UV0 for both.
+    material.aoMap=roughnessMap;
+    material.aoMapIntensity=strength;
+  }
+  return material;
 }
 
 // Flatten the glTF transforms so imported furniture is included in the same

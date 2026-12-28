@@ -247,3 +247,10 @@ dialog small {opacity:.75}
 #rear button{flex:1;font-size:12px;background:#77918424;border:1px solid var(--border);border-radius:9px;min-height:37px;padding:4px}
 #rear button:hover{background:#bf995446}
 @media(max-height:530px){#rear:not([hidden]){margin-bottom:4px}#rear button{min-height:24px;font-size:11px}}
+
+/* Avoid resampling the animated background for every control while moving. */
+.travelling header .glass,.travelling .period,.travelling #back,
+.travelling #zoom button,.travelling nav,.travelling #points button {
+  backdrop-filter:none;
+  background-color:#112b2cdb;
+}

@@ -7,7 +7,7 @@ export function wind(shader,kind){
   shader.uniforms.windTime=seconds;
   const distant=kind==='forest'||kind==='top';
   const deform=`
-    vec2 root=${distant?'instanceMatrix[3].xz':'modelMatrix[3].xz'};
+    vec2 root=instanceMatrix[3].xz;
     float phase=windTime*1.48-dot(root,vec2(.29,.15));
     float gust=sin(phase)+.44*sin(phase*.53+1.3);
     float bend=${distant?

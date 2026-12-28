@@ -4,64 +4,106 @@ import {seconds} from './fountain.js';
 import {surface,shadow} from './model.js';
 import {model} from './library.js';
 
-const [specimen,bark,twig,barkNormal,twigNormal]=await Promise.all([
-  model('canopy'),...['bark','twig','barknormal','twignormal'].map(surface)
+const [specimen,bark,twig,barkNormal,twigNormal,leaf,leafNormal,leafArm,barkArm,twigArm]=await Promise.all([
+  model('canopy'),...['bark','twig','barknormal','twignormal','leaf','leafnormal','leafarm','barkarm','twigarm'].map(surface)
 ]);
-for(const map of [bark,twig,barkNormal,twigNormal]){
+for(const map of [bark,twig,barkNormal,twigNormal,leaf,leafNormal,leafArm,barkArm,twigArm]){
   map.flipY=false;
   map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.anisotropy=2;
+  if(![bark,twig,leaf].includes(map))map.colorSpace=T.NoColorSpace;
 }
-barkNormal.colorSpace=twigNormal.colorSpace=T.NoColorSpace;
-const timber=(map,normalMap)=>new T.MeshStandardMaterial({map,normalMap,
-  normalScale:new T.Vector2(.64,.64),roughness:.89});
-const foliage=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-const finishes={trunk:timber(bark,barkNormal),branches:timber(twig,twigNormal),foliage};
+const timber=(map,normalMap,arm)=>new T.MeshStandardMaterial({map,normalMap,
+  normalScale:new T.Vector2(.88,.88),roughnessMap:arm,roughness:.96,aoMap:arm,aoMapIntensity:.75});
+const foliage=new T.MeshStandardMaterial({map:leaf,normalMap:leafNormal,normalScale:new T.Vector2(.46,.46),
+  roughnessMap:leafArm,roughness:.9,aoMap:leafArm,aoMapIntensity:.46,vertexColors:true,side:T.DoubleSide});
+const finishes={trunk:timber(bark,barkNormal,barkArm),branches:timber(twig,twigNormal,twigArm),foliage};
 for(const material of Object.values(finishes)){
   const kind=material===foliage?'leaves':'timber';
   material.customProgramCacheKey=()=>kind;
-  material.onBeforeCompile=shader=>wind(shader,kind);
+  material.onBeforeCompile=shader=>{
+    wind(shader,kind);
+    if(kind==='leaves'){
+      shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`
+        #include <lights_fragment_end>
+        // The thin leaf transmits warm light when seen against the sun.
+        #if NUM_DIR_LIGHTS > 0
+          float backlight=clamp(dot(normalize(-vViewPosition),-directionalLights[0].direction),0.,1.);
+          float rim=backlight*backlight*(.24+.76*abs(dot(normal,directionalLights[0].direction)));
+          reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*vec3(.31,.24,.085)*rim;
+        #endif
+      `);
+    }
+  };
 }
-specimen.traverse(m=>{
-  if(!m.isMesh) return;
-  m.material=finishes[m.name];
-  m.castShadow=m.receiveShadow=true;
-});
-// The distant crown shares the same scattering pattern with larger leaves.
-const full=specimen.getObjectByName('foliage').geometry;
-const sparse=new T.BufferGeometry();
-const count=2000,positions=full.attributes.position.array.slice(0,count*15);
-for(let i=0;i<positions.length;i+=15){
-  for(let k=0;k<15;k++){
-    const mid=full.attributes.position.array[i+6+k%3];
-    positions[i+k]=mid+(positions[i+k]-mid)*1.77;
+
+// Axis endpoints and half widths on the original leaf atlas (512-unit grid).
+const blades=[[94,95,22,137,17],[209,293,138,300,17],[208,349,151,368,12],
+  [105,172,36,199,16],[363,145,416,94,16],[346,181,295,156,13],[363,84,375,29,12]];
+const source=specimen.getObjectByName('foliage').geometry;
+function crown(count,scale,detailed){
+  const pos=[],colors=[],uv=[],indices=[];
+  const p=source.attributes.position,c=source.attributes.color;
+  for(let i=0;i<count;i++){
+    const first=i*5,mid=first+2,a=pos.length/3;
+    const [x,y,u,v,width]=blades[i%blades.length];
+    const rx=u-x,ry=v-y,k=width/Math.hypot(rx,ry);
+    const tint=.82+.18*Math.sin(i*4.37);
+    const light=Math.min(5.3,1.3+c.getY(mid)*10.8)*tint;
+    const roll=.46*Math.sin(i*2.37);
+    function vertex(t,w,bend){
+      const mix=(attr)=>((1-t)*attr(first)+t*attr(first+4)+w*.5*(attr(first+3)-attr(first+1)));
+      const coord=j=>{
+        const f=n=>p.getComponent(n,j);
+        return f(mid)+(mix(f)-f(mid))*scale;
+      };
+      pos.push(coord(0),coord(1)+scale*(bend+w*.042*roll),coord(2));
+      uv.push((x+t*rx-w*ry*k)/512,(y+t*ry+w*rx*k)/512);
+      const l=light*(.82+.26*t-.07*Math.abs(w));
+      colors.push(l*1.03,l*1.28,l*.82);
+    }
+    vertex(0,0,0);
+    if(detailed){
+      for(const t of [.34,.68]){
+        vertex(t,-.94,.003);vertex(t,0,.021);vertex(t,.94,.004);
+      }
+      vertex(1,0,-.015);
+      for(const j of [0,1,2,0,2,3,1,4,2,2,4,5,2,5,6,2,6,3,4,7,5,5,7,6])indices.push(a+j);
+    }else{
+      vertex(.47,-1,0);vertex(.47,1,.011);vertex(1,0,-.012);
+      indices.push(a,a+1,a+2,a+1,a+3,a+2);
+    }
   }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
 }
-sparse.setAttribute('position',new T.BufferAttribute(positions,3));
-sparse.setAttribute('color',full.attributes.color);
-sparse.setAttribute('normal',full.attributes.normal);
-sparse.setIndex(new T.BufferAttribute(full.index.array.slice(0,count*12),1));
-const crowns=[];
-export function treeDetail(camera,fast){
-  for(const [tree,leaves,branches] of crowns){
-    const d=camera.position.distanceTo(tree.position);
-    if(d<(fast?8:14)) leaves.geometry=full;
-    if(d>(fast?11:17)) leaves.geometry=sparse;
-    branches.visible=d<(fast?20:32);
+const crowns=[crown(7300,1,true),crown(3100,1.64,false),crown(1160,2.53,false)];
+export function grove(group,grounds,sites){
+  for(const name of ['trunk','branches','foliage']){
+    const leaves=name==='foliage';
+    const row=new T.InstancedMesh(leaves?crowns[0]:specimen.getObjectByName(name).geometry,finishes[name],sites.length);
+    row.userData.tree=true;
+    if(leaves)row.userData.crowns=crowns;
+    row.castShadow=row.receiveShadow=true;
+    sites.forEach(([x,z],i)=>{
+      const size=1.18+.21*Math.sin(x+z);
+      const transform=new T.Matrix4().makeRotationY(x*1.33+z);
+      transform.scale(new T.Vector3(size,1.19+.19*Math.cos(z),size*(1+.135*Math.cos(x))));
+      row.setMatrixAt(i,transform.setPosition(x,.74,z));
+      if(leaves){
+        const hue=.5+.5*Math.sin(i*6.72+x);
+        row.setColorAt(i,new T.Color(.77+.51*hue,.88+.16*hue,.81+.37*(1-hue)));
+        shadow(grounds,x,z,5.5,5.1,.777);
+        shadow(grounds,x,z,1.34,1.21,.781);
+      }
+    });
+    group.add(row);
   }
-}
-export function grove(group,sites){
-  const garden=new T.Group();
-  for(const [x,z] of sites){
-    const tree=specimen.clone();
-    tree.position.set(x,.74,z);
-    tree.rotation.y=x*1.33+z;
-    const size=1.18+.21*Math.sin(x+z);
-    tree.scale.set(size,1.19+.19*Math.cos(z),size);
-    crowns.push([tree,tree.getObjectByName('foliage'),tree.getObjectByName('branches')]);
-    garden.add(tree);
-    shadow(group,x,z,4.9,4.8,.78);
-  }
-  return garden;
 }
 function breeze(material,strength) {
   material.customProgramCacheKey=()=>`breeze-${strength}`;

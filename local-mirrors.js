@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {updatePlants} from './plant-detail.js';
 import {pool} from './fountain.js';
 import {steel,doorReflection} from './circulation.js';
 import {bankX,bankZ} from './lift-layout.js';
@@ -40,6 +41,7 @@ export function localMirrors(renderer){
         const saved=renderer.getRenderTarget();
         pool.visible=steel.visible=false;
         renderer.setRenderTarget(target);
+        if(basin)updatePlants(mirror,false,true,renderer.shadowMap.needsUpdate);
         try{renderer.render(scene,mirror);}
         finally{renderer.setRenderTarget(saved);pool.visible=steel.visible=true;}
         last.copy(eye);key=id;stamp=now;
