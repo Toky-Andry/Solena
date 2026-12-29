@@ -1,5 +1,5 @@
 """Bake view-independent Cycles light onto the exact triangles used by the browser.
-Run after export.cjs using blender -b architecture/Solena.blend --python architecture/cycles.py.
+Run after export.cjs using blender -b architecture/ClickHouse.blend --python architecture/cycles.py.
 The source blend stays unmodified. Output is linear irradiance divided by pi.
 """
 import bpy, sys, json, numpy as np

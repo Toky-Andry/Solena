@@ -1,20 +1,62 @@
 import * as T from 'three';
-import {world,base,mat,box,part,batch,canvasMap,light,wood,brass,black,stone,painting,shadow} from './model.js';
+import {world,base,surface,mat,box,part,batch,canvasMap,light,wood,brass,black,stone,painting,shadow} from './model.js';
 import {liftX,depth,placeBank} from './lift-layout.js';
 import {beams} from './optics.js';
 import {finish,model,furnish} from './library.js';
 
 export const lobby=10, landing=11;
 export const hallHeight=.79;
-const [floor,walnut,armchair,foliage,runner]=await Promise.all([
+const [floor,walnut,armchair,foliage,runner,bounce]=await Promise.all([
   finish('calacatta',0xf1e4d7,2,1,.7),finish('walnut',0xffcc99,1,1,.81),model('mid_century_lounge_chair'),
-  model('potted_plant_02'),finish('flax',0x385149,3,7,.95)
+  model('potted_plant_02'),finish('flax',0x385149,3,7,.95),surface('liftbounce')
 ]);
 function planter(group,x,z,scale){
   furnish(group,foliage,x,.024,z,x,[scale,scale,scale]);
   part(group,new T.CylinderGeometry(.185*scale,.185*scale,.01,24),black,x,.024+.307*scale,z);
 }
 const bronze=mat(0x977352,null,.34,.38);
+bounce.wrapS=bounce.wrapT=T.ClampToEdgeWrapping;
+// Static cabin shell coordinates survive both the merge and the moving lift
+// transform. Each chart uses the same inset and axes as the Cycles bake.
+function cabinFinish(source){
+  const material=source.clone();
+  material.customProgramCacheKey=()=>'cabin-'+source.uuid;
+  material.onBeforeCompile=shader=>{
+    source.onBeforeCompile(shader);
+    shader.uniforms.bounceMap={value:bounce};
+    shader.vertexShader='varying vec2 cabinChart;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>',`#include <begin_vertex>
+      vec3 q=vec3(position.x-sign(position.x)*1.68,position.y-1.27,position.z+1.22);
+      vec3 unit=q/vec3(2.14,2.54,2.4)+.5;
+      vec3 axis=abs(normal);
+      vec2 chart,coord;
+      if(axis.y>max(axis.x,axis.z)){
+        chart=vec2(q.y>0.?2.:1.,1.);
+        coord=unit.xz;
+      }else if(axis.x>axis.z){
+        chart=vec2(q.x>0.?1.:0.,0.);
+        coord=unit.zy;
+      }else{
+        chart=q.z>0.?vec2(0.,1.):vec2(2.,0.);
+        coord=unit.xy;
+      }
+      cabinChart=(chart+.02+.96*clamp(coord,0.,1.))/vec2(3.,2.);`);
+    shader.fragmentShader='varying vec2 cabinChart; uniform sampler2D bounceMap;\n'+shader.fragmentShader.replace(
+      '#include <opaque_fragment>',`
+        vec3 bounce=texture2D(bounceMap,cabinChart,1.45).rgb;
+        outgoingLight=diffuseColor.rgb*bounce*2.56+reflectedLight.directSpecular*.44;
+        #include <opaque_fragment>`);
+  };
+  return material;
+}
+const cabinOak=cabinFinish(walnut),cabinStone=cabinFinish(floor),ceiling=cabinFinish(mat(0xd7cdbc,null,.76));
+cabinStone.color.setHex(0xbcb8ad);
+cabinStone.roughness=.41;
+const inlay=cabinFinish(mat(0x243e39,null,.39,.26));
+const cove=new T.MeshBasicMaterial({color:0xffefcf});
+const ribMaterial=mat(0x68442c,null,.47,.18);
+const ribs=[],spots=[];
+
 // Brushed lift steel with a soft vertical reflection across each panel.
 const brushed=canvasMap(256,(ctx,w)=>{
   const gradient=ctx.createLinearGradient(0,0,w,0);
@@ -28,6 +70,8 @@ const brushed=canvasMap(256,(ctx,w)=>{
 });
 export const steel=mat(0xfff7ef,brushed,.33,.27);
 steel.bumpScale=.00014;
+steel.roughness=.42;
+steel.metalness=.44;
 const grain=canvasMap(256,(ctx,w)=>{
   for(let x=0;x<w;x++){
     const v=Math.round(159+38*Math.sin(x*17.38)+17*Math.cos(x*8.17));
@@ -47,12 +91,12 @@ steel.onBeforeCompile=shader=>{
     '#include <opaque_fragment>',`
       if(strength>0.){
         vec2 uv=mirrorUV.xy/mirrorUV.w*.5+.5;
-        vec3 reflected=texture2D(image,uv).rgb*.4;
-        for(int i=1;i<=2;i++){
-          vec2 spread=vec2(.002,.009)*float(i);
-          reflected+=.15*(texture2D(image,uv+spread).rgb+texture2D(image,uv-spread).rgb);
-        }
-        outgoingLight=mix(outgoingLight,reflected*vec3(1.,.925,.795),strength);
+        vec2 spread=vec2(.0007,.008);
+        vec3 reflected=textureLod(image,uv,1.65).rgb*.44;
+        reflected+=.28*(textureLod(image,uv+spread,1.85).rgb+textureLod(image,uv-spread,1.85).rgb);
+        float grazing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+        float rim=smoothstep(.01,.14,min(uv.x,1.-uv.x));
+        outgoingLight=mix(outgoingLight,reflected*vec3(1.,.94,.86),rim*(strength+.21*grazing*grazing));
       }
       #include <opaque_fragment>`);
 };
@@ -170,8 +214,10 @@ box(fixtures,stone,-3.15,1.036,4.08,2.63,.074,.92,.026);
 box(fixtures,light,-3.15,.895,4.51,2.43,.022,.02);
 box(fixtures,black,-3.25,1.28,4,.58,.36,.045,.018);
 box(fixtures,brass,-3.25,1.114,4,.07,.14,.047);
-const logo=canvasMap(512,(c)=>{
-  c.fillStyle='#ffdda0';c.font='58px Georgia';c.textAlign='center';c.fillText('S O L É N A',256,280);
+const logo=canvasMap(1024,(c)=>{
+  c.fillStyle='#ffe3a1';c.textAlign='center';c.font='138px Georgia';
+  c.fillText('ClickHouse',512,530);
+  c.font='500 25px Arial';c.fillText('R  É  S  I  D  E  N  C  E  S',512,601);
 });
 part(fixtures,new T.PlaneGeometry(1.6,1.6),new T.MeshBasicMaterial({map:logo,transparent:true}),-3.15,.55,4.513);
 box(fixtures,bronze,.92,2.69,7.1,2.03,.47,.13);
@@ -248,6 +294,27 @@ plaque(door,-.65,1.59,-.055,.84,true);
 batch(door);door.position.set(.65,0,depth);upper.add(door);
 export function suiteDoor(t){door.rotation.y=t*1.56;}
 
+// One label atlas shared by both keypads. Only the selected stop lights up.
+const keys=canvasMap(512,()=>{});
+const legends=new T.MeshBasicMaterial({map:keys,transparent:true,depthWrite:false});
+export function destinationLight(target){
+  const ctx=keys.image.getContext('2d');
+  ctx.clearRect(0,0,512,512);
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let n=0;n<15;n++){
+    const lit=n===target;
+    ctx.save();
+    ctx.translate((n%3+.5)*512/3,(4.5-Math.floor(n/3))*512/5);
+    ctx.scale(1.77,1);
+    ctx.fillStyle=lit?'#ffda92':'#14211f';
+    ctx.beginPath();ctx.arc(0,0,29,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=lit?'#152924':'#f6dfb7';
+    ctx.font='600 27px Arial';ctx.fillText(n?String(n):'R',0,1);
+    ctx.restore();
+  }
+  keys.needsUpdate=true;
+}
+destinationLight(null);
 const cabins=new T.Group();
 const liftBank=new T.Group();
 const sliders=[];
@@ -255,20 +322,35 @@ for(const x of liftX){
   for(const s of [-1,1]){
     box(liftBank,walnut,x+s*1.15,1.49,0,.84,3,.11);
     box(liftBank,brass,x+s*.742,1.21,.058,.057,2.42,.073);
-    box(liftBank,wood,x+s*1.11,1.3,-1.25,.08,2.6,2.5);
-    box(liftBank,brass,x+s*1.04,.92,-1.22,.04,.052,2.3);
+    box(liftBank,cabinOak,x+s*1.11,1.27,-1.22,.08,2.54,2.4);
+    for(let j=0;j<9;j++)ribs.push([x+s*1.045,1.29,-2.32+j*.057]);
+    for(const z of [-.54,-1.89])spots.push([x+s*.61,2.512,z]);
+    for(const z of [-1.81,-.54])box(liftBank,bronze,x+s*1.055,1.34,z,.028,2.32,.014);
+    box(liftBank,brass,x+s*1.013,.92,-1.22,.045,.052,2.23,.015);
     box(liftBank,light,x+s*.94,2.52,-1.22,.045,.04,2.34);
   }
   for(const s of [-1,1]){
     box(liftBank,bronze,x+s*1.056,.089,-1.23,.037,.163,2.41);
-    box(liftBank,steel,x+s*1.057,1.59,-1.23,.028,1.21,1.94);
+    box(liftBank,cabinStone,x+s*1.057,1.59,-1.17,.028,1.21,1.25);
     for(const z of [-2.12,-.33])box(liftBank,brass,x+s*1.054,.92,z,.079,.04,.042);
     part(liftBank,new T.PlaneGeometry(1.68,2.84),spill,x+s*1.39,1.46,.084);
     part(liftBank,new T.PlaneGeometry(1.64,1.82),spill,x+s*1.38,.019,.67).rotation.x=-Math.PI/2;
     box(liftBank,bronze,x+s*.65,.018,-1.24,.022,.008,2.23);
   }
   box(liftBank,bronze,x,1.61,-2.388,1.62,1.25,.052);
-  box(liftBank,panel,x,1.61,-2.351,1.57,1.2,.026);
+  box(liftBank,inlay,x,1.61,-2.351,1.57,1.2,.026);
+  for(const side of [-1,1]){
+    for(let j=0;j<6;j++)ribs.push([x+side*(.818+.042*j),1.29,-2.382]);
+    box(liftBank,bronze,x+side*.89,.029,-1.22,.012,.006,2.12);
+    box(liftBank,bronze,x,.029,-1.22+side*1.06,1.79,.006,.012);
+    box(liftBank,cove,x+side*.89,1.4,-2.337,.014,2.08,.015);
+    box(liftBank,cove,x+side*.89,1.25,-.089,.012,2.28,.014);
+  }
+  box(liftBank,black,x,2.155,-.081,1.52,.20,.026);
+  plaque(liftBank,x,2.15,-.113,.55,true);
+  box(liftBank,bronze,x,2.522,-1.22,1.04,.036,1.93,.015);
+  box(liftBank,cove,x,2.499,-1.22,.992,.018,1.88,.008);
+  for(const z of [-1.52,-.92])box(liftBank,bronze,x,2.488,z,1.01,.01,.01);
   part(liftBank,new T.PlaneGeometry(1.32,1.32),new T.MeshBasicMaterial({map:logo,transparent:true}),x,1.59,-2.326);
   box(liftBank,brass,x,.027,.021,1.52,.034,.15);
   box(liftBank,light,x,2.426,.084,1.51,.028,.043);
@@ -276,11 +358,11 @@ for(const x of liftX){
     box(liftBank,black,x+s*.798,1.46,.06,.058,2.9,.041);
     box(liftBank,light,x+s*1.43,1.43,.063,.025,2.76,.018);
   }
-  box(liftBank,wood,x,1.31,-2.45,2.23,2.64,.09);
-  box(liftBank,brass,x,.94,-2.34,2.11,.044,.052);
+  box(liftBank,cabinOak,x,1.31,-2.45,2.23,2.64,.09);
+  box(liftBank,brass,x,.94,-2.327,2.064,.052,.052,.016);
   for(const s of [-1,1]) box(liftBank,light,x+s*.89,1.47,-2.389,.024,2.02,.022);
-  box(liftBank,stone,x,-.022,-1.23,2.29,.069,2.48);
-  box(liftBank,wall,x,2.59,-1.23,2.29,.09,2.49);
+  box(liftBank,cabinStone,x,-.022,-1.23,2.29,.069,2.48);
+  box(liftBank,ceiling,x,2.59,-1.23,2.29,.09,2.49);
   box(liftBank,walnut,x,2.68,0,1.51,.58,.14);
   box(liftBank,black,x,2.651,.087,.75,.32,.037);
   plaque(liftBank,x,2.65,.11,.76);
@@ -290,18 +372,31 @@ for(const x of liftX){
     part(liftBank,new T.CylinderGeometry(.035,.035,.015,24),panel,x+.94,y,.12).rotation.x=Math.PI/2;
     for(const s of [-1,1])box(liftBank,light,x+.94+s*.009,y,.129,.028,.005,.004).rotation.z=(y>1.27?-s:s)*.72;
   }
-  box(liftBank,black,x-.93,1.43,-.086,.29,.84,.034);
-  plaque(liftBank,x-.93,1.66,-.11,.43,true);
+  // The controls sit on the fixed jamb, clear of the sliding leaves.
+  box(liftBank,bronze,x-.93,1.43,-.092,.298,.91,.03,.012);
+  box(liftBank,black,x-.93,1.43,-.108,.279,.89,.014);
+  plaque(liftBank,x-.93,1.71,-.12,.43,true);
+  part(liftBank,new T.PlaneGeometry(.24,.425),legends,x-.93,1.276,-.14).rotation.y=Math.PI;
   for(let i=0;i<15;i++){
     const bx=x-1.01+.08*(i%3),y=1.106+.085*Math.floor(i/3);
-    part(liftBank,new T.CylinderGeometry(.031,.031,.014,16),brass,bx,y,-.108).rotation.x=Math.PI/2;
-    part(liftBank,new T.CylinderGeometry(.022,.022,.016,16),light,bx,y,-.11).rotation.x=Math.PI/2;
+    part(liftBank,new T.CylinderGeometry(.031,.031,.014,16),brass,bx,y,-.119).rotation.x=Math.PI/2;
+    part(liftBank,new T.CylinderGeometry(.024,.024,.016,16),black,bx,y,-.126).rotation.x=Math.PI/2;
   }
   sliders.push(pair(cabins,x,0,1.43,2.42,steel));
 }
 box(liftBank,panel,0,1.48,0,.25,3,.14);
 for(const s of [-1,1]) box(liftBank,walnut,s*3.34,1.49,0,.26,3,.12);
 batch(liftBank);cabins.add(liftBank);
+function repeatCabin(geometry,material,sites){
+  const mesh=new T.InstancedMesh(geometry,material,sites.length);
+  sites.forEach(([x,y,z],i)=>mesh.setMatrixAt(i,new T.Matrix4().makeTranslation(x,y,z)));
+  cabins.add(mesh);
+}
+repeatCabin(new T.BoxGeometry(.024,2.41,.026),ribMaterial,ribs);
+repeatCabin(new T.CylinderGeometry(.077,.077,.04,20),bronze,spots);
+repeatCabin(new T.CylinderGeometry(.054,.054,.045,20),cove,spots);
+beams(cabins,spots.map(([x,y,z])=>[x,y-.024,z,.96,1.56]));
+export function cabinHeight(){return cabins.position.y}
 export function liftDoors(i,t){sliders.forEach((open,k)=>open(k===i?t:0));}
 liftDoors(0,0);
 export function setLanding(n){
@@ -315,7 +410,8 @@ export function setLanding(n){
   indicator(n?String(n).padStart(2,'0'):'RDC');
 }
 export function transit(y,n){
-  cabins.rotation.y=0;cabins.position.set(0,y,0);cabins.visible=true;corridor.add(cabins);upper.visible=false;cabins.position.y=y;
+  if(cabins.parent!==corridor)corridor.add(cabins);
+  cabins.rotation.y=0;cabins.position.set(0,y,0);cabins.visible=true;upper.visible=false;
   indicator(n?String(n).padStart(2,'0'):'RDC');
 }
 setLanding(0);

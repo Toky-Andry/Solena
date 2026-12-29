@@ -99,6 +99,6 @@ async function measure(browser,file) {
   const browser=await chromium.launch({channel:'chrome'});
   try {
     const files=process.argv.slice(2).filter(x=>!x.startsWith('--'));
-    for(const file of files.length?files:['Solena.html']) await measure(browser,file);
+    for(const file of files.length?files:['ClickHouse.html']) await measure(browser,file);
   } finally {await browser.close();}
 })();

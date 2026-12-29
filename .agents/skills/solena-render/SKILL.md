@@ -1,9 +1,9 @@
 ---
 name: solena-render
-description: Améliorer ou diagnostiquer la visite immobilière 3D de Soléna, ses cartes Blender Cycles, les shaders Three.js, la végétation instanciée et la cadence de rendu. À utiliser pour les changements de scène ou de performance de ce dépôt.
+description: Améliorer ou diagnostiquer la visite immobilière 3D de ClickHouse, ses cartes Blender Cycles, les shaders Three.js, la végétation instanciée et la cadence de rendu. À utiliser pour les changements de scène ou de performance de ce dépôt.
 ---
 
-# Rendu de Soléna
+# Rendu de ClickHouse
 
 Travailler à la racine du dépôt. Vérifier le point de vue, l’étage, l’heure et la résolution avant de comparer deux rendus. Conserver la navigation 3D et les accès directs par les baies.
 
@@ -13,7 +13,7 @@ Travailler à la racine du dépôt. Vérifier le point de vue, l’étage, l’h
 - Régler la répartition par distance dans `plant-detail.js`. Les plantes partagent les buffers GPU par modèle. Vérifier les changements de détail en avançant et en reculant.
 - Pour le grain et les pores, utiliser `microfinish.js` avec `library.js` et `lighting.js`. Les textures de couleur sont en sRGB. Les normales et cartes ARM restent linéaires. Conserver les UV des cartes de lumière sur le canal 1.
 - Pour la lumière indirecte, suivre le bloc de commandes Blender du README. Après une modification de géométrie avant `unwrap`, régénérer les données de cuisson. Si seuls les luminaires d’accent changent et que les caches de la géométrie correspondante sont disponibles, exécuter `architecture/cycles.py` avec `-- --accent`, puis `compose.py` et `lightmap.cjs` pour le jour et la nuit. Ne pas cumuler deux fois le soleil dynamique.
-- Régénérer `Solena.html` avec `npm run offline`. Pour la version Next.js, lancer `npm run build` puis `npm run typecheck`. Les fichiers publics sont synchronisés pendant la compilation.
+- Régénérer `ClickHouse.html` avec `npm run offline`. Pour la version Next.js, lancer `npm run build` puis `npm run typecheck`. Les fichiers publics sont synchronisés pendant la compilation.
 
 ## Contrôler le résultat
 

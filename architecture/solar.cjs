@@ -7,7 +7,7 @@ const assert=require('node:assert/strict');
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,360))});
-    await page.goto(process.argv[2]||require('node:url').pathToFileURL('Solena.html').href);
+    await page.goto(process.argv[2]||require('node:url').pathToFileURL('ClickHouse.html').href);
     await page.waitForSelector('#levels button',{timeout:65000});
     await page.click('#garden');
     await page.waitForSelector('main:not(.moving)');

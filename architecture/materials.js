@@ -4,11 +4,13 @@ import {mat,wood,brass,black,light,onyx,limestone} from '../model.js';
 
 // Blender bakes the physical mapping scale into UV0. One shared finish per
 // material lets the viewer batch all the individual architectural parts.
-const [vein,parquet]=await Promise.all([
-  finish('calacatta',0xfff7ed,1,1,.61),finish('walnut',0xffd2a5,1,1,.84)
+const [vein,parquet,cladding]=await Promise.all([
+  finish('calacatta',0xfff7ed,1,1,.61),finish('walnut',0xffd2a5,1,1,.84),
+  finish('walnut',0xf7c48a,1,1,.72)
 ]);
 vein.normalScale.setScalar(.28);
 parquet.normalScale.setScalar(.38);
+cladding.normalScale.setScalar(.48);
 const finishes={
   Chalk:mat(0xfff7ec,null,.88),
   Limestone:mat(0xfff4e3,limestone,.62),
@@ -23,7 +25,8 @@ export async function architecture(group,name) {
   source.updateMatrixWorld(true);
   source.traverse(piece=>{
     if(!piece.isMesh) return;
-    const material=finishes[piece.material.name];
+    const material=piece.material.name==='Oak' && (name==='portico'||name==='facade')?
+      cladding:finishes[piece.material.name];
     if(!material) throw Error('Finition inconnue '+piece.material.name);
     const geometry=piece.geometry.clone().applyMatrix4(piece.matrixWorld);
     // The west core replaces four bays of the original colonnade.

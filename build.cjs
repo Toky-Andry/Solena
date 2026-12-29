@@ -27,4 +27,4 @@ const page = read('offline-template.html')
 
   .replace('<script type="module" src="app.js"></script>', () =>
     '<script>window.embedded='+JSON.stringify(images)+';</script><script type=module>'+script.replaceAll('</script','<\\/script')+'</script>');
-fs.writeFileSync('Solena.html',page);
+fs.writeFileSync('ClickHouse.html',page);

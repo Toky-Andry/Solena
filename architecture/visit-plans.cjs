@@ -10,7 +10,7 @@ const assert=require('node:assert');
  p.setDefaultTimeout(60000);
  const start=Date.now();
  const args=process.argv.slice(2);
- await p.goto(args.includes('--local')?'http://127.0.0.1:3014/':require('node:url').pathToFileURL('Solena.html').href);
+ await p.goto(args.includes('--local')?'http://127.0.0.1:3014/':require('node:url').pathToFileURL('ClickHouse.html').href);
  await p.waitForSelector('#levels button');
  console.log('startup ms',Date.now()-start);
  const levels=args.filter(v=>!v.startsWith('--')).map(Number);

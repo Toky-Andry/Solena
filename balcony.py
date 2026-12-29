@@ -1,4 +1,4 @@
-"""Build the Soléna balcony section and upholstered seating with Blender in background mode."""
+"""Build the ClickHouse balcony section and upholstered seating with Blender in background mode."""
 from pathlib import Path
 from math import pi, cos, sin
 import bpy
@@ -52,7 +52,7 @@ for face, name in zip(mesh.polygons, finishes):
     face.material_index = mesh.materials.find(name)
     face.use_smooth = name == 'Porcelain' and len(face.vertices) == 4
 mesh.update()
-obj = bpy.data.objects.new('Solena Balcony', mesh)
+obj = bpy.data.objects.new('ClickHouse Balcony', mesh)
 bpy.context.collection.objects.link(obj)
 bpy.ops.export_scene.gltf(filepath=str(out/'balcony.glb'), export_format='GLB')
 

@@ -6,7 +6,7 @@ try{
  p.setDefaultTimeout(65000);
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message)); p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))});
- await p.goto(process.argv[2]||require('node:url').pathToFileURL('Solena.html').href);
+ await p.goto(process.argv[2]||require('node:url').pathToFileURL('ClickHouse.html').href);
  const wait=()=>p.waitForSelector('main:not(.moving)');
  await p.click('#garden');await wait();await p.click('nav button:nth-child(11)');await wait();
  await p.click('nav button:nth-child(13)');await p.emulateMedia({reducedMotion:'no-preference'});

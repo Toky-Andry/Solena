@@ -54,7 +54,7 @@ export default function Visit() {
   return (
     <main ref={root} aria-busy="true">
     <div id="arrival" aria-hidden="true" style={{backgroundImage:"url('/assets/arrival.jpg')"}}>
-      <div className="arrivalTitle"><Seal /><strong>Soléna</strong><span>Domaine des Collines</span>
+      <div className="arrivalTitle"><Seal /><strong>ClickHouse</strong><span>Domaine des Collines</span>
         <div className="arrivalRail" />
       </div>
     </div>
@@ -65,7 +65,7 @@ export default function Visit() {
     <header>
       <button id="home" aria-label="Vue extérieure">
         <Seal />
-        <span>Soléna<small>Résidences</small></span>
+        <span>ClickHouse<small>Résidences</small></span>
       </button>
       <div className="place"><Icon name="pin" /> Domaine des Collines</div>
       <div className="period" role="group" aria-label="Éclairage">
@@ -123,10 +123,11 @@ export default function Visit() {
     <div id="status" role="status">Chargement de la résidence…</div>
     <dialog id="liftDialog" aria-labelledby="liftTitle">
       <button id="closeLift" className="circle" aria-label="Fermer les ascenseurs">×</button>
+      <div className="liftBrand">ClickHouse <span>Résidences</span></div>
       <h2 id="liftTitle">Ascenseurs</h2>
       <div className="liftPair">
-        <button data-car="0" aria-pressed="true">Cabine A</button>
-        <button data-car="1" aria-pressed="false">Cabine B</button>
+        <button data-car="0" aria-pressed="true"><span aria-hidden="true">↕</span> Cabine A</button>
+        <button data-car="1" aria-pressed="false"><span aria-hidden="true">↕</span> Cabine B</button>
       </div>
       <p>Choisissez votre destination</p>
       <div id="stops">
@@ -136,7 +137,7 @@ export default function Visit() {
     </dialog>
     <dialog id="about" aria-labelledby="about-title">
       <button id="close" className="circle" aria-label="Fermer">×</button>
-      <h2 id="about-title">Soléna Résidences</h2>
+      <h2 id="about-title">ClickHouse Résidences</h2>
       <p className="address"><Icon name="pin" /> Domaine des Collines</p>
       <dl>
         <div><dt>01 – 03</dt><dd>Studios avec coin nuit ouvert</dd></div>

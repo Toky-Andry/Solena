@@ -1,23 +1,63 @@
 import * as T from 'three';
+import {forestView} from './estate.js';
 import {reflectionShader} from './reflections.js';
 import {solar,night,sunset,alps,horizonGLSL,surface,flat} from './model.js';
 
+// The garden is static at building scale. Capture it once, then correct
+// reflections per pane against a cylinder through the nearest tree line.
+const landscape={value:null};
+export function captureLandscape(renderer,estate){
+  const target=new T.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+  const probe=new T.CubeCamera(.25,330,target);
+  probe.position.set(0,11,0);
+  const scene=new T.Scene(),parent=estate.parent;
+  scene.add(new T.HemisphereLight(0xfff9fa,0xffe4c6,1.42),estate);
+  const sun=new T.DirectionalLight(0xffedca,1.8);
+  sun.position.copy(solar.value);
+  scene.add(sun);
+  const alpha=renderer.getClearAlpha(),shadows=renderer.shadowMap.enabled;
+  renderer.shadowMap.enabled=false;
+  renderer.setClearAlpha(0);
+  try{probe.update(renderer,scene);}
+  finally{
+    renderer.setClearAlpha(alpha);
+    renderer.shadowMap.enabled=shadows;
+    parent.add(estate);
+  }
+  landscape.value=target.texture;
+  return ()=>{landscape.value=null;target.dispose();};
+}
+const reflectedGarden=`
+  uniform samplerCube garden;
+  vec3 viewGarden(vec3 skyLight,vec3 p,vec3 r){
+    float horizontal=max(.001,dot(r.xz,r.xz));
+    float offset=dot(p.xz,r.xz);
+    float t=(sqrt(max(0.,offset*offset+horizontal*(46.*46.-dot(p.xz,p.xz))))-offset)/horizontal;
+    vec4 sampleColor=textureCube(garden,p-vec3(0.,11.,0.)+t*r);
+    return mix(skyLight,sampleColor.rgb*mix(vec3(1.),vec3(1.,.68,.42),sunset),sampleColor.a*.86);
+  }
+`;
 // Use the same horizon for the views through the windows and their reflections.
 export function glazing(interior=null) {
   const rail=!interior;
   return new T.ShaderMaterial({
-    uniforms:{solar,night,sunset,sky:{value:alps},room:{value:interior || alps}},
+    uniforms:{garden:landscape,solar,night,sunset,sky:{value:alps},room:{value:interior || alps}},
     forceSinglePass:true,transparent:rail,depthWrite:!rail,side:rail?T.DoubleSide:T.FrontSide,
     vertexShader:`varying vec3 point;
       varying vec3 face;
       varying vec2 coord;
       void main(){
         coord=uv;
-        point=(modelMatrix*vec4(position,1.)).xyz;
-        face=normalize(mat3(modelMatrix)*normal);
+        mat4 frame=modelMatrix;
+        #ifdef USE_INSTANCING
+          frame*=instanceMatrix;
+        #endif
+        point=(frame*vec4(position,1.)).xyz;
+        face=normalize(mat3(frame)*normal);
         gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
       }`,
     fragmentShader:`${horizonGLSL}
+    ${reflectedGarden}
 varying vec3 point;
       varying vec3 face;
       varying vec2 coord;
@@ -29,19 +69,22 @@ varying vec3 point;
         vec3 ray=reflect(eye,n);
         float grazing=pow(1.-clamp(abs(dot(eye,n)),0.,1.),5.);
         vec2 lookup=horizonUV(ray);
-        vec3 reflection=dusk(radiance(sky,lookup),ray)*vec3(.83,.95,1.);
+        vec3 reflection=viewGarden(dusk(radiance(sky,lookup),ray),point,ray)*vec3(.84,.96,1.);
         float glint=pow(max(dot(ray,solar),0.),380.);
         reflection*=mix(vec3(1.),vec3(.02,.064,.16),night);
         reflection+=(1.-night)*vec3(1.,.71,.38)*glint*2.2;
         ${rail ? `
-          gl_FragColor=vec4(reflection,.078+.68*grazing);
+          gl_FragColor=vec4(reflection,.102+.64*grazing);
         `:`
           vec3 interior=texture2D(room,coord).rgb*mix(vec3(1.),vec3(1.58,.87,.5),sunset);
           float shade=smoothstep(0.,.54,1.-coord.y);
+          // The recess under each lintel shades the upper part of the pane.
+          float lintel=1.-smoothstep(.0,.13,1.-coord.y);
+          interior*=1.-.35*lintel;
           float edge=min(coord.x,1.-coord.x);
           float reveal=.71+.29*smoothstep(0.,.088,edge);
           reflection*=mix(vec3(.46,.41,.36),vec3(.91,.98,1.),shade);
-          vec3 color=reveal*mix(interior*(.43+.77*shade),reflection,.26+.57*grazing);
+          vec3 color=reveal*mix(interior*(.43+.77*shade),reflection,.36+.52*grazing);
           if(night>0.){
             float id=floor(point.y/3.35)*17.+floor((point.x+point.z+12.)/3.);
             float lamp=fract(sin(id*3.172)*583.23);
@@ -61,7 +104,7 @@ export const windows=(await Promise.all(['lounge','sunset','night','dining'].map
 // even when the individual sliders are moving along their tracks.
 export function apartmentGlass(probes) {
   return new T.ShaderMaterial({
-    uniforms:{solar,night,sunset,sky:{value:alps},probes,live:{value:null},plane:{value:0},origin:{value:flat.position}},
+    uniforms:{garden:landscape,solar,night,sunset,sky:{value:alps},probes,live:{value:null},plane:{value:0},origin:{value:flat.position}},
     side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
     vertexShader:`
       uniform vec3 origin;
@@ -74,7 +117,7 @@ export function apartmentGlass(probes) {
         localPoint=worldPoint-origin;
         gl_Position=projectionMatrix*viewMatrix*vec4(worldPoint,1.);
       }`,
-    fragmentShader:reflectionShader+horizonGLSL+`
+    fragmentShader:reflectionShader+horizonGLSL+reflectedGarden+`
       uniform sampler2D sky;
       uniform sampler2D live;
       uniform float plane;
@@ -98,7 +141,7 @@ export function apartmentGlass(probes) {
           reflectance=mix(reflectance,1.,night*.27);
         }else{
           vec2 uv=horizonUV(ray);
-          color=dusk(radiance(sky,vec2(uv.x,clamp(uv.y,.01,.99))),ray)*mix(vec3(1.),vec3(.02,.064,.16),night);
+          color=viewGarden(dusk(radiance(sky,vec2(uv.x,clamp(uv.y,.01,.99))),ray),worldPoint,ray)*mix(vec3(1.),vec3(.02,.064,.16),night);
         }
         vec2 edge=min(coord,1.-coord);
         float rim=1.-smoothstep(0.,.004,min(edge.x,edge.y));
@@ -156,6 +199,7 @@ export function planarWindows(renderer,world,glass){
         const saved=renderer.getRenderTarget();
         glass.visible=false;
         renderer.setRenderTarget(target);
+        forestView(mirror,renderer.shadowMap.needsUpdate);
         try{ renderer.render(world,mirror); }
         finally{renderer.setRenderTarget(saved);glass.visible=true;}
         previous=key;

@@ -194,4 +194,4 @@ for screen in bpy.data.screens:
         if area.type=='VIEW_3D':
             area.spaces.active.region_3d.view_perspective='CAMERA'
             area.spaces.active.shading.color_type='MATERIAL'
-bpy.ops.wm.save_as_mainfile(filepath=str(BASE/'architecture'/'Solena.blend'),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(BASE/'architecture'/'ClickHouse.blend'),compress=True)

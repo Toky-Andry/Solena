@@ -8,7 +8,7 @@ const assert=require('node:assert/strict');
  p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
  p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log(m.text().slice(0,380))}});
  const start=Date.now();
- await p.goto(process.argv.slice(2).find(a=>!a.startsWith('--'))||require('node:url').pathToFileURL('Solena.html').href,{waitUntil:'domcontentloaded'});
+ await p.goto(process.argv.slice(2).find(a=>!a.startsWith('--'))||require('node:url').pathToFileURL('ClickHouse.html').href,{waitUntil:'domcontentloaded'});
  const shot=name=>p.screenshot({path:'.tools/suite'+name+'.jpg',quality:94});
  await shot('loading');
  await p.waitForSelector('main[aria-busy=false]',{timeout:70000});

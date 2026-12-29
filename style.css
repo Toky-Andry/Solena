@@ -111,7 +111,7 @@ main { --ink:#153734; --paper:#faf9f4; --gold:#e9c482; --border:#18372f26; font-
 header { top:clamp(16px,3.6vh,44px); gap:10px }
 #home {margin-right:auto;gap:11px;text-shadow:0 2px 12px #07191bc4; text-align:left}
 .seal {color:#ffe2a8;filter:drop-shadow(0 1px 4px #10262590)}
-#home span {font: 38px/.94 Georgia,serif;letter-spacing:.015em}
+#home span {font: 34px/.98 Georgia,serif;letter-spacing:-.035em}
 #home small {display:block;text-transform:uppercase;letter-spacing:.34em;font:500 9px/1.2 "Segoe UI",sans-serif;margin:7px 0 0 3px}
 .place,.address {display:flex;align-items:center;gap:7px}
 .place {font-size:14px;margin-right:24px;font-weight:500}
@@ -170,7 +170,7 @@ dialog small {opacity:.75}
 @media(max-width:800px),(max-aspect-ratio:11/10),(max-height:600px){
  header {gap:6px;top:14px}
  #home {gap:6px}
- #home span {font-size:26px}
+ #home span {font-size:clamp(18px,5vw,25px)}
  #home small {font-size:6px;margin-top:5px}
  .seal {width:34px;height:37px}
  .place,#info span,.period span {display:none}
@@ -218,8 +218,10 @@ dialog small {opacity:.75}
  #orbit button{width:30px;height:31px}
  #orbit #spin{font-size:12px;padding:0 7px}
 }
-@media(max-width:410px){.period button{padding:0 6px}header{gap:4px}#home span{font-size:22px}}
-@media(max-width:360px){header #full{display:none}}
+@media(max-width:410px){.period button{padding:0 6px}header{gap:4px}#home span{font-size:19px}}
+@media(max-width:420px){header #full{display:none}}
+@media(max-width:345px){#home .seal{display:none}}
+@media(min-width:1041px) and (max-width:1140px){.place{display:none}}
 @media(max-height:600px) and (orientation:landscape){#orbit{top:auto;bottom:10px}}
 
 #walk {width:62px;height:62px;background:#0a262890;border-color:#fff8}
@@ -227,21 +229,40 @@ dialog small {opacity:.75}
  background:var(--paper);color:var(--ink);font-size:23px;transform:translate(var(--stick-x,0),var(--stick-y,0))}
 #walk:not(:active) span {transition:transform .16s ease}
 
-#liftDialog{width:min(92vw,368px);color:var(--ink)}
+#liftDialog{
+  width:min(92vw,380px);color:#fff9e9;padding:28px;
+  background:linear-gradient(145deg,#213d3a,#0d2627 80%);
+  border:1px solid #c9b6907a;box-shadow:0 22px 68px #00151177
+}
+.liftBrand{font:18px Georgia,serif;color:#f4d5a1;letter-spacing:-.035em;margin-bottom:22px}
+.liftBrand span{font:9px 'Segoe UI',sans-serif;letter-spacing:.22em;text-transform:uppercase;margin-left:6px}
+#liftTitle{font-size:32px}
+#liftDialog #closeLift{color:inherit;background:#ffffff0d;border:1px solid #ffffff21;border-radius:50%;width:38px;min-height:38px}
+#liftDialog .liftPair span{font-size:17px}
+#liftDialog .liftPair button,#liftDialog #stops button{border:1px solid #d7ebe72b;font-variant-numeric:tabular-nums}
+#liftDialog .liftPair button{min-height:46px}
+#liftDialog p{font:14px 'Segoe UI',sans-serif;letter-spacing:.01em}
+@media(max-height:500px){
+  #liftDialog{padding:16px 22px}
+  .liftBrand{display:none}
+  #liftDialog .liftPair{margin:10px 0}
+  #liftDialog #stops button{min-height:32px}
+}
 #closeLift{position:absolute;right:16px;top:16px;font-size:25px}
 #liftDialog button{border-radius:12px;font-weight:600;min-height:42px}
 .liftPair,#stops{display:grid;gap:7px}
 .liftPair{grid-template-columns:1fr 1fr;margin:22px 0 17px}
 #stops{grid-template-columns:repeat(4,1fr)}
-#liftDialog #stops button,.liftPair button{background:#e7e9e2}
+#liftDialog #stops button,.liftPair button{background:#ffffff0a}
 #liftDialog #stops button:last-child{grid-column:span 2}
-#liftDialog #stops button:disabled{background:#dcb879;opacity:.76}
-#liftDialog #stops button:enabled:hover,.liftPair button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
-#liftDialog p{color:#526661}
+#liftDialog #stops button:disabled{background:#071d1e;color:#d2bb92;opacity:.74}
+#liftDialog #stops button:enabled:hover,.liftPair button[aria-pressed=true]{background:#f5d7a3;color:#15312f}
+#liftDialog p{color:#d6e4de}
 #liftDialog::backdrop{background:#0c201faa}
 #tour{background:#211d18}
 #tour canvas{will-change:opacity}
 .moving nav{visibility:hidden}
+.moving #status{top:auto;bottom:8%;background:#112928cc;border:1px solid #ffe0ac5e;color:#ffe4ad}
 
 #rear:not([hidden]){display:flex;gap:4px;margin:0 0 11px}
 #rear button{flex:1;font-size:12px;background:#77918424;border:1px solid var(--border);border-radius:9px;min-height:37px;padding:4px}
@@ -249,7 +270,7 @@ dialog small {opacity:.75}
 @media(max-height:530px){#rear:not([hidden]){margin-bottom:4px}#rear button{min-height:24px;font-size:11px}}
 
 /* Avoid resampling the animated background for every control while moving. */
-.travelling header .glass,.travelling .period,.travelling #back,
+.travelling header .glass,.travelling .period,.travelling #orbit,.travelling #back,
 .travelling #zoom button,.travelling nav,.travelling #points button {
   backdrop-filter:none;
   background-color:#112b2cdb;
@@ -281,7 +302,7 @@ main[aria-busy=true] header {visibility:hidden}
 }
 .arrivalTitle {top:47%;display:flex;align-items:center;flex-direction:column}
 .arrivalTitle .seal {width:64px;height:64px}
-.arrivalTitle strong {font:normal clamp(56px,6.1vw,104px)/1.06 Georgia,serif;letter-spacing:-.05em;margin:.12em 0 .23em}
+.arrivalTitle strong {font:normal clamp(42px,5.8vw,94px)/1.06 Georgia,serif;letter-spacing:-.05em;margin:.12em 0 .23em}
 .arrivalTitle span {text-transform:uppercase;letter-spacing:.32em;font-weight:500;font-size:11px;color:#ffe4af}
 .arrivalRail {position:absolute;top:calc(100% + 38px);width:200px;height:2px;overflow:hidden;background:#fff3}
 .arrivalRail::after {content:"";display:block;background:#ffda98;width:50%;height:100%;animation:arrival 1.7s ease-in-out infinite alternate}

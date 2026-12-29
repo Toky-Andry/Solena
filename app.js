@@ -1,19 +1,19 @@
 import * as THREE from 'three';
-import {setEstateDetail} from './estate.js';
+import {estate,forestView,setEstateDetail} from './estate.js';
 import {prepareFurniture,furnitureDetail} from './geometry.js';
 import {world,base,flat} from './model.js';
-import {groundLevel,gardenWalkable,gardens,planting} from './garden.js';
+import {groundLevel,gardenWalkable,gardens,planting,pergolaDetail} from './garden.js';
 import {band,apartmentDetail,setFloor,focusLight,podium} from './tower.js';
 import {gardenStart,walkable,location,destinations,pathTo,landingPoint} from './paths.js';
 
 import {pickRoom,flyThrough} from './facade-flight.js';
-import {lobby,landing,lobbyVisible,hallHeight,frontDoors,liftDoors,setLanding,suiteDoor,transit,onLanding,corridor} from './circulation.js';
+import {lobby,landing,lobbyVisible,hallHeight,frontDoors,liftDoors,destinationLight,setLanding,suiteDoor,transit,onLanding,corridor} from './circulation.js';
 import {liftX,bankX,bankZ,depth,toBuilding,toLanding} from './lift-layout.js';
 import {seconds} from './fountain.js';
 import {gsap} from 'gsap';
 import {optics} from './optics.js';
 import {localMirrors} from './local-mirrors.js';
-import {planarWindows} from './glazing.js';
+import {captureLandscape,planarWindows} from './glazing.js';
 import {glass,opening} from './entrance.js';
 
 import {illuminate,showFacadeGlow} from './evening.js';
@@ -46,6 +46,8 @@ if(!context) {
 const renderer=new THREE.WebGLRenderer({canvas,context,antialias:false});
 const effects=optics(renderer);
 const mirrors=localMirrors(renderer);
+setEstateDetail(38,100);
+const releaseLandscape=captureLandscape(renderer,estate);
 const reflection=planarWindows(renderer,world,glass);
 renderer.localClippingEnabled=true;
 renderer.shadowMap.enabled=true;
@@ -214,14 +216,13 @@ function animatePool(now) {
 let fullRatio=1, slowFrames=0, lastMotion=0, restoreTimer=0;
 function resolution(now) {
   const moving=!!(flight || drag || spinning || keys.size || solarTween?.isActive());
-  if(!moving)main.classList.remove('travelling');
+  main.classList.toggle('travelling',moving);
   if(reduced.matches || !moving || (!flight && (!room || (drag && !keys.size)))) {
     slowFrames=0;
     lastMotion=0;
     if(renderer.getPixelRatio()!==fullRatio) renderer.setPixelRatio(fullRatio);
     return;
   }
-  if(!lastMotion)main.classList.add('travelling');
   const elapsed=lastMotion?now-lastMotion:0;
   lastMotion=now;
   if(elapsed>500) slowFrames=0;
@@ -259,7 +260,7 @@ function draw() {
   resolution(poolFrame);
   if(!reduced.matches) seconds.value=poolFrame*.001;
   const w=innerWidth,h=innerHeight;
-  effects.begin();
+  effects.begin(upstairs || room===lobby);
   if(upstairs){
     setCamera(pose,w,h);
     mirrors.update(camera,corridor,true,flight || drag || keys.size);
@@ -305,7 +306,7 @@ function renderWorld(pose,aspect){
     Math.abs(pose.y-base(level)-1.49)<.06 && Math.cos(pose.yaw)>.76 && !crossing;
   const radius=Math.hypot(pose.x,pose.z),distant=radius>38;
   showFacadeGlow(distant);
-  setEstateDetail(pose.y);
+  setEstateDetail(pose.y,radius);
   // Choose the facade by distance alone. Orbiting and stopping use the
   // same full-resolution glass, frames, planting and balcony geometry.
   const proxy=distant && radius>54;
@@ -316,6 +317,7 @@ function renderWorld(pose,aspect){
   if(flat.visible)furnitureDetail(pose,base(level));
   gardens.visible=podium.visible=!interior && !gardenHidden(aspect,pose);
   lobbyVisible(podium.visible && radius<45,indoor || portal);
+  pergolaDetail(radius>48 || pose.y>17);
   if(!portal)mirrors.update(camera,world,false,flight || drag || keys.size);
   if(gardens.visible){
     const fast=renderer.getPixelRatio()<fullRatio || (pose.y<4.5 && !!(flight || keys.size));
@@ -323,6 +325,7 @@ function renderWorld(pose,aspect){
   }
   reflection.update(camera,!flight && room>1 && room<gardenStart,
     get('#night').ariaPressed==='true'?'night':get('#sunset').ariaPressed==='true'?'sunset':'day');
+  forestView(camera,renderer.shadowMap.needsUpdate);
   renderer.render(world,camera);
 }
 function resize(paint=true) {
@@ -616,13 +619,14 @@ function ride(to){
   const local={...(from?pose:toLanding(pose)),x,y:floor(from)+1.49,z:1.19,yaw:0,pitch:-.04,fov:73};
   const atStart=view=>from?view:toBuilding(view);
   const queue=atStart(local),cabin=atStart({...local,z:-1.32});
-  const facing={...local,z:-1.32,yaw:Math.PI},reverse=atStart(facing);
+  const facing={...local,z:-1.46,yaw:Math.PI,pitch:.105},reverse=atStart(facing);
   const raised={...facing,y:floor(to)+1.49};
   const arrival=to?raised:toBuilding(raised);
   const end=to?{...arrival,x:0,z:.71}:{...arrival,x:-6.58,z:2.65};
   const exit=to?{...arrival,z:.81}:toBuilding({...raised,z:1.44});
   const path=walk(pose,queue);
   if(!path) return message('Approchez-vous des ascenseurs depuis le hall.');
+  destinationLight(to);
   play([path,
     motion(queue,queue,690,u=>liftDoors(car,u)),
     motion(queue,cabin,1370),motion(cabin,reverse,870),
@@ -635,6 +639,7 @@ function ride(to){
       transit(mix(floor(from),floor(to),u),current);
       if(t===1){
         status.textContent='';
+        destinationLight(null);
         setLanding(to);
         if(to){pose=arrival;selectLevel(to);}
         upstairs=!!to;
@@ -800,7 +805,7 @@ levels.onpointerdown=tour.onpointerdown=e=>{
   target.setPointerCapture(e.pointerId);
   target.onlostpointercapture=()=>{
     drag=null;
-    if(!flight && !keys.size && (!room || lastMotion))draw();
+    if(!flight && !keys.size)draw();
   };
   drag={x:e.clientX,y:e.clientY,yaw:pose.yaw,pitch:pose.pitch};
   drag.h=altitude;
@@ -983,6 +988,7 @@ return () => {
   clearTimeout(mirrorWarmup);
   effects.dispose();
   mirrors.dispose();
+  releaseLandscape();
   reflection.dispose();
   renderer.dispose();
   canvas.remove();

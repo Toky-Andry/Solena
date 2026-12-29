@@ -1,4 +1,4 @@
 interface:
-  display_name: "Rendu 3D de Soléna"
-  short_description: "Éclairage Cycles, matériaux et fluidité de Soléna"
-  default_prompt: "Utilise $solena-render pour améliorer le rendu et mesurer la fluidité de la visite 3D de Soléna."
+  display_name: "Rendu 3D de ClickHouse"
+  short_description: "Éclairage Cycles, matériaux et fluidité de ClickHouse"
+  default_prompt: "Utilise $solena-render pour améliorer le rendu et mesurer la fluidité de la visite 3D de ClickHouse."
