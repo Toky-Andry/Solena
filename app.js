@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {estate,forestView,setEstateDetail} from './estate.js';
-import {prepareFurniture,furnitureDetail} from './geometry.js';
+import {closedDoor} from './apartment.js';
+import {prepareFurniture,furnitureDetail,cullFurniture,restoreFurniture} from './geometry.js';
 import {world,base,flat} from './model.js';
 import {groundLevel,gardenWalkable,gardens,planting,pergolaDetail} from './garden.js';
 import {band,apartmentDetail,setFloor,focusLight,podium} from './tower.js';
@@ -14,6 +15,7 @@ import {gsap} from 'gsap';
 import {optics} from './optics.js';
 import {localMirrors} from './local-mirrors.js';
 import {captureLandscape,planarWindows} from './glazing.js';
+import {indoorTextures} from './lighting.js';
 import {glass,opening} from './entrance.js';
 
 import {illuminate,showFacadeGlow} from './evening.js';
@@ -46,7 +48,7 @@ if(!context) {
 const renderer=new THREE.WebGLRenderer({canvas,context,antialias:false});
 const effects=optics(renderer);
 const mirrors=localMirrors(renderer);
-setEstateDetail(38,100);
+setEstateDetail(38);
 const releaseLandscape=captureLandscape(renderer,estate);
 const reflection=planarWindows(renderer,world,glass);
 renderer.localClippingEnabled=true;
@@ -211,36 +213,6 @@ function animatePool(now) {
   }
   schedulePool();
 }
-// Only step down after sustained slow frames. Keep CSS coordinates, camera
-// projection and hit testing independent of the drawing buffer resolution.
-let fullRatio=1, slowFrames=0, lastMotion=0, restoreTimer=0;
-function resolution(now) {
-  const moving=!!(flight || drag || spinning || keys.size || solarTween?.isActive());
-  main.classList.toggle('travelling',moving);
-  if(reduced.matches || !moving || (!flight && (!room || (drag && !keys.size)))) {
-    slowFrames=0;
-    lastMotion=0;
-    if(renderer.getPixelRatio()!==fullRatio) renderer.setPixelRatio(fullRatio);
-    return;
-  }
-  const elapsed=lastMotion?now-lastMotion:0;
-  lastMotion=now;
-  if(elapsed>500) slowFrames=0;
-  else if(elapsed>21) slowFrames+=Math.min(3,Math.round(elapsed/16.67)-.45);
-  else if(elapsed>0) slowFrames=Math.max(0,slowFrames-.08);
-  if(slowFrames>=3){
-    const ratio=renderer.getPixelRatio();
-    if(elapsed>50 && ratio>fullRatio*.68) renderer.setPixelRatio(fullRatio*.68);
-    else if(ratio===fullRatio) renderer.setPixelRatio(fullRatio*.84);
-    else if(ratio>fullRatio*.68) renderer.setPixelRatio(fullRatio*.68);
-    slowFrames=0;
-  }
-  // Restore full-detail plants as well as the drawing buffer after walking.
-  clearTimeout(restoreTimer);
-  restoreTimer=setTimeout(()=>{
-    if(!flight && !keys.size && !spinning && !drag && lastMotion)draw();
-  },170);
-}
 // Project the garden bounds onto the slab at eye level. If even the
 // treetops project inside the opaque footprint, the entire site is hidden.
 function gardenHidden(aspect,pose){
@@ -257,10 +229,11 @@ function gardenHidden(aspect,pose){
 }
 function draw() {
   poolFrame=performance.now();
-  resolution(poolFrame);
+  main.classList.toggle('travelling',!!(flight || drag || spinning || keys.size || solarTween?.isActive()));
   if(!reduced.matches) seconds.value=poolFrame*.001;
   const w=innerWidth,h=innerHeight;
-  effects.begin(upstairs || room===lobby);
+  const grade=portal?THREE.MathUtils.smoothstep(depth-pose.z,0,1.29):+(upstairs || room===lobby);
+  effects.begin(grade);
   if(upstairs){
     setCamera(pose,w,h);
     mirrors.update(camera,corridor,true,flight || drag || keys.size);
@@ -296,41 +269,70 @@ function setCamera(view,w,h){
   camera.setViewOffset(w,h,w*view.shift,h*view.lift,w,h);
 }
 function renderWorld(pose,aspect){
+  closedDoor.visible=!portal;
   frontDoors(1-THREE.MathUtils.smoothstep(Math.hypot(pose.x-.92,pose.z-7.1),.94,2.8));
   lighting(Math.abs(pose.z)>18 || Math.abs(pose.x)>11.6 || pose.y<4.7);
   // From the upper apartments the continuous balcony slab completely
   // masks the site at ground level. Restore it before crossing the sill.
-  const indoor=pose.y>4.5 && Math.abs(pose.z)<4.8 && Math.abs(pose.x)<7.4;
+  const indoor=portal || (pose.y>4.5 && Math.abs(pose.z)<4.8 && Math.abs(pose.x)<7.4);
   const interior=indoor && pose.y>31;
   const terrace=pose.z>4.8 && pose.z<7.15 && Math.abs(pose.x)<7.4 &&
     Math.abs(pose.y-base(level)-1.49)<.06 && Math.cos(pose.yaw)>.76 && !crossing;
   const radius=Math.hypot(pose.x,pose.z),distant=radius>38;
   showFacadeGlow(distant);
-  setEstateDetail(pose.y,radius);
+  setEstateDetail(pose.y);
   // Choose the facade by distance alone. Orbiting and stopping use the
   // same full-resolution glass, frames, planting and balcony geometry.
-  const proxy=distant && radius>54;
+  const proxy=radius>54 && !flight?.parts[0].facade;
   adjacentVisible(pose,crossing,proxy);
   const trimTower=pose.y<4.5 && !renderer.shadowMap.needsUpdate &&
     Math.hypot(Math.abs(pose.x)-26.1,pose.z+Math.sign(pose.x)*4.9)>9;
   apartmentDetail(level,!proxy && pose.y>4.5,indoor || terrace,trimTower?camera:null);
+  // Populate depth with the room before shading the gardens beyond it.
+  flat.renderOrder=indoor || terrace?-1:0;
   if(flat.visible)furnitureDetail(pose,base(level));
   gardens.visible=podium.visible=!interior && !gardenHidden(aspect,pose);
   lobbyVisible(podium.visible && radius<45,indoor || portal);
   pergolaDetail(radius>48 || pose.y>17);
+  // The solid west wall and the closed sides of the lift bank mask
+  // the landscape while walking into the cabin. Keep the shadow pass intact.
+  const behindBank=pose.y<4 && pose.x< -5.2 && pose.x>bankX-2.5 &&
+    pose.z>.25 && pose.z<5.7 && Math.sin(pose.yaw)<-.94 && Math.abs(pose.pitch)<.24 &&
+    aspect*Math.tan(pose.fov*Math.PI/360)<1.75 && !renderer.shadowMap.needsUpdate;
+  estate.visible=!behindBank;
+  gardens.visible &&= !behindBank;
   if(!portal)mirrors.update(camera,world,false,flight || drag || keys.size);
   if(gardens.visible){
-    const fast=renderer.getPixelRatio()<fullRatio || (pose.y<4.5 && !!(flight || keys.size));
+    const fast=pose.y<4.5 && !!(flight || keys.size);
     updatePlants(camera,distant,fast,renderer.shadowMap.needsUpdate,terrace || indoor ? base(level) : 0);
   }
-  reflection.update(camera,!flight && room>1 && room<gardenStart,
+  reflection.update(camera,indoor && !portal && !crossing,
     get('#night').ariaPressed==='true'?'night':get('#sunset').ariaPressed==='true'?'sunset':'day');
-  forestView(camera,renderer.shadowMap.needsUpdate);
-  renderer.render(world,camera);
+  if(estate.visible)forestView(camera,renderer.shadowMap.needsUpdate);
+  if((indoor || terrace) && !crossing && !renderer.shadowMap.needsUpdate){
+    cullFurniture(camera,flat,plan.hidden);
+    try{renderApartment(pose);}
+    finally{restoreFurniture();}
+  }else renderApartment(pose);
+}
+function renderApartment(pose){
+  if(!portal || renderer.shadowMap.needsUpdate) return renderer.render(world,camera);
+  // In this part of the walk the eye is centred, level and perpendicular
+  // to the doorway. Clip only the apartment pass in target pixels.
+  const target=renderer.getRenderTarget();
+  const d=Math.max(.045,bankX+depth-pose.x-.09);
+  const scale=target.height/(2*Math.tan(pose.fov*Math.PI/360)*d);
+  const left=Math.max(0,Math.floor(target.width*.5-.69*scale));
+  const bottom=Math.max(0,Math.floor(target.height*.5-1.53*scale));
+  const top=Math.min(target.height,Math.ceil(target.height*.5+1.04*scale));
+  renderer.setScissor(left,bottom,target.width-2*left,top-bottom);
+  renderer.setScissorTest(true);
+  try{renderer.render(world,camera);}
+  finally{renderer.setScissorTest(false);}
 }
 function resize(paint=true) {
-  fullRatio=Math.min(devicePixelRatio,1.6,1900/innerWidth);
-  renderer.setPixelRatio(fullRatio);
+  // Keep a single buffer size through flights, drags and walking.
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,1900/innerWidth));
   renderer.setSize(innerWidth,innerHeight);
   if(!room && !flight) pose=outside();
   if(paint)draw();
@@ -340,6 +342,7 @@ function selectLevel(n,paint=true) {
   get('#ambience').textContent=selectInterior(level);
   setFloor(level);
   plan=changePlan(level);
+  prepareInterior();
   get('#kind').textContent=plan.type;
   for(const b of get('#rear').children) b.textContent=destinations[+b.dataset.room].name;
   get('#beds').textContent=plan.count;
@@ -466,7 +469,7 @@ function play(parts,target) {
   clearTimeout(hintTimer);
   get('#hint').hidden=true;
   get('#stairs').hidden=true;
-  flight={parts,target,start:null};
+  flight={parts,target,last:null,elapsed:0};
   main.classList.add('moving','visiting');
   band.visible=false;
   requestAnimationFrame(advance);
@@ -474,19 +477,21 @@ function play(parts,target) {
 function advance(now) {
   if(!flight) return;
   const part=flight.parts[0];
-  flight.start??=now;
-  const time=reduced.matches?1:Math.min(1,(now-flight.start)/part.duration);
+  // Limit camera displacement after a long main-thread stall or a hidden tab.
+  if(flight.last!==null)flight.elapsed+=clamp(now-flight.last,0,50);
+  flight.last=now;
+  const time=reduced.matches?1:Math.min(1,flight.elapsed/part.duration);
   pose=part.frame(time);
   if(time===1) {
     flight.parts.shift();
-    flight.start=null;
+    flight.elapsed=0;
     if(!flight.parts.length) {
       const id=flight.target;
       flight=null;
       main.classList.remove('moving');
       if(crossing){
         crossing=false;
-        selectLevel(plan.partner);
+        selectLevel(plan.partner,false);
         pose=inside(destinations[5]);
       }
       canvas.style.opacity='1';
@@ -634,6 +639,7 @@ function ride(to){
     {duration:1250+Math.abs(to-from)*190,frame(t){
       const u=ease(t);
       upstairs=true;
+      if(to && level!==to)selectLevel(to,false);
       const current=Math.round(mix(from,to,u));
       status.textContent=current?label(current):'Rez-de-jardin';
       transit(mix(floor(from),floor(to),u),current);
@@ -641,7 +647,6 @@ function ride(to){
         status.textContent='';
         destinationLight(null);
         setLanding(to);
-        if(to){pose=arrival;selectLevel(to);}
         upstairs=!!to;
         renderer.shadowMap.needsUpdate=true;
       }
@@ -668,7 +673,9 @@ function apartmentDoor(reverse){
     }
     suiteDoor(THREE.MathUtils.smoothstep(t,0,.46));
     const state=blend(lobbySide,end,THREE.MathUtils.smoothstep(t,.14,1));
-    upstairs=state.z<depth;
+    // The leaf swings 1.30 m into the apartment. Continue rendering it
+    // in front of the living room until the eye is past its leading edge.
+    upstairs=state.z<depth+1.30;
     portal=upstairs && t>0;
     if(!reverse && time===1)setLanding(0);
     return upstairs?state:toBuilding(state);
@@ -945,40 +952,77 @@ document.addEventListener('keydown',e=>{
 },{signal});
 document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()),{signal});
 window.addEventListener('resize',resize,{signal});
+// Prepare both material maps and shader-only light maps while exploring
+// the garden, choosing a floor or riding the lift. Spread uploads out so
+// opening the door doesn't have to upload every texture in one frame.
+const uploaded=new WeakSet(),uploads=new Set();
+let warmup;
+function prepareInterior(){
+  const collect=value=>{
+    if(value?.isTexture && value.image && !value.isRenderTargetTexture && !uploaded.has(value))
+      uploads.add(value);
+  };
+  indoorTextures().forEach(collect);
+  flat.traverse(mesh=>{
+    if(mesh.material)Object.values(mesh.material).forEach(collect);
+  });
+  if(!warmup && uploads.size)warmup=setTimeout(warm,32);
+}
+function warm(){
+  warmup=null;
+  if(!uploads.size)return;
+  if(!drag && !spinning && !solarTween?.isActive() && (!flight || room===lobby || upstairs)){
+    const map=uploads.values().next().value;
+    uploads.delete(map);
+    uploaded.add(map);
+    renderer.initTexture(map);
+  }
+  if(uploads.size)warmup=setTimeout(warm,32);
+}
+// A shader compile alone does not upload geometry or initialise the
+// driver's draw pipelines. Draw the landing and the entrance at postage
+// stamp size before navigation, using the same colour space as the tour.
+function prepareDoorway(){
+  const target=new THREE.WebGLRenderTarget(16,10);
+  target.texture.colorSpace=THREE.SRGBColorSpace;
+  const eye=new THREE.PerspectiveCamera(80,1.6,.045,24);
+  const saved=renderer.getRenderTarget();
+  const hidden=world.children.filter(m=>m.visible && !m.isLight && m!==flat);
+  const visible=flat.visible;
+  try{
+    renderer.setRenderTarget(target);
+    setLanding(level);
+    eye.position.set(liftX[0],base(level)+1.49,-1.46);
+    eye.rotation.y=Math.PI;
+    renderer.render(corridor,eye);
+    eye.position.set(0,base(level)+1.49,.71);
+    renderer.render(corridor,eye);
+    flat.visible=true;
+    for(const item of hidden)item.visible=false;
+    eye.position.set(bankX+depth,base(level)+1.49,bankZ);
+    eye.rotation.y=-Math.PI/2;
+    renderer.shadowMap.needsUpdate=true;
+    renderer.render(world,eye);
+  }finally{
+    flat.visible=visible;
+    for(const item of hidden)item.visible=true;
+    setLanding(0);
+    renderer.setRenderTarget(saved);
+    target.dispose();
+  }
+}
 status.textContent='Mise en lumière…';
 resize(false);
 selectLevel(level,false);
 schedulePool();
+prepareDoorway();
 timeOfDay(main.classList.contains('night'),false,true);
 status.textContent='';
 main.setAttribute('aria-busy','false');
-// The tower is already interactive. Upload interior maps one at a time
-// during idle periods instead of blocking the first frame on every room.
-const interiorMaps=new Set();
-flat.traverse(mesh=>{
-  if(!mesh.material)return;
-  for(const value of Object.values(mesh.material)){
-    if(value?.isTexture && !value.isRenderTargetTexture && value.image)interiorMaps.add(value);
-  }
-});
-const uploads=interiorMaps.values();
-let warmup;
-function warm(){
-  if(room || flight || drag || spinning || solarTween?.isActive()){
-    warmup=setTimeout(warm,250);
-    return;
-  }
-  const next=uploads.next();
-  if(next.done)return;
-  renderer.initTexture(next.value);
-  warmup=setTimeout(warm,50);
-}
-warmup=setTimeout(warm,350);
 const mirrorWarmup=setTimeout(()=>reflection.prepare(),220);
 return () => {
   solarTween?.kill();
   events.abort();
-  clearTimeout(restoreTimer);
   keys.clear();
   flight=null;
   cancelAnimationFrame(poolRequest);

@@ -93,6 +93,8 @@ export function unwrap(group) {
 // Share one sampler per atlas across all materials, including the duplex clones.
 export const probes={value:null};
 let dayMap,nightMap,dayRooms,nightRooms,planDay,planNight;
+// Shader-only samplers are absent from the material's enumerable maps.
+export const indoorTextures=()=>[dayMap,nightMap,planDay,planNight,probes.value];
 export function planLight(material,floor){
   // The five strips occupy one shared texture, so a duplex needs no extra sampler.
   const offset=[0,512,768,1280,1536][floor-10]/2048;

@@ -255,7 +255,7 @@ const wash=new T.MeshBasicMaterial({map:pool,transparent:true,depthWrite:false,b
 const spill=wash.clone();
 spill.opacity=.42;
 for(const s of [-1,1]){
-  part(shell,new T.PlaneGeometry(2.3,2.8),wash,s*1.13,1.37,2.63).rotation.y=Math.PI;
+  part(shell,new T.PlaneGeometry(1.62,2.8),wash,s*1.51,1.37,2.70).rotation.y=Math.PI;
   part(shell,new T.PlaneGeometry(2.4,3),wash,s*1.16,.05,2.17).rotation.x=-Math.PI/2;
 }
 box(shell,floor,0,-.014,1.41,7,.046,2.82);

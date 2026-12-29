@@ -19,12 +19,24 @@ const assert=require('node:assert/strict');
   await p.evaluate(()=>{
     const events=[];
     window.requestAnimationFrame=fn=>{events.push(fn);return events.length};
-    window.step=()=>events.splice(0).forEach(fn=>fn(performance.now()));
+    window.step=(time=performance.now())=>events.splice(0).forEach(fn=>fn(time));
     document.querySelector('[data-stop="14"]').click();
   });
   for(const name of ['queue','open','inside','turned','shut','ride','exit','landing','out']){
     await p.evaluate(()=>window.step());
     await shot('car'+name);
+  }
+  // Inspect the apartment before, during and after the two scenes share a frame.
+  await p.evaluate(()=>{document.querySelector('nav button:nth-child(14)').click();window.step()});
+  await p.emulateMedia({reducedMotion:'no-preference'});
+  await p.evaluate(()=>window.step(window.clock=performance.now()));
+  let i=0;
+  for(const step of [9,23,39,58,64,68,72,82,106]){
+    await p.evaluate(count=>{
+      for(let j=0;j<count;j++)window.step(window.clock+=1000/60);
+    },step-i);
+    await shot('portal'+step);
+    i=step;
   }
   assert.deepEqual(errors,[]);
   assert.equal(await p.locator('#number').textContent(),'14e étage');

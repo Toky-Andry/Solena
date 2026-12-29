@@ -175,27 +175,32 @@ export function forestView(camera,all=false){
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   }
-  for(const {row,matrices,tints,volumes,slots} of midRange){
-    let used=0,dirty=false;
+  for(const {batches,matrices,tints,volumes} of midRange){
+    for(const b of batches){b.row.count=0;b.dirty=false;}
     for(let i=0;i<volumes.length;i++){
-      if(!all && !frustum.intersectsSphere(volumes[i]))continue;
-      const j=used++;
+      const sphere=volumes[i];
+      if(!all && !frustum.intersectsSphere(sphere))continue;
+      // Each tree, not the centre of the site, determines the LOD. Both
+      // tiers are 3D meshes and share the same wind, pivot and silhouette.
+      const range=34+1.75*sphere.radius;
+      const batch=batches[Number(sphere.center.distanceToSquared(camera.position)>range*range)];
+      const {row,slots}=batch;
+      const j=row.count++;
       if(slots[j]===i)continue;
       row.instanceMatrix.copyAt(j,matrices,i);
       if(tints)row.instanceColor.copyAt(j,tints,i);
       slots[j]=i;
-      dirty=true;
+      batch.dirty=true;
     }
-    row.count=used;
-    if(dirty){
+    for(const {row,dirty} of batches){
+      row.visible=row.count>0;
+      if(!dirty)continue;
       row.instanceMatrix.needsUpdate=true;
       if(tints)row.instanceColor.needsUpdate=true;
     }
   }
 }
-export function setEstateDetail(y,radius){
-  // Switch by physical distance, never by frame rate or mouse movement.
-  for(const {row,full,light} of midRange)row.geometry=radius>58?light:full;
+export function setEstateDetail(y){
   const t=T.MathUtils.smoothstep(y,3,24);
   for(const layer of layers)layer.count=Math.round(T.MathUtils.lerp(layer.userData.nearCount,layer.instanceMatrix.count,t));
 }
@@ -256,8 +261,12 @@ for(const [form,group] of groves.entries()){
       for(let k=0;k<p.count;k++){
         const t=T.MathUtils.smoothstep(p.getY(k),3,10);
         const tips=Math.min(1,Math.hypot(p.getX(k),p.getZ(k))*.31);
-        const shade=.45+.62*t+.19*tips;
-        colors.push(shade,shade,shade*.95);
+        // Each folded bough shades its own base. Young tips pick up more
+        // yellow light, independently of the per-tree tint and sun angle.
+        const flush=.5+.5*Math.sin(Math.floor(k/5)*12.49+form*2);
+        const bud=k%5===2 || k%5===3;
+        const shade=(.49+.58*t+.19*tips)*(bud?1.12:.92);
+        colors.push(shade*(.94+.15*flush),shade,shade*(.98-.17*flush));
       }
       g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
     }
@@ -277,12 +286,15 @@ for(const [form,group] of groves.entries()){
     row.frustumCulled=false;
     row.instanceMatrix.setUsage(T.DynamicDrawUsage);
     row.instanceColor?.setUsage(T.DynamicDrawUsage);
-    midRange.push({row,full:g,light:distantGeometry(g,leaves),
-      matrices:row.instanceMatrix.clone(),tints:row.instanceColor?.clone(),volumes,
-      slots:Int32Array.from(group.keys())});
     row.renderOrder=leaves?76:75;
     row.castShadow=true;
-    site.add(row);
+    const far=row.clone();
+    far.geometry=distantGeometry(g,leaves);
+    // Before the first view cull the landscape probe sees all distant trees.
+    row.count=0;
+    midRange.push({batches:[row,far].map(mesh=>({row:mesh,slots:Int32Array.from(group.keys()),dirty:false})),
+      matrices:row.instanceMatrix.clone(),tints:row.instanceColor?.clone(),volumes});
+    site.add(row,far);
   }
 }
 for(const material of [canopy,trunks]){

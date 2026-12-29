@@ -7,7 +7,7 @@ import {solar,night,sunset,alps,horizonGLSL,surface,flat} from './model.js';
 // reflections per pane against a cylinder through the nearest tree line.
 const landscape={value:null};
 export function captureLandscape(renderer,estate){
-  const target=new T.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+  const target=new T.WebGLCubeRenderTarget(512,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const probe=new T.CubeCamera(.25,330,target);
   probe.position.set(0,11,0);
   const scene=new T.Scene(),parent=estate.parent;
@@ -104,7 +104,8 @@ export const windows=(await Promise.all(['lounge','sunset','night','dining'].map
 // even when the individual sliders are moving along their tracks.
 export function apartmentGlass(probes) {
   return new T.ShaderMaterial({
-    uniforms:{garden:landscape,solar,night,sunset,sky:{value:alps},probes,live:{value:null},plane:{value:0},origin:{value:flat.position}},
+    uniforms:{garden:landscape,solar,night,sunset,sky:{value:alps},probes,live:{value:null},
+      capturedEye:{value:new T.Vector3()},plane:{value:0},origin:{value:flat.position}},
     side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
     vertexShader:`
       uniform vec3 origin;
@@ -121,6 +122,7 @@ export function apartmentGlass(probes) {
       uniform sampler2D sky;
       uniform sampler2D live;
       uniform float plane;
+      uniform vec3 capturedEye;
       varying vec3 worldPoint;
       varying vec2 coord;
       void main(){
@@ -133,8 +135,18 @@ export function apartmentGlass(probes) {
         vec3 color;
         if(ray.z*localPoint.z<0.){
           if(plane*localPoint.z>0. && localPoint.y>=0. && localPoint.y<=3.){
-            vec2 p=vec2(.5+plane*localPoint.x/15.,localPoint.y/3.);
+            // Reproject the cached image between captures. Approximate
+            // the depth of the reflected furniture, never the camera pose.
+            float side=sign(plane);
+            float d=max(.14,5.-side*cameraPosition.z);
+            float prior=5.-side*capturedEye.z;
+            vec2 offset=capturedEye.xy-worldPoint.xy+(prior/d)*(worldPoint.xy-cameraPosition.xy);
+            vec2 hit=localPoint.xy+offset*(2.2/(prior+2.2));
+            vec2 p=vec2(.5+side*hit.x/15.,hit.y/3.);
+            vec2 edge=min(p,1.-p);
+            float weight=abs(plane)*smoothstep(.001,.028,min(edge.x,edge.y));
             color=texture2D(live,p).rgb;
+            if(weight<1.)color=mix(sampleRoom(localPoint,ray,.26),color,weight);
           }else{
             color=sampleRoom(localPoint,ray,.26);
           }
@@ -146,7 +158,7 @@ export function apartmentGlass(probes) {
         vec2 edge=min(coord,1.-coord);
         float rim=1.-smoothstep(0.,.004,min(edge.x,edge.y));
         gl_FragColor=vec4(color*vec3(.91,.98,1.)+vec3(.065,.15,.16)*rim,
-                          min(.91,reflectance+.24*rim)*smoothstep(.07,.61,abs(worldPoint.z-cameraPosition.z)));
+                          min(.91,reflectance+.24*rim)*smoothstep(.14,1.36,abs(worldPoint.z-cameraPosition.z)));
         #include <colorspace_fragment>
       }`
   });
@@ -155,12 +167,13 @@ export function apartmentGlass(probes) {
 // A single off-axis camera covers all coplanar windows on the visible side.
 // Clipping at the pane excludes the terrace between the virtual eye and room.
 export function planarWindows(renderer,world,glass){
-  const target=new T.WebGLRenderTarget(800,160);
+  const target=new T.WebGLRenderTarget(960,192,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const mirror=new T.PerspectiveCamera();
   const direction=new T.Vector3(),last=new T.Vector3(Infinity,0,0);
   const bounds=new T.Box3(),frustum=new T.Frustum(),matrix=new T.Matrix4();
   const uniforms=glass.uniforms;
   uniforms.live.value=target.texture;
+  uniforms.capturedEye.value=last;
   let previous='',stamp=0,ready=false;
   return {
     // The linear render target uses different shader variants from the
@@ -179,7 +192,8 @@ export function planarWindows(renderer,world,glass){
       const side=eye.z<-.25?-1:1;
       // A wide frustum intersects a sliver of the bay even while walking
       // away from it. Reserve the mirror pass for a view towards the glass.
-      if(camera.getWorldDirection(direction).z*side<.12) return;
+      const facing=camera.getWorldDirection(direction).z*side;
+      if(facing<.12) return;
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       const z=5*side;
@@ -206,7 +220,7 @@ export function planarWindows(renderer,world,glass){
         stamp=now;
         last.copy(eye);
       }
-      uniforms.plane.value=side;
+      uniforms.plane.value=side*T.MathUtils.smoothstep(facing,.12,.38);
     },
     dispose(){uniforms.live.value=null;target.dispose();}
   };

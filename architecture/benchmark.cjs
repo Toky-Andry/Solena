@@ -1,13 +1,14 @@
 // Measure actual animation-frame intervals while rotating in the salon and garden.
-// Reduced motion skips scripted travel and keeps resolution fixed.
+// Reduced motion skips scripted travel. All frames must keep the same resolution.
 const {chromium}=require('../.tools/node_modules/playwright');
 const {pathToFileURL}=require('node:url');
 const assert=require('node:assert/strict');
 
+const viewport=process.argv.includes('--desktop')?{width:1440,height:810}:{width:960,height:600};
 const walk=process.argv.includes('--walk');
 const all=process.argv.includes('--all');
 async function measure(browser,file) {
-  const p=await browser.newPage({viewport:{width:960,height:600},reducedMotion:'reduce'});
+  const p=await browser.newPage({viewport,reducedMotion:'reduce'});
   try {
     p.setDefaultTimeout(75000);
     const errors=[];
@@ -66,7 +67,7 @@ async function measure(browser,file) {
         await p.mouse.move(490,295);
         await p.mouse.down();
       }
-      const report=await p.evaluate(async(walk)=>{
+      const report=await p.evaluate(async({walk,width,height})=>{
         const canvas=document.querySelector('#tour canvas');
         const tour=document.querySelector('#tour');
         const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
@@ -79,13 +80,13 @@ async function measure(browser,file) {
           if(j===15 && window.renderStats)Object.assign(window.renderStats,{calls:0,triangles:0});
           const now=await frame();
           if(j>=15) times.push(now-last);
-          if(!walk && (canvas.width!==960 || canvas.height!==600)) throw Error('Unexpected canvas size');
+          if(canvas.width!==width || canvas.height!==height) throw Error('Unexpected canvas size');
           last=now;
         }
         times.sort((a,b)=>a-b);
         const mean=times.reduce((a,b)=>a+b)/times.length;
         return {stats:window.renderStats,width:canvas.width,meanMs:mean,medianMs:times[60],p90Ms:times[108],fps:1000/mean};
-      },walk);
+      },{walk,...viewport});
       assert.deepEqual(errors,[]);
       if(walk) await p.keyboard.up('w');
       else await p.mouse.up();
@@ -96,7 +97,9 @@ async function measure(browser,file) {
   } finally {await p.close();}
 }
 (async()=>{
-  const browser=await chromium.launch({channel:'chrome'});
+  const browser=await chromium.launch({channel:'chrome',
+    args:process.argv.includes('--high-performance')?['--force-high-performance-gpu']:[]
+  });
   try {
     const files=process.argv.slice(2).filter(x=>!x.startsWith('--'));
     for(const file of files.length?files:['ClickHouse.html']) await measure(browser,file);

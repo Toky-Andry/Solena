@@ -50,15 +50,21 @@ for form in range(2):
     canopy=Mesh()
     rand=Random(327+form)
     def spine(t):
-        return Vector((.095*sin(8*t)+form*t*.56,.14*sin(6*t),t*9.1))
+        lean=(.14+.37*form)*t
+        return Vector((.11*sin(8*t)+lean,.16*sin(6*t)-.22*form*t,t*9.1))
+    # Flared roots, a slight lean and a narrower leader above the first fork.
+    radii=[.34,.208,.168,.127,.086,.051,.018]
     for i in range(6):
-        wood.branch(spine(i/6),spine((i+1)/6),.245-.036*i,.209-.036*i,8)
+        wood.branch(spine(i/6),spine((i+1)/6),radii[i],radii[i+1],8)
     for i in range(19):
         t=i/19
         a=2.4*i+rand.uniform(-.27,.27)
-        root=spine((2+int(t*4))/6)
-        radius=(2.95+form*.6)*sqrt(1-t)*rand.uniform(.74,1.12)
-        tip=direction(a)*radius+Z*(5.15+4.08*t+rand.uniform(-.38,.38))
+        root=spine(.245+.627*t)
+        # One tree has a high central leader, the other a spreading crown.
+        radius=(2.61+form*.9)*sqrt(1-t)*rand.uniform(.73,1.15)
+        radius*=1+.14*cos(3*a+.4*form)
+        tip=direction(a)*radius+Z*(4.67+4.66*t+rand.uniform(-.51,.51))
+        tip+=direction(.12)*(.54*form*t)
         elbow=root.lerp(tip,.53)+direction(a+1.54)*.23-Z*.26
         wood.branch(root,elbow,.119*(1-.48*t),.065)
         wood.branch(elbow,tip,.065,.012)
@@ -67,16 +73,21 @@ for form in range(2):
             # separate tips catching the light as the camera moves around.
             b=a+(j-1.5)*1.42+rand.uniform(-.29,.29)
             start=elbow.lerp(tip,[.4,.88,1.,.22][j])
-            length=rand.uniform(1.43,2.01)*(1-.2*t)
-            axis=(direction(b)*[1,.82,.73,.38][j]+Z*[.15,.48,.77,1][j]).normalized()*length
-            cross=direction(b+pi*.5)*(.65*length)
+            length=rand.uniform(1.64,2.27)*(1-.175*t)
+            rise=[.15,.48,.77,1][j]+.28*t-.17*form+.15*sin(4*a+j)
+            axis=(direction(b)*[1,.82,.73,.38][j]+Z*rise).normalized()*length
+            cross=direction(b+pi*.5)*((.60+.085*cos(3*b))*length)
             arch=axis.normalized().cross(cross)*.34
             v=start-axis*.23
-            k=canopy.add(v-cross*.82,.33,.68)
-            canopy.add(v+cross*.82,.71,.68)
-            canopy.add(v+axis*1.14+cross,.71,.32)
-            canopy.add(v+axis*1.14-cross,.33,.32)
-            canopy.add(v+axis*.56+arch,.52,.5)
+            # Sample the crown silhouette instead of cutting a rectangle
+            # through its centre. Alternate the sprig grain on each fork.
+            u=.535+.027*cos(a+b)
+            du=.249 if (i+j)%2 else -.249
+            k=canopy.add(v-cross*.82,u-du,.69)
+            canopy.add(v+cross*.82,u+du,.69)
+            canopy.add(v+axis*1.14+cross,u+du,.245)
+            canopy.add(v+axis*1.14-cross,u-du,.245)
+            canopy.add(v+axis*.56+arch,u,.485)
             for m in range(4):
                 canopy.faces.append((k+m,k+(m+1)%4,k+4))
     wood.emit('timber'+str(form))
