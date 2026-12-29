@@ -23,7 +23,7 @@ export function localMirrors(renderer){
       if(d<.15 || d>6 || (!basin && !upstairs && (eye.y>4 || Math.abs(eye.z-bankZ)>3.7)))return;
       camera.getWorldDirection(dir);
       if(basin?(dir.x*(x-eye.x)+dir.z*(z-eye.z)<0):(upstairs?dir.z:dir.x)>-.16)return;
-      const id=[basin?side:0,upstairs,night.value,sunset.value].join('/');
+      const id=[basin?side:0,upstairs,Math.floor(night.value*5),Math.floor(sunset.value*5)].join('/');
       const now=performance.now();
       if(key!==id || (last.distanceToSquared(eye)>.017 && (!fast || now-stamp>155))){
         const w=basin?2.61:2.5,h=basin?3.22:1.22;

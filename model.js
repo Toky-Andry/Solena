@@ -140,30 +140,36 @@ export function plant(group,x,y,z,s=1) {
 }
 
 // The horizon and all reflective surfaces share an equirectangular sky.
+alps.colorSpace=T.NoColorSpace;
+export const solar={value:new T.Vector3(-38,54,29).normalize()};
 alps.wrapS=T.RepeatWrapping;
 alps.wrapT=T.ClampToEdgeWrapping;
 export const night={value:0},sunset={value:0};
 export const horizonGLSL=`
   uniform float night,sunset;
+  uniform vec3 solar;
   vec3 dusk(vec3 color,vec3 ray){
-    if(sunset<.5) return color;
-    vec3 lightDir=normalize(vec3(.18,.105,-1.));
-    float glow=max(0.,dot(ray,lightDir));
+    // Log-encoded linear radiance, shared by glass, water and sky.
+    color=(exp2(color*6.)-1.)*.079;
+    float glow=clamp(dot(ray,solar),0.,1.);
+    vec3 disc=mix(vec3(3.6,3.35,2.9),vec3(2.,1.65,.87),sunset)
+      *smoothstep(.999884,.999931,glow)*(1.-night);
+    if(sunset==0.) return color+disc;
     float horizon=exp(-abs(ray.y-.055)*4.3);
     vec3 warm=mix(vec3(.34,.26,.54),vec3(1.25,.51,.19),horizon);
     float sky=smoothstep(.008,.122,ray.y);
     vec3 tint=color*warm+sky*vec3(.41,.102,.034)*horizon;
     tint+=vec3(1.,.38,.075)*(.62*pow(glow,17.)+1.2*pow(glow,450.))*sky;
-    return tint+vec3(2.,1.65,.87)*smoothstep(.999884,.999931,glow);
+    return mix(color,tint,sunset)+disc;
   }
   vec2 horizonUV(vec3 ray) {
     float a=asin(clamp(ray.y,-1.,1.));
     float elevation=.508+.052*smoothstep(2.,36.,cameraPosition.y)+.27*a+.081*tanh(4.4*a);
-    return vec2(.471+atan(ray.x,-ray.z)*.15915494,elevation);
+    return vec2(.954+atan(ray.x,-ray.z)*.15915494,elevation);
   }
 `;
 const sky = new T.Mesh(new T.SphereGeometry(420,64,32),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{night,sunset,image:{value:alps}},
+  side:T.BackSide,depthWrite:false,uniforms:{solar,night,sunset,image:{value:alps}},
   vertexShader:`varying vec3 direction;
     void main(){
       direction = position;
@@ -175,10 +181,10 @@ const sky = new T.Mesh(new T.SphereGeometry(420,64,32),new T.ShaderMaterial({
     void main(){
       vec3 ray = normalize(direction);
       vec3 color=dusk(texture2D(image,horizonUV(ray)).rgb,ray);
-      if(night>.5){
+      if(night>0.){
         vec3 blue=color*vec3(.017,.046,.125);
         float haze=exp(-abs(ray.y-.04)*7.);
-        color=blue+vec3(.008,.012,.026)*haze;
+        color=mix(color,blue+vec3(.008,.012,.026)*haze,night);
       }
       gl_FragColor=vec4(color,1.);
       #include <colorspace_fragment>

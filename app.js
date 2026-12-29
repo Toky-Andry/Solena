@@ -16,7 +16,7 @@ import {localMirrors} from './local-mirrors.js';
 import {planarWindows} from './glazing.js';
 import {glass,opening} from './entrance.js';
 
-import {setNight,showFacadeGlow} from './evening.js';
+import {illuminate,showFacadeGlow} from './evening.js';
 import {changePlan,adjacentVisible} from './plans.js';
 import {selectInterior} from './interiors.js';
 import {preparePlants,updatePlants} from './plant-detail.js';
@@ -181,7 +181,7 @@ function animatePool(now) {
     schedulePool();
     return;
   }
-  if(!flight && !drag && !keys.size && !dialog.open && !liftDialog.open && now-poolFrame>12){
+  if(!solarTween?.isActive() && !flight && !drag && !keys.size && !dialog.open && !liftDialog.open && now-poolFrame>12){
     // Water and wind only change shader time. Reuse the camera, visibility
     // and projected DOM labels until the next interaction.
     poolFrame=now;
@@ -196,7 +196,7 @@ function animatePool(now) {
 // projection and hit testing independent of the drawing buffer resolution.
 let fullRatio=1, slowFrames=0, lastMotion=0, restoreTimer=0;
 function resolution(now) {
-  const moving=!!(flight || drag || spinning || keys.size);
+  const moving=!!(flight || drag || spinning || keys.size || solarTween?.isActive());
   if(!moving)main.classList.remove('travelling');
   if(reduced.matches || !moving) {
     slowFrames=0;
@@ -701,15 +701,33 @@ get('#up').onclick=()=>selectLevel(level+1);
 get('#garden').onclick=()=>visit(gardenStart);
 get('#enter').onclick=get('#marker').onclick=()=>enterFacade(defaultEntry());
 get('#home').onclick=get('#back').onclick=()=>visit(0);
-function timeOfDay(isNight,golden=false){
+const clock={time:0};
+let solarTween;
+function timeOfDay(isNight,golden=false,instant=false){
   main.classList.toggle('night',isNight);
   get('#night').ariaPressed=String(isNight);
   get('#day').ariaPressed=String(!isNight && !golden);
   get('#sunset').ariaPressed=String(golden);
-  setNight(isNight,golden);
-  focusLight(level,outsideLight);
-  renderer.shadowMap.needsUpdate=true;
-  draw();
+  solarTween?.kill();
+  const target=isNight?2:golden?1:0;
+  let stamp=-Infinity;
+  function refresh(){
+    illuminate(clock.time);
+    const now=performance.now();
+    if(now-stamp>75 || clock.time===target){
+      focusLight(level,outsideLight);
+      renderer.shadowMap.needsUpdate=true;
+      stamp=now;
+    }
+    draw();
+  }
+  if(instant || reduced.matches || clock.time===target){
+    clock.time=target;
+    refresh();
+  }else{
+    solarTween=gsap.to(clock,{time:target,duration:1.65*Math.abs(target-clock.time),
+      ease:'sine.inOut',onUpdate:refresh});
+  }
 }
 get('#sunset').onclick=()=>timeOfDay(false,true);
 get('#day').onclick=()=>timeOfDay(false);
@@ -902,11 +920,12 @@ window.addEventListener('resize',resize,{signal});
 selectLevel(level);
 schedulePool();
 resize();
-timeOfDay(main.classList.contains('night'));
+timeOfDay(main.classList.contains('night'),false,true);
 status.textContent='';
 main.setAttribute('aria-busy','false');
 const warmup=setTimeout(()=>reflection.prepare(),180);
 return () => {
+  solarTween?.kill();
   events.abort();
   clearTimeout(restoreTimer);
   keys.clear();

@@ -42,6 +42,10 @@ Le sélecteur affiche le nom de l’ambiance de la suite. Les niveaux 1 à 3 son
 
 ## Domaine des Collines
 
+Le ciel utilise la radiance HDR d’Alps Field en 4K. Pour régénérer la texture et les couleurs des deux hémisphères, placer la source Radiance dans `.tools/alps_field.hdr` et lancer `node architecture/sky.mjs` avec Sharp dans `.tools`. Le fichier `assets/alps.webp` contient des valeurs logarithmiques décodées dans `model.js`. Le disque solaire est rendu séparément pour déplacer les ombres et les reflets. Les boutons Jour, Crépuscule et Nuit animent aussi les cartes de lumière Cycles. Le réglage de réduction des animations permet de basculer instantanément.
+
+Les pins parasols et les cyprès de `conifers.js` partagent leurs géométries entre les plantations. Trois niveaux de détail réduisent la densité des rameaux à distance.
+
 Le relief proche, la route et les places de stationnement sont modélisés dans `estate.js`. Le fond montagneux utilise [Alps Field](https://polyhaven.com/a/alps_field). La forêt lointaine combine trois vues de [Tree Small 02](https://polyhaven.com/a/tree_small_02) calculées dans Blender et répétées à différentes échelles. Ces deux ressources Poly Haven sont sous licence CC0. Le nombre de vues affichées varie avec l’altitude. Les plantations proches sont regroupées par zone pour écarter celles hors champ.
 
 Dans le jardin, vingt arbres en volume utilisent des troncs et des branches simplifiés à partir de Tree Small 02 et un feuillage géométrique réparti selon le modèle original. Pour régénérer `assets/canopy.glb`, placez les fichiers source 1K `tree_small_02.gltf` et `tree_small_02.bin` dans `.tools/raw/` et lancez `node architecture/tree.mjs`. Les trois niveaux de détail utilisent 7 300, 3 100 et 1 160 feuilles. De près, chaque feuille est pliée le long de sa nervure et utilise les textures du modèle source. Les arbres partagent leurs maillages par instanciation.

@@ -1,12 +1,12 @@
 import * as T from 'three';
 import {reflectionShader} from './reflections.js';
-import {night,sunset,alps,horizonGLSL,surface,flat} from './model.js';
+import {solar,night,sunset,alps,horizonGLSL,surface,flat} from './model.js';
 
 // Use the same horizon for the views through the windows and their reflections.
 export function glazing(interior=null) {
   const rail=!interior;
   return new T.ShaderMaterial({
-    uniforms:{night,sunset,sky:{value:alps},room:{value:interior || alps}},
+    uniforms:{solar,night,sunset,sky:{value:alps},room:{value:interior || alps}},
     forceSinglePass:true,transparent:rail,depthWrite:!rail,side:rail?T.DoubleSide:T.FrontSide,
     vertexShader:`varying vec3 point;
       varying vec3 face;
@@ -30,7 +30,7 @@ varying vec3 point;
         float grazing=pow(1.-clamp(abs(dot(eye,n)),0.,1.),5.);
         vec2 lookup=horizonUV(ray);
         vec3 reflection=dusk(texture2D(sky,lookup).rgb,ray)*vec3(.83,.95,1.);
-        float glint=pow(max(dot(ray,normalize(vec3(.5,.35,1.))),0.),380.);
+        float glint=pow(max(dot(ray,solar),0.),380.);
         reflection*=mix(vec3(1.),vec3(.02,.064,.16),night);
         reflection+=(1.-night)*vec3(1.,.71,.38)*glint*2.2;
         ${rail ? `
@@ -42,12 +42,12 @@ varying vec3 point;
           float reveal=.71+.29*smoothstep(0.,.088,edge);
           reflection*=mix(vec3(.46,.41,.36),vec3(.91,.98,1.),shade);
           vec3 color=reveal*mix(interior*(.43+.77*shade),reflection,.26+.57*grazing);
-          if(night>.5){
+          if(night>0.){
             float id=floor(point.y/3.35)*17.+floor((point.x+point.z+12.)/3.);
             float lamp=fract(sin(id*3.172)*583.23);
             vec3 warmth=mix(vec3(1.,.54,.24),vec3(1.,.85,.56),lamp);
             vec3 litRoom=interior*warmth*(.13+smoothstep(.17,.32,lamp)*2.18);
-            color=reveal*mix(litRoom*(.54+.74*shade),reflection,.09+.54*grazing);
+            color=mix(color,reveal*mix(litRoom*(.54+.74*shade),reflection,.09+.54*grazing),night);
           }
           gl_FragColor=vec4(color,1.);
         `}
@@ -61,7 +61,7 @@ export const windows=(await Promise.all(['lounge','sunset','night','dining'].map
 // even when the individual sliders are moving along their tracks.
 export function apartmentGlass(probes) {
   return new T.ShaderMaterial({
-    uniforms:{night,sunset,sky:{value:alps},probes,live:{value:null},plane:{value:0},origin:{value:flat.position}},
+    uniforms:{solar,night,sunset,sky:{value:alps},probes,live:{value:null},plane:{value:0},origin:{value:flat.position}},
     side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
     vertexShader:`
       uniform vec3 origin;

@@ -1,11 +1,11 @@
 import * as T from 'three';
-import {night,sunset,alps,horizonGLSL} from './model.js';
+import {solar,night,sunset,alps,horizonGLSL} from './model.js';
 
 export const seconds={value:0};
 // The two pools share a material. Local coordinates place each splash
 // directly under its jet, even after the landscape meshes are batched.
 export const pool=new T.ShaderMaterial({
-  uniforms:{waterMirror:{value:null},reflectedSide:{value:0},night,sunset,sky:{value:alps},time:seconds},
+  uniforms:{waterMirror:{value:null},reflectedSide:{value:0},solar,night,sunset,sky:{value:alps},time:seconds},
   vertexShader:`
     varying vec3 point;
     void main(){
@@ -48,9 +48,9 @@ export const pool=new T.ShaderMaterial({
       vec3 base=vec3(.017,.245,.255)*(.68+caustic*.59+grout*.27);
       float edge=min(2.61-abs(p.x),3.22-abs(p.y));
       vec3 color=mix(base,skyColor,fresnel)+vec3(.72,.93,1.)*foam;
-      if(night>.5){
+      if(night>0.){
         float lamps=exp(-1.8*abs(p.x)-2.4*abs(mod(p.y+.95,1.9)-.95));
-        color=color*vec3(.12,.36,.56)+vec3(.015,.34,.48)*lamps;
+        color=mix(color,color*vec3(.12,.36,.56)+vec3(.015,.34,.48)*lamps,night);
       }
       gl_FragColor=vec4(color*(.59+.41*smoothstep(.0,.28,edge)),1.);
       #include <tonemapping_fragment>

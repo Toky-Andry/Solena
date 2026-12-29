@@ -1,6 +1,6 @@
 import {architecture} from './architecture/materials.js';
 import * as T from 'three';
-import {night,sunset,world, flat, base, height, sun, box, tube, part, mat, plain, light, black, stone, batch, canvasMap, shadow, surface} from './model.js';
+import {solar,night,sunset,world, flat, base, height, sun, box, tube, part, mat, plain, light, black, stone, batch, canvasMap, shadow, surface} from './model.js';
 
 import {model} from './library.js';
 import {glazing,windows} from './glazing.js';
@@ -457,16 +457,12 @@ export function setFloor(level) {
 }
 export function focusLight(level,outdoor) {
   for(const mesh of sunScreens) mesh.castShadow=outdoor;
-  sun.shadow.radius=outdoor?2.6:1.25;
-  sun.shadow.intensity=outdoor?.86:1;
+  sun.shadow.radius=(outdoor?2.6:1.25)*(1+.55*sunset.value);
+  sun.shadow.intensity=(outdoor?.86:1)*(1-.32*night.value);
   const width=outdoor?42:12;
   Object.assign(sun.shadow.camera,{left:-width,right:width,bottom:-width,top:width,far:outdoor?140:55});
   sun.shadow.camera.updateProjectionMatrix();
   sun.target.position.set(0,outdoor?0:base(level),0);
-  if(sunset.value){
-    const scale=outdoor?78:23;
-    sun.position.set(.18*scale,sun.target.position.y+.105*scale,-scale);
-  }else if(outdoor) sun.position.set(-38,54,29);
-  else sun.position.set(10,base(level)+7,20);
+  sun.position.copy(sun.target.position).addScaledVector(solar.value,outdoor?78:23);
   sun.shadow.needsUpdate = true;
 }
