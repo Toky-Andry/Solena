@@ -23,6 +23,14 @@ function Icon({name}: {name: keyof typeof icons}) {
   </svg></i>;
 }
 
+function Seal(){
+  return (<svg className="seal" viewBox="0 0 56 56" width="52" height="52" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+          <path d="M6 36V25a22 22 0 0 1 44 0v11M11 33v-8a17 17 0 0 1 34 0v8"/>
+          <circle cx="28" cy="23" r="7" fill="currentColor" stroke="none"/>
+          <path d="M3 34q12-6 25 0t25 0M3 39q12-6 25 0t25 0M8 44q9-4 20 0t20 0M16 48q5-1 12 1.5t11 1"/>
+        </svg>);
+}
+
 export default function Visit() {
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -45,18 +53,19 @@ export default function Visit() {
 
   return (
     <main ref={root} aria-busy="true">
+    <div id="arrival" aria-hidden="true" style={{backgroundImage:"url('/assets/arrival.jpg')"}}>
+      <div className="arrivalTitle"><Seal /><strong>ClickHouse</strong><span>Domaine des Collines</span>
+        <div className="arrivalRail" />
+      </div>
+    </div>
     <div id="tour" aria-label="Résidence en 3D"></div>
     <div id="levels"></div>
     <button id="marker" aria-label="Visiter cet étage"></button>
     <div className="shade"></div>
     <header>
       <button id="home" aria-label="Vue extérieure">
-        <svg className="seal" viewBox="0 0 56 56" width="52" height="52" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-          <path d="M6 36V25a22 22 0 0 1 44 0v11M11 33v-8a17 17 0 0 1 34 0v8"/>
-          <circle cx="28" cy="23" r="7" fill="currentColor" stroke="none"/>
-          <path d="M3 34q12-6 25 0t25 0M3 39q12-6 25 0t25 0M8 44q9-4 20 0t20 0M16 48q5-1 12 1.5t11 1"/>
-        </svg>
-        <span>Soléna<small>Résidences</small></span>
+        <Seal />
+        <span>ClickHouse<small>Résidences</small></span>
       </button>
       <div className="place"><Icon name="pin" /> Domaine des Collines</div>
       <div className="period" role="group" aria-label="Éclairage">
@@ -111,13 +120,14 @@ export default function Visit() {
       <div id="hint">Glissez pour regarder · Cliquez au sol pour avancer</div>
     </section>
     <nav aria-label="Points de visite"></nav>
-    <div id="status" role="status">Préparation de la visite 3D…</div>
+    <div id="status" role="status">Chargement de la résidence…</div>
     <dialog id="liftDialog" aria-labelledby="liftTitle">
       <button id="closeLift" className="circle" aria-label="Fermer les ascenseurs">×</button>
+      <div className="liftBrand">ClickHouse <span>Résidences</span></div>
       <h2 id="liftTitle">Ascenseurs</h2>
       <div className="liftPair">
-        <button data-car="0" aria-pressed="true">Cabine A</button>
-        <button data-car="1" aria-pressed="false">Cabine B</button>
+        <button data-car="0" aria-pressed="true"><span aria-hidden="true">↕</span> Cabine A</button>
+        <button data-car="1" aria-pressed="false"><span aria-hidden="true">↕</span> Cabine B</button>
       </div>
       <p>Choisissez votre destination</p>
       <div id="stops">
@@ -127,7 +137,7 @@ export default function Visit() {
     </dialog>
     <dialog id="about" aria-labelledby="about-title">
       <button id="close" className="circle" aria-label="Fermer">×</button>
-      <h2 id="about-title">Soléna Résidences</h2>
+      <h2 id="about-title">ClickHouse Résidences</h2>
       <p className="address"><Icon name="pin" /> Domaine des Collines</p>
       <dl>
         <div><dt>01 – 03</dt><dd>Studios avec coin nuit ouvert</dd></div>

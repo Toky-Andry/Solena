@@ -358,8 +358,9 @@ function bedroom(side) {
   }
   solid(side*2.33,-2.75,.58,3.77);
 }
-bedroom(-1);
 zoneStart=flat.children.length;
+bedroom(-1);
+markZone('westBed');
 bedroom(1);
 markZone('eastBed');
 // Bath with an open curved porcelain shell and a separate shower.
@@ -428,6 +429,7 @@ b(linen,1.68,1.05,-1.43,.066,.79,.5,.031);
 for(const y of [.726,.765]) b(wood,1.643,y,-1.43,.008,.013,.49);
 drum(brass,0,.17,-4.04,.052,.009);
 b(light,-1.41,.244,-2.08,.44,.025,2.2);
+markZone('bath');
 // Balcony
 for (const x of [-5.65,4.75]) {
   furnish(flat,terraceSofa,x,.016,6.2,0,[1.12,1.1,1.06]);
@@ -441,6 +443,7 @@ for(const x of [-6.6,6.6]) {
   b(wood,x,1.5,5.19,1.52,3,.22);
   for(let i=-7;i<=7;i++) b(wood,x+i*.096,1.5,5.32,.048,3,.1);
 }
+markZone('balcony');
 for(const x of [-1.86,1.86]) b(light,x,2.76,-2.63,.019,.019,4.41);
 unwrap(flat);
 flat.remove(...replaced);
@@ -473,16 +476,20 @@ await lightApartment(flat,surface);
 // Upholstery accents are attached after unwrapping so they cannot move the
 // Cycles charts. A folded flax throw follows the armrest and drops past it.
 const accents=new T.Group();
+// The landing supplies the animated leaf while the shared doorway is open.
+export const closedDoor=new T.Group();
 const entranceOak=await finish('walnut',0xd7ab82,1,1,.63);
-box(accents,entranceOak,-7.301,1.249,2.55,.078,2.476,1.297);
+box(closedDoor,entranceOak,-7.301,1.249,2.55,.078,2.476,1.297);
 for(const s of [-1,1]){
-  box(accents,brass,-7.257,1.25,2.55+s*.512,.012,2.47,.016);
+  box(closedDoor,brass,-7.257,1.25,2.55+s*.512,.012,2.47,.016);
   box(accents,wood,-7.29,1.264,2.55+s*.694,.132,2.528,.084);
 }
 box(accents,wood,-7.29,2.52,2.55,.132,.084,1.472);
-box(accents,brass,-7.232,1.08,3.055,.063,.19,.081);
-box(accents,brass,-7.164,1.08,2.964,.051,.042,.236,.012);
-box(accents,black,-7.255,1.58,2.55,.016,.056,.056);
+box(closedDoor,brass,-7.232,1.08,3.055,.063,.19,.081);
+box(closedDoor,brass,-7.164,1.08,2.964,.051,.042,.236,.012);
+box(closedDoor,black,-7.255,1.58,2.55,.016,.056,.056);
+batch(closedDoor,true);
+flat.add(closedDoor);
 const knit=await finish('flax',0xd9b088,1.4,3.4,.92);
 knit.side=T.DoubleSide;
 knit.vertexColors=true;

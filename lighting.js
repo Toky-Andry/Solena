@@ -93,21 +93,20 @@ export function unwrap(group) {
 // Share one sampler per atlas across all materials, including the duplex clones.
 export const probes={value:null};
 let dayMap,nightMap,dayRooms,nightRooms,planDay,planNight;
-const planMaterials=new Set();
+// Shader-only samplers are absent from the material's enumerable maps.
+export const indoorTextures=()=>[dayMap,nightMap,planDay,planNight,probes.value];
 export function planLight(material,floor){
   // The five strips occupy one shared texture, so a duplex needs no extra sampler.
   const offset=[0,512,768,1280,1536][floor-10]/2048;
-  planMaterials.add(material);
-  material.lightMap=night.value?planNight:planDay;
+  material.lightMap=planDay;
   material.lightMapIntensity=3.25*Math.PI;
   material.onBeforeCompile=shader=>{
     microfinish(shader,material);
+    twilight(shader,planNight);
     shader.uniforms.stripOffset={value:offset};
     shader.vertexShader='uniform float stripOffset;\n'+shader.vertexShader.replace(
       '#include <uv_vertex>', '#include <uv_vertex>\nvLightMapUv.y+=stripOffset;');
-    shader.fragmentShader=shader.fragmentShader.replace(
-      '#include <lights_fragment_maps>', 'irradiance=vec3(0.);\n#include <lights_fragment_maps>'
-    ).replace('#include <opaque_fragment>',`
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
       outgoingLight-=.52*reflectedLight.directDiffuse;
       outgoingLight+=vec3(.14,.094,.048)*metalnessFactor;
       outgoingLight=max(vec3(0.),.81*outgoingLight);
@@ -116,11 +115,24 @@ export function planLight(material,floor){
       #include <opaque_fragment>`);
   };
 }
-const bakedMaterials=new Set();
 export function switchLightmaps(enabled){
-  for(const m of planMaterials) m.lightMap=enabled?planNight:planDay;
   probes.value=enabled?nightRooms:dayRooms;
-  for(const m of bakedMaterials) m.lightMap=enabled?nightMap:dayMap;
+}
+
+// Blend the two Cycles bakes only during twilight, one lookup at either endpoint.
+function twilight(shader,darkMap){
+  shader.uniforms.twilight=night;
+  shader.uniforms.darkMap={value:darkMap};
+  const maps=T.ShaderChunk.lights_fragment_maps.replace(
+    'vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );',
+    `vec4 lightMapTexel;
+    if(twilight>=1.) lightMapTexel=texture2D(darkMap,vLightMapUv);
+    else {
+      lightMapTexel=texture2D(lightMap,vLightMapUv);
+      if(twilight>0.) lightMapTexel=mix(lightMapTexel,texture2D(darkMap,vLightMapUv),twilight);
+    }`);
+  shader.fragmentShader='uniform float twilight; uniform sampler2D darkMap;\n'+
+    shader.fragmentShader.replace('#include <lights_fragment_maps>','irradiance=vec3(0.);\n'+maps);
 }
 export async function lightApartment(group,texture) {
   indexBakedMeshes(group);
@@ -143,7 +155,6 @@ export async function lightApartment(group,texture) {
     if(!mesh.material?.isMeshStandardMaterial) continue;
     const material=mesh.material=mesh.material.clone();
     material.lightMap=dayMap;
-    bakedMaterials.add(material);
     material.lightMapIntensity=3.25*Math.PI;
     const mode=material.metalness===.25?'mirror':material.roughness<.48?'polished':'matte';
     const woven=material.name==='woven';
@@ -151,12 +162,10 @@ export async function lightApartment(group,texture) {
     material.customProgramCacheKey=()=>(drape?'drape':woven?'woven':mode)+(material.userData.finish||'');
     material.onBeforeCompile=shader=>{
       microfinish(shader,material);
+      twilight(shader,nightMap);
       if(drape) billow(shader,'sign(position.z)');
       shader.uniforms.sunset=sunset;
-      shader.fragmentShader='uniform float sunset;\n'+shader.fragmentShader.replace(
-        '#include <lights_fragment_maps>',
-        'irradiance = vec3(0.0);\n#include <lights_fragment_maps>'
-      );
+      shader.fragmentShader='uniform float sunset;\n'+shader.fragmentShader;
       // Project the fabric at a constant scale around the rounded seams.
       if(woven) {
         const varyings='varying vec3 weavePosition, weaveNormal;\n';

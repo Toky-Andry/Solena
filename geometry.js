@@ -48,6 +48,44 @@ export function indexBakedMeshes(root){
 }
 
 const furniture=[];
+const boxes=[],hidden=[];
+const projection=new T.Matrix4(),localFrame=new T.Matrix4(),view=new T.Frustum();
+
+// Project all four horizontal corners onto a floor-to-ceiling partition.
+// Reject a mesh only when the whole box lies in its shadow from this eye.
+function screened(eye,min,max,axis,lateral,wall,left,right){
+  const e=eye[axis],a=min[axis],b=max[axis];
+  if(e<wall?a<=wall+.02:b>=wall-.02)return false;
+  const origin=eye[lateral];
+  const near=(wall-e)/((e<wall?a:b)-e),far=(wall-e)/((e<wall?b:a)-e);
+  const start=min[lateral]-origin,end=max[lateral]-origin;
+  return origin+Math.min(start*near,start*far)>left && origin+Math.max(end*near,end*far)<right;
+}
+
+export function cullFurniture(camera,flat,excluded){
+  camera.updateMatrixWorld();
+  localFrame.makeTranslation(flat.position.x,flat.position.y,flat.position.z);
+  projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(localFrame);
+  view.setFromProjectionMatrix(projection);
+  const eye=camera.position;
+  for(const {mesh,box} of boxes){
+    if(!mesh.visible)continue;
+    const {min,max}=box;
+    if(!view.intersectsBox(box) ||
+      screened(eye,min,max,'x','z',-1.93,-4.96,-.36) ||
+      screened(eye,min,max,'x','z',2,-4.96,-.36) ||
+      screened(eye,min,max,'z','x',-.27,-5.01,-.79) ||
+      screened(eye,min,max,'z','x',-.27,.79,2.45) ||
+      (!excluded.has('eastDoor') && screened(eye,min,max,'z','x',-.27,4.04,7.28))){
+      hidden.push(mesh);
+      mesh.visible=false;
+    }
+  }
+}
+export function restoreFurniture(){
+  for(const mesh of hidden)mesh.visible=true;
+  hidden.length=0;
+}
 const localEye=new T.Vector3();
 
 // Distant props reuse their original normal, texture and Cycles chart buffers.
@@ -57,6 +95,10 @@ export async function prepareFurniture(flat){
   await opt.ready;
   for(const mesh of flat.children){
     const g=mesh.geometry;
+    if(g?.attributes.uv1 && !mesh.material?.name?.includes('drape')){
+      g.computeBoundingBox();
+      boxes.push({mesh,box:g.boundingBox.clone().applyMatrix4(mesh.matrix)});
+    }
     if(!g?.index || g.index.count<4500 || !g.attributes.uv1 || mesh.userData.zone==='slab')continue;
     const {position,normal,uv1}=g.attributes;
     if(!normal || !position || position.isInterleavedBufferAttribute)continue;

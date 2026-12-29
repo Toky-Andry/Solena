@@ -1,3 +1,4 @@
+import {conifers} from './conifers.js';
 import {wind} from './wind.js';
 import * as T from 'three';
 import {seconds} from './fountain.js';
@@ -89,6 +90,7 @@ function crown(count,scale,detailed){
 }
 const crowns=[crown(7300,1,true),crown(3100,1.64,false),crown(1160,2.53,false)];
 export function grove(group,grounds,sites){
+  sites=conifers(group,grounds,sites,finishes.trunk);
   for(const name of ['trunk','branches','foliage']){
     const leaves=name==='foliage';
     const row=new T.InstancedMesh(leaves?crowns[0]:specimen.getObjectByName(name).geometry,finishes[name],sites.length);

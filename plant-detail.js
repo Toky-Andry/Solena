@@ -53,7 +53,16 @@ export async function preparePlants(group){
   }
 }
 
-export function updatePlants(camera,distant,fast,allViews){
+// Conservatively project a plant's bounding box through the eye onto the
+// slab. Reject it only when all extreme projections fall inside the slab.
+function behindSlab(eye,sphere,floor){
+  const r=sphere.radius,c=sphere.center;
+  if(eye.y<=floor || c.y+r>=floor || Math.abs(eye.x)>8 || Math.abs(eye.z)>7.1)return false;
+  const t=(eye.y-floor)/(eye.y-c.y-r);
+  return Math.abs(eye.x+(c.x-eye.x)*t)+r*t<8 &&
+         Math.abs(eye.z+(c.z-eye.z)*t)+r*t<7.1;
+}
+export function updatePlants(camera,distant,fast,allViews,floor=0){
   camera.updateMatrixWorld();
   view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   for(const {source,plants,rows,tree} of beds){
@@ -61,11 +70,12 @@ export function updatePlants(camera,distant,fast,allViews){
     if(tree || !distant){
       for(let i=0;i<plants.length;i++){
         const p=plants[i],sphere=p.sphere;
-        if(!allViews && !view.intersectsSphere(sphere))continue;
+        if(!allViews && (!view.intersectsSphere(sphere) ||
+           (floor && behindSlab(camera.position,sphere,floor))))continue;
         const d=sphere.distanceToPoint(camera.position);
-        if(!tree && d>(fast?24:32))continue;
-        const close=tree?(fast?1.7:3.2):fast?.79:2.25;
-        const mid=tree?(fast?8:12):fast?3.6:8.5;
+        if(!tree && d>(fast?20:32))continue;
+        const close=tree?(fast?1.25:3.2):fast?.64:2.25;
+        const mid=tree?(fast?6.5:12):fast?3:8.5;
         // Hysteresis avoids repeated swaps on the boundary while walking.
         p.level=d<close+(p.level===0?.52:0)?0:d<mid+(p.level===1?1:0)?1:2;
         const row=rows[p.level],slot=row.used++;

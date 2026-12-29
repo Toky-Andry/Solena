@@ -15,7 +15,7 @@ walnut.normalScale.setScalar(.44);
 tableStone.normalScale.setScalar(.24);
 const moss=mat(0x43584c), sand=mat(0xe4c6a1), ink=mat(0x374354);
 // Share meshes, normal maps and one draw call per chair model in a room.
-const dining=await model('dining_chair_02'),writing=await model('gallinera_chair');
+const [dining,writing]=await Promise.all(['dining_chair_02','gallinera_chair'].map(model));
 // Reduce distant seating while keeping the full leather seams at table height.
 if(MeshoptSimplifier.supported) await MeshoptSimplifier.ready;
 const chairLODs=new Map();

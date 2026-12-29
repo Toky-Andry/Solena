@@ -1,6 +1,7 @@
+import skyLight from './architecture/skylight.json';
 import {switchLightmaps} from './lighting.js';
 import * as T from 'three';
-import {world,night,sunset,ambient,sun,flat,base,canvasMap,part,batch} from './model.js';
+import {world,solar,night,sunset,ambient,sun,flat,base,canvasMap,part,batch} from './model.js';
 import {estate} from './estate.js';
 import {gardens} from './garden.js';
 
@@ -24,7 +25,7 @@ const path=new T.Group(),balconies=new T.Group();
 const aura=makeGlow(.25);
 const exterior=new T.Group();
 export function showFacadeGlow(outside){
-  exterior.visible=outside && night.value===1;
+  exterior.visible=outside && night.value>0;
 }
 for(const sign of [-1,1]){
   for(let j=-4;j<=4;j++){
@@ -80,30 +81,38 @@ estate.traverse(m=>{
   if(m.material?.isMeshBasicMaterial && m.material.alphaTest>0)
     original.set(m.material,m.material.color.clone());
 });
+const zenith=new T.Color(0xfff5ed).lerp(new T.Color().fromArray(skyLight[0]),.39);
+const ground=new T.Color(0xf6d4bb).lerp(new T.Color().fromArray(skyLight[1]),.25);
+const gold=new T.Color(0xffac60),moon=new T.Color(0x91b8fc);
+const amber=new T.Color(0xffdbc9),blue=new T.Color(0x819fdc);
+const sand=new T.Color(0xffbf90),stone=new T.Color(0x716660);
 export function setNight(enabled,golden=false){
-  sunset.value=golden?1:0;
-  night.value=enabled?1:0;
-  switchLightmaps(enabled);
-  sky.visible=path.visible=balconies.visible=enabled;
-  sun.color.setHex(enabled?0x91b8fc:0xffe3bd);
-  sun.intensity=enabled?.29:2.25;
-  ambient.color.setHex(enabled?0x819fdc:0xfff5ed);
-  ambient.groundColor.setHex(enabled?0x716660:0xf6d4bb);
-  ambient.intensity=enabled?.42:1.33;
-  for(const [m,color] of original) m.color.copy(color).multiplyScalar(enabled?.064:1);
-  if(golden){
-    sun.color.setHex(0xffac60);
-    sun.intensity=3.1;
-    ambient.color.setHex(0xffdbc9);
-    ambient.groundColor.setHex(0xffbf90);
-    ambient.intensity=.86;
-    for(const [m,color] of original) m.color.copy(color).multiplyScalar(.58);
-    balconies.visible=true;
-  }
+  illuminate(enabled?2:golden?1:0);
+}
+export function illuminate(time){
+  const d=Math.min(time,1),n=Math.max(0,time-1),g=d-n;
+  sunset.value=g;
+  night.value=n;
+  // Short arc across the western horizon, followed by the rising moon.
+  const az=T.MathUtils.lerp(-2.223,.178,g),alt=T.MathUtils.lerp(.846,.103,g);
+  solar.value.set(Math.sin(az)*Math.cos(alt),Math.sin(alt),-Math.cos(az)*Math.cos(alt));
+  switchLightmaps(n>=.5);
+  sky.visible=path.visible=n>0;
+  balconies.visible=time>0;
+  sky.material.opacity=.66*n;
+  aura.opacity=.25*n;
+  beam.opacity=.61*d;
+  wash.opacity=.43*d;
+  sun.color.setHex(0xffe3bd).lerp(gold,d).lerp(moon,n);
+  sun.intensity=2.25+.85*d-2.81*n;
+  ambient.color.copy(zenith).lerp(amber,d).lerp(blue,n);
+  ambient.groundColor.copy(ground).lerp(sand,d).lerp(stone,n);
+  ambient.intensity=1.33-.47*d-.44*n;
+  for(const [m,color] of original) m.color.copy(color).multiplyScalar(1-.42*d-.516*n);
   flat.traverse(obj=>{
     if(obj.isSprite){
       obj.userData.daylight??=obj.material.opacity;
-      obj.material.opacity=obj.userData.daylight*(enabled?1.65:1);
+      obj.material.opacity=obj.userData.daylight*(1+.65*n);
     }
   });
 }

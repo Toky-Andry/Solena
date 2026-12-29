@@ -8,7 +8,7 @@ const assert=require('node:assert/strict');
  const errors=[];
  p.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
  p.on('console',m=>{if(m.type()==='error'){console.log(m.text().slice(0,400));errors.push(m.text())}});
- await p.goto(process.argv[2]||require('node:url').pathToFileURL('Solena.html').href);
+ await p.goto(process.argv[2]||require('node:url').pathToFileURL('ClickHouse.html').href);
  await p.waitForSelector('#levels button');
  const shot=async name=>{await p.waitForTimeout(150);await p.screenshot({path:'.tools/suite'+name+'.jpg',quality:92})};
  async function go(selector,expected){

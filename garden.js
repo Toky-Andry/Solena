@@ -4,7 +4,8 @@ import {world,carpet,shadow,box,tube,part,mat,plain,black,brass,wood,stone,light
 import {beams} from './optics.js';
 import {pool,seconds} from './fountain.js';
 import {grove,ornamentalGrass} from './trees.js';
-import {model,finish,furnish} from './library.js';
+import {MeshoptSimplifier} from 'three/addons/libs/meshopt_simplifier.module.js';
+import {model,finish} from './library.js';
 
 const [pot,grass,paving,deck,fern,shrub,anthurium,cafe,sofa,flower,bush]=await Promise.all([
   model('potted_plant_04'),finish('grass',0x89bf5b,1,1),finish('pavers',0xffffff,1,1),
@@ -103,6 +104,21 @@ function basin(x,z) {
 basin(-26.1,4.9);
 basin(26.1,-4.9);
 const woven=mat(0xd8ad7a,carpet);
+// Instance the original indexed furniture instead of flattening a fresh
+// copy of every cushion, chair and pot into the two pergolas.
+const placements=new Map(),propLevels=[];
+function placeFurniture(source,x,y,z,yaw,scale){
+  const root=new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(...scale)).setPosition(x,y,z);
+  source.updateMatrixWorld(true);
+  source.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    if(!placements.has(mesh))placements.set(mesh,[]);
+    placements.get(mesh).push(root.clone().multiply(mesh.matrixWorld));
+  });
+}
+export function pergolaDetail(distant){
+  for(const {row,near,far} of propLevels)row.geometry=distant?far:near;
+}
 function pergola(x,z) {
   surface(deck,x,z,7.1,6.8,.807,3.7);
   for(const sign of [-1,1]) {
@@ -120,17 +136,17 @@ function pergola(x,z) {
   }
   for(let i=-14;i<=14;i++) box(shadeStructure,wood,x+i*.24,3.95,z,.116,.23,6.79);
   for(let i=0;i<12;i++) box(shadeStructure,wood,x+2.96,2.22,z-2.66+i*.215,.063,2.84,.125);
-  furnish(shadeStructure,sofa,x+2.12,.817,z-1.22,-Math.PI/2,[.93,.96,1.01]);
+  placeFurniture(sofa,x+2.12,.817,z-1.22,-Math.PI/2,[.93,.96,1.01]);
   block(x+2.15,z-1.22,1.33,2.55);
   tube(shadeStructure,stone,x+.83,1.03,z-1.2,.38,.47,.34);
   tube(shadeStructure,wood,x+.83,1.29,z-1.2,.58,.065);
   block(x+.83,z-1.2,1.16,1.16);
-  furnish(shadeStructure,cafe,x-1.82,.817,z+1.27,.18,[1,1,1]);
+  placeFurniture(cafe,x-1.82,.817,z+1.27,.18,[1,1,1]);
   block(x-1.82,z+1.27,1.26,2.13);
-  furnish(shadeStructure,pot,x+.83,1.326,z-1.2,0,[.81,.81,.81]);
+  placeFurniture(pot,x+.83,1.326,z-1.2,0,[.81,.81,.81]);
   for(const sign of [-1,1]) {
     const px=x+sign*2.72, pz=z-sign*2.49;
-    furnish(shadeStructure,pot,px,.811,pz,0,[2.8,3.4,2.8]);
+    placeFurniture(pot,px,.811,pz,0,[2.8,3.4,2.8]);
     block(px,pz,.68,.68);
   }
   // A low woven mat and warm table lanterns under the pergola.
@@ -316,6 +332,29 @@ beams(gardens,[-1,1].flatMap(s=>[-1.82,.83].map(dx=>[s*16.27+dx,2.81,-s*4.65,2.1
 batch(grounds);
 for(const mesh of grounds.children) mesh.receiveShadow=true;
 batch(shadeStructure,true);
+if(MeshoptSimplifier.supported)await MeshoptSimplifier.ready;
+for(const [mesh,transforms] of placements){
+  const near=mesh.geometry;
+  let far=near;
+  if(near.index && MeshoptSimplifier.supported){
+    const p=near.attributes.position;
+    const [index]=MeshoptSimplifier.simplify(near.index.array,
+      p.isInterleavedBufferAttribute?p.clone().array:p.array,3,
+      3*Math.floor(near.index.count*.06),.023,['Prune','Permissive']);
+    if(index.length>=72){
+      far=new T.BufferGeometry();
+      far.attributes={...near.attributes};
+      far.setIndex(new T.BufferAttribute(index,1));
+    }
+  }
+  const row=new T.InstancedMesh(near,mesh.material,transforms.length);
+  transforms.forEach((m,i)=>row.setMatrixAt(i,m));
+  row.castShadow=row.receiveShadow=true;
+  row.computeBoundingSphere();
+  shadeStructure.add(row);
+  propLevels.push({row,near,far});
+}
+placements.clear();
 export function gardenWalkable(x,z,pad=.2) {
   return Math.abs(x)<32.56-pad && Math.abs(z)<22.2-pad &&
     !gardenObstacles.some(([a,b,c,d])=>x>a-pad && x<b+pad && z>c-pad && z<d+pad);

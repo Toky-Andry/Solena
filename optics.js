@@ -4,6 +4,7 @@ import {night,sunset} from './model.js';
 // Extract and blur highlights at one fifth resolution per axis,
 // then combine the soft halo and the colour grade in one screen pass.
 export function optics(renderer){
+  const indoor={value:0};
   const size=new T.Vector2(),step={value:new T.Vector2()};
   const color=new T.WebGLRenderTarget(1,1);
   color.texture.colorSpace=T.SRGBColorSpace;
@@ -14,19 +15,20 @@ export function optics(renderer){
   quad.frustumCulled=false;
   const pass=fragmentShader=>new T.ShaderMaterial({
     depthTest:false,depthWrite:false,
-    uniforms:{night,sunset,stepUV:step,sceneColor:{value:color.texture},glow:{value:bright.texture},halo:{value:halo.texture}},
+    uniforms:{indoor,night,sunset,stepUV:step,sceneColor:{value:color.texture},glow:{value:bright.texture},halo:{value:halo.texture}},
     vertexShader:`varying vec2 coord;
       void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:`varying vec2 coord;
       uniform vec2 stepUV;
       uniform sampler2D sceneColor,glow,halo;
-      uniform float night,sunset;
+      uniform float night,sunset,indoor;
     `+fragmentShader
   });
   const extract=pass(`
     vec3 highlight(vec2 offset){
       vec3 c=texture2D(sceneColor,coord+offset*stepUV).rgb;
-      return c*smoothstep(.68-night*.24,.99,max(c.r,max(c.g,c.b)));
+      float peak=max(c.r,max(c.g,c.b));
+      return c*smoothstep(.69-night*.21-.09*indoor,.99,peak);
     }
     void main(){
       gl_FragColor=vec4(.25*(highlight(vec2(.25,.25))+highlight(vec2(.25,-.25))+
@@ -53,7 +55,9 @@ export function optics(renderer){
       // transition to white on bright stone and sunlit glazing.
       c=mix(vec3(l),c,1.015-.092*smoothstep(.45,.92,l));
       c*=mix(vec3(.968,.995,1.044),vec3(1.038,1.008,.956),smoothstep(.035,.56,l));
-      c+=bloom*(.063+.098*night+.047*sunset);
+      c*=mix(vec3(1.),vec3(.966,1.022,1.09),indoor);
+      c+=bloom*(.068+.093*night+.041*sunset+.047*indoor);
+      c+=vec3(.001,.002,.004)*indoor*(1.-smoothstep(.02,.26,l));
       c+=c*(.083-.073*night)*(c-.16)*(1.-c);
       vec3 peak=max(vec3(0.),c-.76);
       c-=peak*peak*.86;
@@ -63,7 +67,8 @@ export function optics(renderer){
       #include <colorspace_fragment>
     }`);
   return {
-    begin(){
+    begin(inside=false){
+      indoor.value=+inside;
       renderer.getDrawingBufferSize(size);
       color.setSize(size.x,size.y);
       bright.setSize(Math.ceil(size.x/5),Math.ceil(size.y/5));

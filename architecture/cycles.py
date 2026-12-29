@@ -1,5 +1,5 @@
 """Bake view-independent Cycles light onto the exact triangles used by the browser.
-Run after export.cjs using blender -b architecture/Solena.blend --python architecture/cycles.py.
+Run after export.cjs using blender -b architecture/ClickHouse.blend --python architecture/cycles.py.
 The source blend stays unmodified. Output is linear irradiance divided by pi.
 """
 import bpy, sys, json, numpy as np
@@ -30,8 +30,8 @@ if accent:
     from mathutils import Vector
     scene.world=bpy.data.worlds.new('Accent only')
     scene.world.color=(0,0,0)
-    scene.cycles.samples=16
-    scene.cycles.adaptive_min_samples=6
+    scene.cycles.samples=24
+    scene.cycles.adaptive_min_samples=10
     scene.cycles.sample_clamp_indirect=3.0
     for light in scene.objects:
         if light.type=='LIGHT': light.hide_render=True
@@ -55,7 +55,16 @@ if accent:
     strip('Miroir',-1.34,-2.12,2.36,1.98,.12,25,honey,(-1,0,-.9))
     for side in [-1,1]:
         strip('Suite',side*4.52,-2.65,2.57,3.7,3.13,103,cream,(0,0,1))
-    strip('Cuisine',4.28,2.29,2.52,3.2,3.55,114,cream,(0,0,1))
+        # Diffuse spill on the headboard behind each pair of bedside lamps.
+        for z in [-4.23,-1.09]:
+            strip('Chevet',side*6.61,z,1.08,.27,.24,8,honey,(side,0,-.25))
+    strip('Cuisine',4.28,2.29,2.52,3.2,3.55,94,cream,(0,0,1))
+    for z in [1.61,2.51,3.41]:
+        strip('Suspension îlot',4.27,z,1.84,.24,.24,9,cream,(0,0,-1))
+    strip('Crédence',6.27,2.57,1.57,.09,2.86,21,honey,(.35,0,-1))
+    # Warm grazing light at the threshold and a cooler fill from the balcony.
+    strip('Entrée',-6.48,2.56,2.72,.31,1.16,24,cream,(.35,0,-1))
+    strip('Rebond terrasse',-2.58,4.84,1.63,4.6,2.38,79,(.74,.87,1.),(0,1,-.22))
 if night:
     # Cool skylight and soft pools from practicals, without a solar component.
     scene.world=bpy.data.worlds.new('Ciel nocturne')

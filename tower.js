@@ -1,8 +1,8 @@
 import {architecture} from './architecture/materials.js';
 import * as T from 'three';
-import {night,sunset,world, flat, base, height, sun, box, tube, part, mat, plain, light, black, stone, batch, canvasMap, shadow, surface} from './model.js';
+import {solar,night,sunset,world, flat, base, height, sun, box, tube, part, mat, plain, light, black, stone, batch, canvasMap, shadow, surface} from './model.js';
 
-import {model} from './library.js';
+import {model,finish} from './library.js';
 import {glazing,windows} from './glazing.js';
 const glass=glazing();
 const champagne=plain(0xffca80);
@@ -11,7 +11,7 @@ const structure = new T.Group();
 world.add(podium,structure);
 const ivory = mat(0xfff7ea,await surface('stone'),.56);
 const trim = mat(0xad8052,null,.37,.35);
-const frame = mat(0x3e4246);
+const frame = mat(0x394347,null,.34,.42);
 const poolMap=canvasMap(128,(ctx,size)=>{
   const radius=size/2;
   const gradient=ctx.createRadialGradient(radius,radius,1,radius,radius,radius);
@@ -66,7 +66,11 @@ function panel(n,i,dir) {
 // One Blender profile, repeated across floors with a gentle variation in depth.
 const balcony=await model('balcony');
 // Linear timber boards under the overhang, with filtered seams at a distance.
-const soffit=mat(0xd4b28b);
+const [soffit,porcelain]=await Promise.all([
+  finish('walnut',0xfad6a5,1,1,.76),finish('calacatta',0xf5ecdf,1,1,.67)
+]);
+soffit.normalScale.setScalar(.43);
+porcelain.normalScale.setScalar(.24);
 soffit.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec3 slab;\n'+shader.vertexShader.replace('#include <begin_vertex>',
     '#include <begin_vertex>\nslab=position;');
@@ -80,7 +84,7 @@ soffit.onBeforeCompile=shader=>{
     diffuseColor.rgb*=1.-(.38*gap+.11*board+.062*grain)*(1.-smoothstep(.12,.65,aa));`);
 };
 const finishes={
-  Porcelain:mat(0xfff5df,null,.42),
+  Porcelain:porcelain,
   Bronze:trim,
   Cove:champagne,
   Soffit:soffit
@@ -105,11 +109,22 @@ balcony.updateMatrixWorld(true);
 balcony.traverse(piece=>{
   if(!piece.isMesh) return;
   const geometry=piece.geometry.clone().applyMatrix4(piece.matrixWorld);
+  // The original rolled section has no UVs. Project horizontal faces in
+  // metres and unwrap the vertical lip by arc length around the corners.
+  const uv=[],p=geometry.attributes.position,n=geometry.attributes.normal;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=p.getZ(i);
+    if(Math.abs(n.getY(i))>.64)uv.push(x*.34,z*.34);
+    else uv.push(3.05*Math.atan2(z,x),p.getY(i)*.34);
+  }
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   const stack=new T.InstancedMesh(geometry,finishes[piece.material.name],14);
   for(let n=1;n<=14;n++) stack.setMatrixAt(n-1,slabMatrix(n));
   if(piece.material.name==='Porcelain') sunScreens.push(stack);
   stack.receiveShadow=true;
-  stack.material=stack.material.clone();
+  const original=stack.material;
+  stack.material=original.clone();
+  stack.material.onBeforeCompile=original.onBeforeCompile;
   if(piece.material.name==='Porcelain'){
     // Spill from the concealed strip onto the rounded porcelain fascia.
     stack.material.onBeforeCompile=shader=>{
@@ -197,7 +212,10 @@ function gardenBox(x,y,z,n,dir){
   geo.computeVertexNormals();
   structure.add(new T.Mesh(geo,vineMaterial));
 }
-const skins = [];
+// Use one shared unit cube per finish in the distant view. Keep the
+// floor batches for transitions where individual apartments open up.
+const skins=[],skinParts=new Map(),outerShell=new T.Group();
+world.add(outerShell);
 for (let n=1;n<=14;n++) {
   const y = base(n);
   const skin = new T.Group();
@@ -235,6 +253,13 @@ for (let n=1;n<=14;n++) {
       fin.rotation.y=dir*.49;
     }
     for(const h of [.095,2.88]) box(skin,trim,x,h,dir*5.51,1.55,.056,.36);
+  }
+  for(const mesh of skin.children){
+    if(!skinParts.has(mesh.material))skinParts.set(mesh.material,[]);
+    mesh.updateMatrix();
+    const matrix=mesh.matrix.clone();
+    matrix.elements[13]+=y;
+    skinParts.get(mesh.material).push(matrix);
   }
   batch(skin);
   sunScreens.push(...skin.children.filter(m=>m.material===frame || m.material===soffit));
@@ -302,6 +327,7 @@ function clipFacade(level,inside,top){
 const bark=mat(0xcdb599,await surface('bark'));
 // Curved feather palms. Each pinna tapers and droops independently of the rachis.
 const leaf=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
+const palms=new T.Group();
 function palm(x,y,z){
   const points=[],colors=[],indices=[];
   for(let i=0;i<16;i++){
@@ -336,7 +362,10 @@ function palm(x,y,z){
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   g.setIndex(indices);
   g.computeVertexNormals();
-  part(podium,g,leaf,x,y,z);
+  // Retain the indexed crowns and cull them individually. A single
+  // site-wide batch used to draw every palm even from inside the lobby.
+  const fronds=part(palms,g,leaf,x,y,z);
+  fronds.castShadow=fronds.receiveShadow=true;
 }
 plate(podium,stone,68,48,.08,.66,3);
 plate(podium,champagne,68.12,48.12,.59,.06,3);
@@ -410,6 +439,7 @@ for(const part of podium.children) {
   part.castShadow=!part.material.transparent && (part.material.isMeshStandardMaterial || part.material===leaf);
   part.receiveShadow=part.castShadow;
 }
+podium.add(palms);
 const glow = plain(0xffdf80);
 export const band = new T.Group();
 world.add(band);
@@ -420,6 +450,15 @@ plate(band,glow,20.13,15.64,-.238,.125,2.4);
 const repeatedFloors=[...new Set([...slabParts,...sunScreens.filter(m=>m.isInstancedMesh)])];
 const matrix=new T.Matrix4(),frustum=new T.Frustum();
 const transforms=repeatedFloors.map(mesh=>mesh.instanceMatrix.array.slice());
+const unit=new T.BoxGeometry();
+for(const [material,transforms] of skinParts){
+  const row=new T.InstancedMesh(unit,material,transforms.length);
+  transforms.forEach((m,i)=>row.setMatrixAt(i,m));
+  if(material===frame || material===soffit)sunScreens.push(row);
+  outerShell.add(row);
+}
+skinParts.clear();
+outerShell.visible=false;
 let firstFloor=0;
 const floorBoxes=Array.from({length:15},(_,i)=>new T.Box3(
   new T.Vector3(-11,base(i+1)-.65,-8.5),new T.Vector3(11,base(i+1)+height,8.5)));
@@ -447,7 +486,8 @@ export function apartmentDetail(level,visible,inside,groundCamera){
   }
   firstFloor=start;
   flat.visible=visible;
-  for(let i=0;i<skins.length;i++) skins[i].visible=i<top && !inside && ((i!==level-1 && i!==partner-1) || !visible);
+  outerShell.visible=!visible && !inside && top>=14;
+  for(let i=0;i<skins.length;i++) skins[i].visible=!outerShell.visible && i<top && !inside && ((i!==level-1 && i!==partner-1) || !visible);
 }
 export function setFloor(level) {
   skins.forEach((skin,i)=>skin.visible = i+1 !== level);
@@ -457,16 +497,12 @@ export function setFloor(level) {
 }
 export function focusLight(level,outdoor) {
   for(const mesh of sunScreens) mesh.castShadow=outdoor;
-  sun.shadow.radius=outdoor?2.6:1.25;
-  sun.shadow.intensity=outdoor?.86:1;
+  sun.shadow.radius=(outdoor?2.6:1.25)*(1+.55*sunset.value);
+  sun.shadow.intensity=(outdoor?.86:1)*(1-.32*night.value);
   const width=outdoor?42:12;
   Object.assign(sun.shadow.camera,{left:-width,right:width,bottom:-width,top:width,far:outdoor?140:55});
   sun.shadow.camera.updateProjectionMatrix();
   sun.target.position.set(0,outdoor?0:base(level),0);
-  if(sunset.value){
-    const scale=outdoor?78:23;
-    sun.position.set(.18*scale,sun.target.position.y+.105*scale,-scale);
-  }else if(outdoor) sun.position.set(-38,54,29);
-  else sun.position.set(10,base(level)+7,20);
+  sun.position.copy(sun.target.position).addScaledVector(solar.value,outdoor?78:23);
   sun.shadow.needsUpdate = true;
 }

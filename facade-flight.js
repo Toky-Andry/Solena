@@ -63,7 +63,7 @@ export function flyThrough(start,end,face,id,reverse,open,studio){
     poses[j]={...poses[j],yaw:prev+Math.atan2(Math.sin(delta),Math.cos(delta))};
   }
   const tracks=Object.keys(start).map(key=>[key,track(times,poses.map(p=>p[key]))]);
-  return {duration:(side?4700:4080)+(id===3?420:0),frame(time){
+  return {facade:true,duration:(side?4700:4080)+(id===3?420:0),frame(time){
     const t=reverse?1-time:time;
     let i=0;
     while(times[i+1]<t)i++;

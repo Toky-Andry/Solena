@@ -1,4 +1,4 @@
-"""Soléna, metres. Web (x, height, depth) maps to Blender (x, -depth, height)."""
+"""ClickHouse, metres. Web (x, height, depth) maps to Blender (x, -depth, height)."""
 import bpy, bmesh, json, math, sys
 from pathlib import Path
 from math import pi, sin, cos
