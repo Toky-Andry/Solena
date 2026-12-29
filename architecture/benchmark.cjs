@@ -31,6 +31,10 @@ async function measure(browser,file) {
     });
     await p.goto(file.startsWith('http://127.0.0.1:')?file:pathToFileURL(file).href);
     await p.waitForSelector('#levels button');
+    console.log('WebGL',await p.locator('#tour canvas').evaluate(canvas=>{
+      const gl=canvas.getContext('webgl2'),debug=gl.getExtension('WEBGL_debug_renderer_info');
+      return debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
+    }));
     const level=Number(process.argv.find(v=>v.startsWith('--floor='))?.split('=')[1]||6);
     while(+await p.locator('#floor').textContent()!==level) await p.click(+await p.locator('#floor').textContent()<level?'#up':'#down');
     if(process.argv.includes('--sunset')) await p.click('#sunset');

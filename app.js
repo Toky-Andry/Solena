@@ -4,7 +4,7 @@ import {closedDoor} from './apartment.js';
 import {prepareFurniture,furnitureDetail,cullFurniture,restoreFurniture} from './geometry.js';
 import {world,base,flat} from './model.js';
 import {groundLevel,gardenWalkable,gardens,planting,pergolaDetail} from './garden.js';
-import {band,apartmentDetail,setFloor,focusLight,podium} from './tower.js';
+import {band,prepareSlabs,apartmentDetail,setFloor,focusLight,podium} from './tower.js';
 import {gardenStart,walkable,location,destinations,pathTo,landingPoint} from './paths.js';
 
 import {pickRoom,flyThrough} from './facade-flight.js';
@@ -19,7 +19,7 @@ import {indoorTextures} from './lighting.js';
 import {glass,opening} from './entrance.js';
 
 import {illuminate,showFacadeGlow} from './evening.js';
-import {changePlan,adjacentVisible} from './plans.js';
+import {layout,changePlan,adjacentVisible} from './plans.js';
 import {selectInterior} from './interiors.js';
 import {preparePlants,updatePlants} from './plant-detail.js';
 const openingStatus=document.querySelector('main[aria-busy=true] #status');
@@ -188,7 +188,7 @@ function positionPoints() {
 }
 // The curtains, trees and fountains share one animation clock.
 const animated=()=>room!==3 && room<lobby && !upstairs;
-let poolFrame=0,poolRequest=0;
+let poolFrame=0,poolRequest=0,maskRooms=false;
 reduced.addEventListener('change',schedulePool,{signal});
 function schedulePool(){
   if(!poolRequest && animated() && (!reduced.matches || spinning)) poolRequest=requestAnimationFrame(animatePool);
@@ -208,7 +208,7 @@ function animatePool(now) {
     poolFrame=now;
     seconds.value=now*.001;
     effects.begin();
-    renderer.render(world,camera);
+    renderScene(pose);
     effects.end();
   }
   schedulePool();
@@ -309,11 +309,16 @@ function renderWorld(pose,aspect){
   reflection.update(camera,indoor && !portal && !crossing,
     get('#night').ariaPressed==='true'?'night':get('#sunset').ariaPressed==='true'?'sunset':'day');
   if(estate.visible)forestView(camera,renderer.shadowMap.needsUpdate);
-  if((indoor || terrace) && !crossing && !renderer.shadowMap.needsUpdate){
-    cullFurniture(camera,flat,plan.hidden);
-    try{renderApartment(pose);}
-    finally{restoreFurniture();}
-  }else renderApartment(pose);
+  maskRooms=(indoor || terrace) && !crossing;
+  renderScene(pose);
+}
+// The wind and fountain pass reuses the same room visibility as movement.
+// Restore every occluder before a shadow map or mirrored view is drawn.
+function renderScene(pose){
+  if(!maskRooms || renderer.shadowMap.needsUpdate)return renderApartment(pose);
+  cullFurniture(camera,flat,plan.hidden);
+  try{renderApartment(pose);}
+  finally{restoreFurniture();}
 }
 function renderApartment(pose){
   if(!portal || renderer.shadowMap.needsUpdate) return renderer.render(world,camera);
@@ -987,10 +992,17 @@ function prepareDoorway(){
   target.texture.colorSpace=THREE.SRGBColorSpace;
   const eye=new THREE.PerspectiveCamera(80,1.6,.045,24);
   const saved=renderer.getRenderTarget();
-  const hidden=world.children.filter(m=>m.visible && !m.isLight && m!==flat);
+  const hidden=[];
   const visible=flat.visible;
   try{
     renderer.setRenderTarget(target);
+    // Before the initial duplex cuts its stairwell, warm the uncut floor
+    // slabs and the standard room finishes in the same target and light rig.
+    // Floor 7 contains the shared desk, upholstery, stone and timber shaders.
+    prepareSlabs(renderer,eye);
+    renderer.compileAsync(layout(7).group,eye,world);
+    selectLevel(level,false);
+    for(const m of world.children)if(m.visible && !m.isLight && m!==flat)hidden.push(m);
     setLanding(level);
     eye.position.set(liftX[0],base(level)+1.49,-1.46);
     eye.rotation.y=Math.PI;
@@ -1013,9 +1025,8 @@ function prepareDoorway(){
 }
 status.textContent='Mise en lumière…';
 resize(false);
-selectLevel(level,false);
-schedulePool();
 prepareDoorway();
+schedulePool();
 timeOfDay(main.classList.contains('night'),false,true);
 status.textContent='';
 main.setAttribute('aria-busy','false');

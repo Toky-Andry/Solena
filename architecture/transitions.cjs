@@ -8,6 +8,15 @@ try{
  const p=await browser.newPage({viewport,reducedMotion:'reduce'});
  p.setDefaultTimeout(65000);
  const errors=[];
+ const floor=Number(process.argv.find(a=>a.startsWith('--floor='))?.split('=')[1]||14);
+ await p.addInitScript(()=>{
+   window.linkedPrograms=0;
+   const gl=WebGL2RenderingContext.prototype,link=gl.linkProgram;
+   gl.linkProgram=function(program){
+     window.linkedPrograms++;
+     return link.call(this,program);
+   };
+ });
  p.on('pageerror',e=>errors.push(e.message)); p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))});
  await p.goto(process.argv.slice(2).find(arg=>!arg.startsWith('--'))||require('node:url').pathToFileURL('ClickHouse.html').href);
  const wait=()=>p.waitForSelector('main:not(.moving)');
@@ -19,7 +28,7 @@ try{
  await p.click('#garden');await wait();await p.click('nav button:nth-child(11)');await wait();
  await p.click('nav button:nth-child(13)');await p.emulateMedia({reducedMotion:'no-preference'});
  async function timed(selector,name){
-  const display=await p.locator('#tour canvas').evaluate(c=>[c.width,c.height]);
+  const [display,programs]=await p.locator('#tour canvas').evaluate(c=>[[c.width,c.height],window.linkedPrograms]);
   await p.click(selector);
   const result=await p.evaluate(async()=>{
     let n=0,minOpacity=1;
@@ -43,15 +52,25 @@ try{
       width,height,changed,p95:Math.round(intervals[Math.floor(.95*n)]),worst:Math.round(intervals.at(-1))};
   });
   const {minOpacity:opacity,n:frames,fps,room,width,height,changed,p95,worst}=result;
-  console.log(name,room,frames,'frames',fps,'fps',width,height,changed,'resized',p95,'ms p95',worst,'ms max');
+  const linked=await p.evaluate(()=>window.linkedPrograms)-programs;
+  console.log(name,room,frames,'frames',fps,'fps',width,height,changed,'resized',p95,'ms p95',worst,'ms max',linked,'new programs');
+  if(name==='door' || name==='revisit')assert.equal(linked,0,name+' linked new WebGL programs at floor '+floor);
   assert.deepEqual([width,height],display,name+' changed the initial drawing buffer');
   assert.equal(changed,0,name+' changed resolution in motion');
   assert.equal(opacity,1);
   assert.ok(frames>1 && frames<1200);
  }
- await timed('[data-stop="14"]','lift');
+ if(process.argv.includes('--entry-only')){
+   await p.emulateMedia({reducedMotion:'reduce'});
+   await p.click('[data-stop="'+floor+'"]');await wait();
+   await p.emulateMedia({reducedMotion:'no-preference'});
+ }else await timed('[data-stop="'+floor+'"]','lift');
  await timed('nav button:nth-child(14)','door');
  assert.equal(await p.locator('#room').textContent(),'Salon');
+ if(process.argv.includes('--entry-only')){
+   assert.deepEqual(errors,[]);
+   return;
+ }
  await timed('nav button:nth-child(12)','return');
  assert.equal(await p.locator('#room').textContent(),'Palier');
  await timed('nav button:nth-child(14)','revisit');

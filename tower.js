@@ -97,6 +97,12 @@ function slabMatrix(n) {
 const sunScreens=[];
 const slabParts=[];
 let partner=0;
+// Mounting the visit again can reuse the last duplex's clipping planes.
+// Warm the uncut concrete and porcelain programs before applying a plan.
+export function prepareSlabs(renderer,camera){
+  stairOpening(0,null);
+  for(const slab of slabParts)renderer.compileAsync(slab,camera,world);
+}
 export function stairOpening(other,planes){
   partner=other;
   for(const mesh of slabParts){

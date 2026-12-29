@@ -1,13 +1,15 @@
 const {chromium}=require('../.tools/node_modules/playwright');
 const assert=require('node:assert/strict');
 (async()=>{
-  const browser=await chromium.launch({channel:'chrome'});
+  const browser=await chromium.launch({channel:'chrome',
+    args:process.argv.includes('--high-performance')?['--force-high-performance-gpu']:[]
+  });
   try{
     const page=await browser.newPage({viewport:{width:1440,height:810},reducedMotion:'reduce'});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,430))});
-    await page.goto(process.argv[2]||require('node:url').pathToFileURL('ClickHouse.html').href);
+    await page.goto(process.argv.slice(2).find(a=>!a.startsWith('--'))||require('node:url').pathToFileURL('ClickHouse.html').href);
     await page.waitForSelector('main[aria-busy=false]',{timeout:65000});
     assert.match(await page.title(),/ClickHouse/);
     for(const [width,height] of [[375,812],[820,1180],[1440,810]]){

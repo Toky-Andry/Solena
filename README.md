@@ -162,7 +162,21 @@ Testez le parcours des quatorze étages et les quatre changements de niveau avec
 
 Pour comparer la terrasse, l’allée, la pergola et le bassin, lancez `node architecture/benchmark.cjs --gpu --walk --landscape --floor=6 ClickHouse.html`. L’option `--gpu` compte les appels WebGL et les triangles soumis par image, y compris les passes de réflexion. La cadence mesure les intervalles entre images du navigateur. Ces compteurs ne mesurent pas directement le temps d’exécution du GPU.
 
-Les vols, la marche, la rotation de la tour et les transitions lumineuses gardent la résolution initiale. Au palier, le rendu du salon est limité à l’ouverture de la porte et le battant reste visible jusqu’à son dépassement. Les cartes de lumière et les textures des pièces sont transférées progressivement au GPU. Le test `node architecture/transitions.cjs` contrôle la taille du rendu pendant les trajets et indique les temps de trame au 95e centile ainsi que le maximum. Son option `--desktop` répète le parcours en 1 440 × 810 pixels. Les scripts `transitions.cjs` et `benchmark.cjs` acceptent aussi `--high-performance` pour reproduire le choix graphique du lanceur Windows. Pour contrôler la vue du treizième étage et le chargement, lancer `node architecture/outlook.cjs http://127.0.0.1:3014/`. L’option `--cover` régénère l’aperçu de démarrage à partir de la scène 3D. Relancer ensuite les compilations Next.js et hors ligne.
+Les vols, la marche, la rotation de la tour et les transitions lumineuses gardent la résolution initiale. Au palier, le rendu du salon est limité à l’ouverture de la porte et le battant reste visible jusqu’à son dépassement. Les cartes de lumière et les textures des pièces sont transférées progressivement au GPU. Le test `node architecture/transitions.cjs` contrôle la taille du rendu pendant les trajets et indique les temps de trame au 95e centile ainsi que le maximum. Son option `--desktop` répète le parcours en 1 440 × 810 pixels. Les scripts `transitions.cjs`, `orbit.cjs` et `benchmark.cjs` acceptent aussi `--high-performance` pour reproduire le choix graphique du lanceur Windows. Pour contrôler la vue du treizième étage et le chargement, lancer `node architecture/outlook.cjs http://127.0.0.1:3014/`. L’option `--cover` régénère l’aperçu de démarrage à partir de la scène 3D. Relancer ensuite les compilations Next.js et hors ligne.
+
+### Vérifier la première entrée à 1 440 × 810
+
+Le duplex initial utilise une découpe pour sa trémie. Le penthouse et les appartements familiaux utilisent des dalles pleines. Le moteur prépare au démarrage les programmes WebGL des deux variantes, ainsi que les finitions communes présentes au 7e étage. Cette préparation ajoute du travail au chargement pour éviter de le faire au moment où la porte s’ouvre.
+
+Avec le serveur local sur le port 3014, chaque commande lance une nouvelle session Chrome. Le test échoue si WebGL doit lier un nouveau programme pendant le passage du palier au salon ou si le rendu change de résolution. L’option `--entry-only` saute le trajet de l’ascenseur et garde l’entrée animée.
+
+```sh
+node architecture/transitions.cjs --desktop --high-performance --floor=14 http://127.0.0.1:3014/
+node architecture/transitions.cjs --desktop --high-performance --entry-only --floor=6 http://127.0.0.1:3014/
+node architecture/benchmark.cjs --desktop --high-performance --gpu --walk --all --floor=6 http://127.0.0.1:3014/
+```
+
+Comparer le temps maximal du premier passage à celui du deuxième. À 60 images par seconde, une image dure environ 16,7 ms. Les résultats dépendent aussi du GPU indiqué par Chrome, de la fréquence de l’écran et du mode d’alimentation.
 
 Pour mesurer un tour complet, lancer `node architecture/orbit.cjs http://127.0.0.1:3014/`. Ce test vérifie la largeur du canevas à chaque image, la visibilité des commandes sur mobile et la fréquence moyenne sur une rotation. Pour vérifier les neuf étapes d’un trajet vers le penthouse, lancer `node architecture/cabin.cjs http://127.0.0.1:3014/`.
 
