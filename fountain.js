@@ -35,7 +35,7 @@ export const pool=new T.ShaderMaterial({
       vec3 n=normalize(vec3(slope.x,1.,slope.y));
       vec3 eye=normalize(cameraPosition-point);
       vec3 ray=reflect(-eye,n);
-      vec3 skyColor=dusk(texture2D(sky,horizonUV(ray)).rgb,ray);
+      vec3 skyColor=dusk(radiance(sky,horizonUV(ray)),ray);
       if(sign(point.x)==reflectedSide){
         vec2 uv=clamp(.5+p/vec2(5.22,6.44)+slope*.14,.002,.998);
         vec3 reflected=texture2D(waterMirror,uv).rgb;

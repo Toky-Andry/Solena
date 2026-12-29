@@ -4,9 +4,10 @@ import {mat,wood,brass,black,light,onyx,limestone} from '../model.js';
 
 // Blender bakes the physical mapping scale into UV0. One shared finish per
 // material lets the viewer batch all the individual architectural parts.
-const vein=await finish('calacatta',0xfff7ed,1,1,.61);
+const [vein,parquet]=await Promise.all([
+  finish('calacatta',0xfff7ed,1,1,.61),finish('walnut',0xffd2a5,1,1,.84)
+]);
 vein.normalScale.setScalar(.28);
-const parquet=await finish('walnut',0xffd2a5,1,1,.84);
 parquet.normalScale.setScalar(.38);
 const finishes={
   Chalk:mat(0xfff7ec,null,.88),

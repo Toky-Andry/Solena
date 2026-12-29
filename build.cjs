@@ -21,7 +21,8 @@ const markup={};
 new Function('require','module',ui)(require,markup);
 const page = read('offline-template.html')
   .replace('</head>',()=>'<link rel="icon" href="data:image/svg+xml;base64,'+fs.readFileSync('app/icon.svg','base64')+'"></head>')
-  .replace('<!--visit-->',()=>markup.exports)
+  .replace('<!--visit-->',()=>markup.exports.replace('/assets/arrival.jpg',()=>
+    'data:image/jpeg;base64,'+fs.readFileSync('assets/arrival.jpg','base64')))
   .replace('<link rel="stylesheet" href="style.css">', '<style>'+read('style.css')+'</style>')
 
   .replace('<script type="module" src="app.js"></script>', () =>

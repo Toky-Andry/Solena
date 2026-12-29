@@ -29,7 +29,7 @@ varying vec3 point;
         vec3 ray=reflect(eye,n);
         float grazing=pow(1.-clamp(abs(dot(eye,n)),0.,1.),5.);
         vec2 lookup=horizonUV(ray);
-        vec3 reflection=dusk(texture2D(sky,lookup).rgb,ray)*vec3(.83,.95,1.);
+        vec3 reflection=dusk(radiance(sky,lookup),ray)*vec3(.83,.95,1.);
         float glint=pow(max(dot(ray,solar),0.),380.);
         reflection*=mix(vec3(1.),vec3(.02,.064,.16),night);
         reflection+=(1.-night)*vec3(1.,.71,.38)*glint*2.2;
@@ -98,7 +98,7 @@ export function apartmentGlass(probes) {
           reflectance=mix(reflectance,1.,night*.27);
         }else{
           vec2 uv=horizonUV(ray);
-          color=dusk(texture2D(sky,vec2(uv.x,clamp(uv.y,.01,.99))).rgb,ray)*mix(vec3(1.),vec3(.02,.064,.16),night);
+          color=dusk(radiance(sky,vec2(uv.x,clamp(uv.y,.01,.99))),ray)*mix(vec3(1.),vec3(.02,.064,.16),night);
         }
         vec2 edge=min(coord,1.-coord);
         float rim=1.-smoothstep(0.,.004,min(edge.x,edge.y));

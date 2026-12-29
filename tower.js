@@ -302,6 +302,7 @@ function clipFacade(level,inside,top){
 const bark=mat(0xcdb599,await surface('bark'));
 // Curved feather palms. Each pinna tapers and droops independently of the rachis.
 const leaf=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
+const palms=new T.Group();
 function palm(x,y,z){
   const points=[],colors=[],indices=[];
   for(let i=0;i<16;i++){
@@ -336,7 +337,10 @@ function palm(x,y,z){
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   g.setIndex(indices);
   g.computeVertexNormals();
-  part(podium,g,leaf,x,y,z);
+  // Retain the indexed crowns and cull them individually. A single
+  // site-wide batch used to draw every palm even from inside the lobby.
+  const fronds=part(palms,g,leaf,x,y,z);
+  fronds.castShadow=fronds.receiveShadow=true;
 }
 plate(podium,stone,68,48,.08,.66,3);
 plate(podium,champagne,68.12,48.12,.59,.06,3);
@@ -410,6 +414,7 @@ for(const part of podium.children) {
   part.castShadow=!part.material.transparent && (part.material.isMeshStandardMaterial || part.material===leaf);
   part.receiveShadow=part.castShadow;
 }
+podium.add(palms);
 const glow = plain(0xffdf80);
 export const band = new T.Group();
 world.add(band);

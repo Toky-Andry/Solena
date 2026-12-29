@@ -23,6 +23,14 @@ function Icon({name}: {name: keyof typeof icons}) {
   </svg></i>;
 }
 
+function Seal(){
+  return (<svg className="seal" viewBox="0 0 56 56" width="52" height="52" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+          <path d="M6 36V25a22 22 0 0 1 44 0v11M11 33v-8a17 17 0 0 1 34 0v8"/>
+          <circle cx="28" cy="23" r="7" fill="currentColor" stroke="none"/>
+          <path d="M3 34q12-6 25 0t25 0M3 39q12-6 25 0t25 0M8 44q9-4 20 0t20 0M16 48q5-1 12 1.5t11 1"/>
+        </svg>);
+}
+
 export default function Visit() {
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -45,17 +53,18 @@ export default function Visit() {
 
   return (
     <main ref={root} aria-busy="true">
+    <div id="arrival" aria-hidden="true" style={{backgroundImage:"url('/assets/arrival.jpg')"}}>
+      <div className="arrivalTitle"><Seal /><strong>Soléna</strong><span>Domaine des Collines</span>
+        <div className="arrivalRail" />
+      </div>
+    </div>
     <div id="tour" aria-label="Résidence en 3D"></div>
     <div id="levels"></div>
     <button id="marker" aria-label="Visiter cet étage"></button>
     <div className="shade"></div>
     <header>
       <button id="home" aria-label="Vue extérieure">
-        <svg className="seal" viewBox="0 0 56 56" width="52" height="52" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-          <path d="M6 36V25a22 22 0 0 1 44 0v11M11 33v-8a17 17 0 0 1 34 0v8"/>
-          <circle cx="28" cy="23" r="7" fill="currentColor" stroke="none"/>
-          <path d="M3 34q12-6 25 0t25 0M3 39q12-6 25 0t25 0M8 44q9-4 20 0t20 0M16 48q5-1 12 1.5t11 1"/>
-        </svg>
+        <Seal />
         <span>Soléna<small>Résidences</small></span>
       </button>
       <div className="place"><Icon name="pin" /> Domaine des Collines</div>
@@ -111,7 +120,7 @@ export default function Visit() {
       <div id="hint">Glissez pour regarder · Cliquez au sol pour avancer</div>
     </section>
     <nav aria-label="Points de visite"></nav>
-    <div id="status" role="status">Préparation de la visite 3D…</div>
+    <div id="status" role="status">Chargement de la résidence…</div>
     <dialog id="liftDialog" aria-labelledby="liftTitle">
       <button id="closeLift" className="circle" aria-label="Fermer les ascenseurs">×</button>
       <h2 id="liftTitle">Ascenseurs</h2>

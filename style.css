@@ -5,9 +5,9 @@ button { cursor:pointer; background:none; color:inherit; font:inherit; border:0;
 button:disabled { opacity:.35; cursor:default }
 button:focus-visible { outline:3px solid #ffd689; outline-offset:3px }
 i { display:flex }
-#marker { position:absolute; left:50%; transform:translateY(-50%); color:#30291f; background:#fffdf6; padding:9px 16px; font-size:13px; font-weight:600; border-radius:32px; transition:top .35s; box-shadow:0 2px 18px #27190526 }
-#marker:before,#marker:after { content:""; position:absolute; right:100%; background:white; width:5vw; height:1px }
-#marker:after { right:calc(100% + 5vw); border-radius:50%; width:9px; height:9px; box-shadow:0 0 0 6px #fff5 }
+#marker { position:absolute; left:50%; transform:translateY(-50%); color:#30291f; background:#fffdf6; padding:9px 16px; font-size:13px; font-weight:600; border-radius:32px; transition:background .2s; box-shadow:0 2px 18px #27190526 }
+#marker:before,#marker:after { content:""; position:absolute; right:100%; background:white; width:var(--span,32px); height:1px }
+#marker:after { right:calc(100% + var(--span,32px) - 4px); border-radius:50%; width:9px; height:9px; box-shadow:0 0 0 6px #fff5 }
 .shade,#tour,#inside { position:absolute; inset:0 }
 .shade { pointer-events:none; background:linear-gradient(#06192c59,transparent 19%,transparent 68%,#06131cb8) }
 main:not(.visiting) .shade { background:linear-gradient(#06192c50,transparent 19%,transparent 75%,#06131c47) }
@@ -60,7 +60,7 @@ dialog::backdrop { background:#121b2580; backdrop-filter:blur(6px) }
 [hidden] { display:none!important }
 
 
-#levels button { position:absolute; transform:translate(-50%,-50%); border-radius:5px }
+#levels button { position:absolute; transform:none; border-radius:0 }
 #levels button:hover { background:#ffdf9444 }
 #marker { white-space:nowrap }
 #inside { pointer-events:none }
@@ -253,4 +253,53 @@ dialog small {opacity:.75}
 .travelling #zoom button,.travelling nav,.travelling #points button {
   backdrop-filter:none;
   background-color:#112b2cdb;
+}
+
+#marker {padding:8px 14px;background:#102d2eee;color:#fffdf3;border:1px solid #ffebc28c;
+  font:500 13px 'Segoe UI',sans-serif;box-shadow:0 4px 18px #091b2944}
+#marker:before,#marker:after {background:#ffe6af;pointer-events:none}
+#marker:after {box-shadow:0 0 0 4px #e9c4824a,0 0 0 5px #fff7da88}
+#marker:hover {background:#214b49}
+#levels button:hover,#levels button:focus-visible {background:#ffe0a340}
+#levels button[aria-pressed=true] {background:#f5c47424}
+@media(max-width:640px){#marker{font-size:11px;padding:6px 9px}}
+
+#arrival {
+  position:absolute;inset:0;z-index:25;pointer-events:none;
+  background:#102c2b 34% center/cover no-repeat;opacity:0;visibility:hidden;
+  transition:opacity .55s,visibility 0s .55s
+}
+#arrival::before {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,#081a2410,#08262b35 34%,#082427dd 74%,#071e21f5)
+}
+main[aria-busy=true] #arrival {visibility:visible;opacity:1;transition:none}
+main[aria-busy=true] header {visibility:hidden}
+.arrivalTitle,main[aria-busy=true] #status {
+  position:absolute;left:74%;width:min(46vw,460px);transform:translate(-50%,-50%);
+  text-align:center;color:#fff9ed
+}
+.arrivalTitle {top:47%;display:flex;align-items:center;flex-direction:column}
+.arrivalTitle .seal {width:64px;height:64px}
+.arrivalTitle strong {font:normal clamp(56px,6.1vw,104px)/1.06 Georgia,serif;letter-spacing:-.05em;margin:.12em 0 .23em}
+.arrivalTitle span {text-transform:uppercase;letter-spacing:.32em;font-weight:500;font-size:11px;color:#ffe4af}
+.arrivalRail {position:absolute;top:calc(100% + 38px);width:200px;height:2px;overflow:hidden;background:#fff3}
+.arrivalRail::after {content:"";display:block;background:#ffda98;width:50%;height:100%;animation:arrival 1.7s ease-in-out infinite alternate}
+@keyframes arrival {from{transform:translateX(-65%)}to{transform:translateX(165%)}}
+main[aria-busy=true] #status {z-index:26;top:calc(47% + clamp(155px,12vw,182px));font-size:14px;background:none;padding:0}
+@media(max-aspect-ratio:1/1){
+  #arrival::before {background:linear-gradient(#061e271f,#071f2694 40%,#071f26f7 83%)}
+  .arrivalTitle,main[aria-busy=true] #status {left:50%;width:92vw}
+  .arrivalTitle {top:60%}
+  main[aria-busy=true] #status {top:calc(60% + 158px)}
+}
+@media(max-height:470px){
+  .arrivalTitle .seal {width:40px;height:40px}
+  .arrivalTitle strong {font-size:46px}
+  .arrivalRail {top:calc(100% + 18px)}
+  main[aria-busy=true] #status {top:calc(47% + 102px);font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  #arrival {transition:none}
+  .arrivalRail::after {animation:none;width:100%}
 }

@@ -20,6 +20,8 @@ import {illuminate,showFacadeGlow} from './evening.js';
 import {changePlan,adjacentVisible} from './plans.js';
 import {selectInterior} from './interiors.js';
 import {preparePlants,updatePlants} from './plant-detail.js';
+const openingStatus=document.querySelector('main[aria-busy=true] #status');
+if(openingStatus)openingStatus.textContent='Préparation des jardins et des intérieurs…';
 await Promise.all([preparePlants(planting),prepareFurniture(flat)]);
 
 /** @param {HTMLElement} main */
@@ -107,21 +109,36 @@ function positionFloors() {
   const rear=get('#rear');
   const showRear=Math.cos(azimuth)<-.61;
   if(rear.hidden===showRear) rear.hidden=!showRear;
-  const markerWidth=get('#marker').offsetWidth;
-  const dx=Math.cos(azimuth),dz=Math.sin(azimuth);
-  const radius=9.7*Math.abs(dx)+7.1*Math.abs(dz);
+  const marker=get('#marker'),width=marker.offsetWidth;
+  const panel=get('#panel').getBoundingClientRect();
+  // Project the visible faces at each slab. Perspective makes the two
+  // sides meet at different heights on screen, especially from above.
+  const x=9.42,z=6.96;
+  const sx=pose.x<0?-x:x,sz=pose.z<0?-z:z;
+  const corners=[];
+  if(Math.abs(pose.z)>z)corners.push([-sx,sz]);
+  corners.push([sx,sz]);
+  if(Math.abs(pose.x)>x)corners.push([sx,-sz]);
+  const rows=Array.from({length:15},(_,i)=>corners.map(([a,b])=>project(a,base(i+1)-.15,b)));
+  const target=level;
   Array.from(get('#levels').children).forEach((item,i)=>{
-    const y=base(i+1);
-    const center=project(0,y+1.5,0);
-    const top=project(0,y+3.35,0);
-    const left=project(-radius*dx,y,-radius*dz);
-    const right=project(radius*dx,y,radius*dz);
-    Object.assign(item.style,{left:center.x+'px',top:center.y+'px',
-      width:(right.x-left.x)*.91+'px',height:Math.abs(top.y-center.y)*1.81+'px'});
-    if(level===i+1) {
-      get('#marker').style.top=center.y+'px';
-      const max=innerWidth-markerWidth-10;
-      get('#marker').style.left=Math.min(max,right.x+innerWidth*.025)+'px';
+    const points=rows[i].concat([...rows[i+1]].reverse());
+    const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+    const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),b=Math.max(...ys);
+    const polygon=points.map(p=>(p.x-l).toFixed(1)+'px '+(p.y-t).toFixed(1)+'px').join(',');
+    Object.assign(item.style,{left:l+'px',top:t+'px',width:(r-l)+'px',height:(b-t)+'px',
+      clipPath:'polygon('+polygon+')'});
+    if(i+1===target){
+      const edge=rows[i].reduce((a,p)=>p.x>a.x?p:a);
+      const above=rows[i+1][rows[i].indexOf(edge)];
+      const y=(above.y+edge.y)/2;
+      const limit=panel.top<y && y<panel.bottom?panel.left:innerWidth;
+      const span=Math.max(10,Math.min(54,limit-r-width-18));
+      marker.style.top=y+'px';
+      marker.style.left=(r+span)+'px';
+      marker.style.setProperty('--span',span+'px');
+      if(marker.textContent!==label(target))marker.textContent=label(target);
+      marker.dataset.level=String(target);
     }
   });
 }
@@ -198,7 +215,7 @@ let fullRatio=1, slowFrames=0, lastMotion=0, restoreTimer=0;
 function resolution(now) {
   const moving=!!(flight || drag || spinning || keys.size || solarTween?.isActive());
   if(!moving)main.classList.remove('travelling');
-  if(reduced.matches || !moving) {
+  if(reduced.matches || !moving || (!flight && (!room || (drag && !keys.size)))) {
     slowFrames=0;
     lastMotion=0;
     if(renderer.getPixelRatio()!==fullRatio) renderer.setPixelRatio(fullRatio);
@@ -289,9 +306,9 @@ function renderWorld(pose,aspect){
   const radius=Math.hypot(pose.x,pose.z),distant=radius>38;
   showFacadeGlow(distant);
   setEstateDetail(pose.y);
-  // Prime the selected apartment while the tower is still. Its detailed
-  // geometry is hidden behind a façade proxy during orbit and distant travel.
-  const proxy=distant && !!(spinning || drag || (flight && (!entry || radius>54)));
+  // Choose the facade by distance alone. Orbiting and stopping use the
+  // same full-resolution glass, frames, planting and balcony geometry.
+  const proxy=distant && radius>54;
   adjacentVisible(pose,crossing,proxy);
   const trimTower=pose.y<4.5 && !renderer.shadowMap.needsUpdate &&
     Math.hypot(Math.abs(pose.x)-26.1,pose.z+Math.sign(pose.x)*4.9)>9;
@@ -301,21 +318,21 @@ function renderWorld(pose,aspect){
   lobbyVisible(podium.visible && radius<45,indoor || portal);
   if(!portal)mirrors.update(camera,world,false,flight || drag || keys.size);
   if(gardens.visible){
-    const fast=renderer.getPixelRatio()<fullRatio || (pose.y<4.5 && !!(flight || keys.size || drag));
-    updatePlants(camera,distant,fast,renderer.shadowMap.needsUpdate);
+    const fast=renderer.getPixelRatio()<fullRatio || (pose.y<4.5 && !!(flight || keys.size));
+    updatePlants(camera,distant,fast,renderer.shadowMap.needsUpdate,terrace || indoor ? base(level) : 0);
   }
   reflection.update(camera,!flight && room>1 && room<gardenStart,
     get('#night').ariaPressed==='true'?'night':get('#sunset').ariaPressed==='true'?'sunset':'day');
   renderer.render(world,camera);
 }
-function resize() {
+function resize(paint=true) {
   fullRatio=Math.min(devicePixelRatio,1.6,1900/innerWidth);
   renderer.setPixelRatio(fullRatio);
   renderer.setSize(innerWidth,innerHeight);
   if(!room && !flight) pose=outside();
-  draw();
+  if(paint)draw();
 }
-function selectLevel(n) {
+function selectLevel(n,paint=true) {
   level=clamp(n,1,14);
   get('#ambience').textContent=selectInterior(level);
   setFloor(level);
@@ -335,7 +352,7 @@ function selectLevel(n) {
   get('#down').disabled=level===1;
   get('#up').disabled=level===14;
   Array.from(get('#levels').children).forEach((button,i)=>button.ariaPressed=i+1===level);
-  draw();
+  if(paint)draw();
 }
 function showRoom(id) {
   room=id;
@@ -671,6 +688,7 @@ get('#closeLift').onclick=()=>liftDialog.close();
 for(let i=1;i<=14;i++) {
   const button=document.createElement('button');
   button.ariaLabel=label(i);
+  button.dataset.level=String(i);
   button.onpointermove=e=>{
     if(!drag){
       const hit=pickRoom(camera,e.clientX,e.clientY);
@@ -699,7 +717,12 @@ for(const b of get('#rear').children) b.onclick=()=>enterFacade({id:+b.dataset.r
 get('#down').onclick=()=>selectLevel(level-1);
 get('#up').onclick=()=>selectLevel(level+1);
 get('#garden').onclick=()=>visit(gardenStart);
-get('#enter').onclick=get('#marker').onclick=()=>enterFacade(defaultEntry());
+get('#enter').onclick=()=>enterFacade(defaultEntry());
+get('#marker').onclick=()=>{
+  const n=Number(get('#marker').dataset.level);
+  if(n && n!==level)selectLevel(n);
+  enterFacade(defaultEntry());
+};
 get('#home').onclick=get('#back').onclick=()=>visit(0);
 const clock={time:0};
 let solarTween;
@@ -917,13 +940,36 @@ document.addEventListener('keydown',e=>{
 },{signal});
 document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()),{signal});
 window.addEventListener('resize',resize,{signal});
-selectLevel(level);
+status.textContent='Mise en lumière…';
+resize(false);
+selectLevel(level,false);
 schedulePool();
-resize();
 timeOfDay(main.classList.contains('night'),false,true);
 status.textContent='';
 main.setAttribute('aria-busy','false');
-const warmup=setTimeout(()=>reflection.prepare(),180);
+// The tower is already interactive. Upload interior maps one at a time
+// during idle periods instead of blocking the first frame on every room.
+const interiorMaps=new Set();
+flat.traverse(mesh=>{
+  if(!mesh.material)return;
+  for(const value of Object.values(mesh.material)){
+    if(value?.isTexture && !value.isRenderTargetTexture && value.image)interiorMaps.add(value);
+  }
+});
+const uploads=interiorMaps.values();
+let warmup;
+function warm(){
+  if(room || flight || drag || spinning || solarTween?.isActive()){
+    warmup=setTimeout(warm,250);
+    return;
+  }
+  const next=uploads.next();
+  if(next.done)return;
+  renderer.initTexture(next.value);
+  warmup=setTimeout(warm,50);
+}
+warmup=setTimeout(warm,350);
+const mirrorWarmup=setTimeout(()=>reflection.prepare(),220);
 return () => {
   solarTween?.kill();
   events.abort();
@@ -934,6 +980,7 @@ return () => {
   clearTimeout(timer);
   clearTimeout(hintTimer);
   clearTimeout(warmup);
+  clearTimeout(mirrorWarmup);
   effects.dispose();
   mirrors.dispose();
   reflection.dispose();

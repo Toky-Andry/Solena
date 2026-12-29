@@ -9,5 +9,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {viewportFit: 'cover'};
 
 export default function RootLayout({children}: {children: ReactNode}) {
-  return <html lang="fr"><body>{children}</body></html>;
+  return <html lang="fr"><head>
+    <link rel="preload" href="/assets/arrival.jpg" as="image" fetchPriority="high" />
+    {['architecture','canopy','shrub_02','anthurium_botany_01'].map(name=>
+      <link key={name} rel="preload" href={'/assets/'+name+'.glb'} as="fetch" crossOrigin="anonymous" />
+    )}
+  </head><body>{children}</body></html>;
 }

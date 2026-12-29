@@ -9,21 +9,30 @@ export const flat = new T.Group();
 world.add(flat);
 
 const loader = new T.TextureLoader();
+const images=new Map();
+function source(name){
+  if(!images.has(name)){
+    const path='assets/'+name+'.webp';
+    images.set(name,loader.loadAsync(window.embedded?.[path] || path));
+  }
+  return images.get(name);
+}
+// Start decoding late dependencies while the scene graph is being built.
+// A clone keeps each material's sampler and UV transform independent.
+for(const name of ['indirect','moonlight','suitesday','suitesnight','grove','woodland',
+  'walnut','walnutnormal','walnutrough','pavers','deck','flax','bark','leaf']){
+  source(name).catch(()=>{}); // surface() propagates failures to the loader UI.
+}
 export async function surface(name) {
-  const path = 'assets/'+name+'.webp';
-  const map = await loader.loadAsync(window.embedded?.[path] || path);
+  const map = (await source(name)).clone();
   map.colorSpace = T.SRGBColorSpace;
   map.wrapS = map.wrapT = T.MirroredRepeatWrapping;
   map.anisotropy = 4;
   return map;
 }
 
-export const [alps, oak, limestone, calacatta, fabric] =
-  await Promise.all(['alps','wood','stone','marble','wool'].map(surface));
-
-export const [onyx,elm,denim,painting,carpet]=await Promise.all(
-  ['onyx','elm','denim','painting','rug'].map(surface)
-);
+export const [alps, oak, limestone, calacatta, fabric, onyx, elm, denim, painting, carpet] =
+  await Promise.all(['alps','wood','stone','marble','wool','onyx','elm','denim','painting','rug'].map(surface));
 
 export function tile(map,x,y) {
   const copy = map.clone();
@@ -162,6 +171,13 @@ export const horizonGLSL=`
     tint+=vec3(1.,.38,.075)*(.62*pow(glow,17.)+1.2*pow(glow,450.))*sky;
     return mix(color,tint,sunset)+disc;
   }
+  // Unwrap UV derivatives across the meridian to avoid a vertical mip seam.
+  vec3 radiance(sampler2D panorama,vec2 uv){
+    vec2 dx=dFdx(uv),dy=dFdy(uv);
+    dx.x-=floor(dx.x+.5);
+    dy.x-=floor(dy.x+.5);
+    return textureGrad(panorama,uv,dx,dy).rgb;
+  }
   vec2 horizonUV(vec3 ray) {
     float a=asin(clamp(ray.y,-1.,1.));
     float elevation=.508+.052*smoothstep(2.,36.,cameraPosition.y)+.27*a+.081*tanh(4.4*a);
@@ -180,7 +196,7 @@ const sky = new T.Mesh(new T.SphereGeometry(420,64,32),new T.ShaderMaterial({
     varying vec3 direction;
     void main(){
       vec3 ray = normalize(direction);
-      vec3 color=dusk(texture2D(image,horizonUV(ray)).rgb,ray);
+      vec3 color=dusk(radiance(image,horizonUV(ray)),ray);
       if(night>0.){
         vec3 blue=color*vec3(.017,.046,.125);
         float haze=exp(-abs(ray.y-.04)*7.);

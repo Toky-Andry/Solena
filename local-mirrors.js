@@ -9,7 +9,7 @@ import {night,sunset} from './model.js';
 // direction. A head turn from a fixed position needs no new capture.
 export function localMirrors(renderer){
   const mirror=new T.PerspectiveCamera(),last=new T.Vector3(),dir=new T.Vector3();
-  const target=new T.WebGLRenderTarget(320,192);
+  const target=new T.WebGLRenderTarget(448,288);
   const water=pool.uniforms;
   let key='',stamp=0;
   return {
@@ -25,7 +25,7 @@ export function localMirrors(renderer){
       if(basin?(dir.x*(x-eye.x)+dir.z*(z-eye.z)<0):(upstairs?dir.z:dir.x)>-.16)return;
       const id=[basin?side:0,upstairs,Math.floor(night.value*5),Math.floor(sunset.value*5)].join('/');
       const now=performance.now();
-      if(key!==id || (last.distanceToSquared(eye)>.017 && (!fast || now-stamp>155))){
+      if(key!==id || (last.distanceToSquared(eye)>.017 && (!fast || now-stamp>120))){
         const w=basin?2.61:2.5,h=basin?3.22:1.22;
         const u=basin?eye.x-x:upstairs?-eye.x:eye.z-bankZ;
         const v=basin?eye.z-z:upstairs?.27:eye.y-.79-h;

@@ -8,14 +8,14 @@ function random(){
   seed=(Math.imul(1664525,seed)+1013904223)>>>0;
   return seed/4294967296;
 }
-const [grass,front,side,top]=await Promise.all(['grass','birch','aspen','crown'].map(surface));
+const [grass,front,side,top,grove,woodland]=await Promise.all(['grass','birch','aspen','crown','grove','woodland'].map(surface));
 const site=new T.Group(),built=new T.Group();
 site.add(built);
 export const estate=site;
 const height=(x,z)=>{
   const r=Math.hypot(x,z);
   const t=T.MathUtils.smoothstep(r,62,185);
-  return .68+t*(12+9*Math.sin(x*.056)+6*Math.sin(z*.051)+4*Math.cos((x+z)*.077));
+  return .68+t*(6+5*Math.sin(x*.056)+4*Math.sin(z*.051)+2*Math.cos((x+z)*.077)-28*T.MathUtils.smoothstep(r,174,228));
 };
 const terrain=new T.PlaneGeometry(560,560,132,132);
 terrain.rotateX(-Math.PI/2);
@@ -126,13 +126,13 @@ for(const s of [-1,1]){
   }
   for(let j=-5;j<=5;j++) tree(s*(36+random()*2.1),j*5.7,6+random()*6);
 }
-for(let i=0;i<2100;i++){
+for(let i=0;i<1820;i++){
   const a=random()*Math.PI*2,r=33+Math.pow(random(),.72)*174;
   const x=r*Math.sin(a),z=r*Math.cos(a);
   if(Math.abs(x)<41 && z>-29 && z<60) continue;
   if(z>57 && z<112 && Math.abs(x+.5*z)<10) continue;
   if(Math.abs(z-road(x))<7.5 && Math.abs(x)<130) continue;
-  const h=7+random()*11+4*Math.cos(x*.22);
+  const h=8+random()*8+3*Math.cos(x*.22);
   tree(x,z,h);
 }
 // Scatter an irregular understory beyond the paths, leaving the driveway clear.
@@ -160,31 +160,67 @@ batch(thicket);
 site.add(thicket);
 // Front-to-back coverage reduces fragment shading behind the nearest trees.
 trees.sort((a,b)=>a.x*a.x+a.z*a.z-b.x*b.x-b.z*b.z);
+// Each stand is one oblique Cycles render. Face the eye in world space so
+// neither orbiting nor looking down a steep slope exposes a horizontal card.
 const layers=[];
-const lowCount=trees.findIndex(t=>Math.hypot(t.x,t.z)>108);
 export function setEstateDetail(y){
-  const t=T.MathUtils.smoothstep(y,4,23);
-  layers[0].count=Math.round(T.MathUtils.lerp(lowCount,trees.length,t));
-  layers[1].count=Math.round(T.MathUtils.lerp(lowCount,trees.length*.65,t));
-  layers[2].count=Math.round(t*trees.length*.54);
-  layers[2].visible=layers[2].count>0;
+  const t=T.MathUtils.smoothstep(y,3,24);
+  for(const layer of layers)layer.count=Math.round(T.MathUtils.lerp(layer.userData.nearCount,layer.instanceMatrix.count,t));
 }
-for(const [i,map] of [front,side,top].entries()){
+const groups=[[],[],[],[]];
+const stands=new Set();
+for(const tree of trees){
+  const r=Math.hypot(tree.x,tree.z);
+  const cluster=r>65 || (r>49 && tree.hue>.47 && Math.abs(tree.z-road(tree.x))>15);
+  if(cluster){
+    // Thin overlapping stands before uploading. Each contains eleven trees.
+    const cell=Math.round(tree.x/11)+','+Math.round(tree.z/11);
+    if(stands.has(cell))continue;
+    stands.add(cell);
+  }
+  groups[(cluster?2:0)+(tree.angle>1.57?1:0)].push(tree);
+  // Darken the terrain under the entire root zone, including distant slopes
+  // beyond the dynamic shadow camera. Vertex colors cost no extra draw pass.
+  const shade=terrain.attributes.color,step=560/132;
+  const radius=tree.h*(cluster?1.12:.55);
+  const cx=66+tree.x/step,cz=66+tree.z/step;
+  for(let iz=Math.floor(cz-radius/step);iz<=cz+radius/step;iz++){
+    for(let ix=Math.floor(cx-radius/step);ix<=cx+radius/step;ix++){
+      const k=iz*133+ix;
+      const ao=.31+.69*T.MathUtils.smoothstep(Math.hypot(ix-cx,iz-cz)*step/radius,0,1);
+      shade.setXYZ(k,Math.max(.097,shade.getX(k)*ao),Math.max(.15,shade.getY(k)*ao),Math.max(.09,shade.getZ(k)*ao));
+    }
+  }
+}
+for(const [i,map] of [front,side,grove,woodland].entries()){
   map.anisotropy=1;
-  const material=new T.MeshBasicMaterial({map,alphaTest:.31,side:T.DoubleSide});
-  const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),material,trees.length);
+  const material=new T.MeshBasicMaterial({map,alphaTest:.36,side:T.DoubleSide});
+  const group=groups[i],cluster=i>=2;
+  // Crop empty margins before rasterization. The UVs retain the original
+  // scale and the ground contact of the Cycles renders.
+  const shape=new T.PlaneGeometry(1,1);
+  const pos=shape.attributes.position,uv=shape.attributes.uv;
+  const halfHeight=[.38,.38,.27,.48][i];
+  const halfWidth=[.27,.48,.47,.39][i];
+  for(let k=0;k<4;k++){
+    const x=pos.getX(k)*2*halfWidth,y=pos.getY(k)*2*halfHeight;
+    pos.setXY(k,x,y);
+    uv.setXY(k,x+.5,y+.5);
+  }
+  const mesh=new T.InstancedMesh(shape,material,group.length);
+  mesh.userData.nearCount=group.filter(t=>Math.hypot(t.x,t.z)<73).length;
   const obj=new T.Object3D();
-  trees.forEach(({x,z,h,y,angle,hue},j)=>{
-    obj.rotation.set(i===2?-Math.PI/2:0,angle+(i===1?Math.PI/2:0),0,'YXZ');
-    const width=h*(1.07+.57*hue);
-    obj.scale.set(width,i===2?width:h*1.36,1);
-    obj.position.set(x,y+h*(i===2?.703:.482),z);
+  group.forEach(({x,z,h,y,angle,hue},j)=>{
+    const size=h*(cluster?2.42:1.36);
+    obj.scale.set(size*(.88+.19*hue)*(angle<.8 || angle>2.35?-1:1),size,1);
+    obj.position.set(x,y+h*(cluster?.42:.49),z);
     obj.updateMatrix();
     mesh.setMatrixAt(j,obj.matrix);
-    mesh.setColorAt(j,new T.Color(.54+hue*.75,.76+hue*.54,.51+.28*(1-hue)));
+    const tint=.76+.15*Math.cos(x*.072+z*.046)+.08*Math.sin(z);
+    mesh.setColorAt(j,new T.Color(.67+hue*.41,.86+hue*.22,.71+.24*(1-hue)).multiplyScalar(tint));
   });
   mesh.renderOrder=80+i;
-  mesh.castShadow=i===0;
+  mesh.castShadow=!cluster;
   layers.push(mesh);
   site.add(mesh);
 }
@@ -194,18 +230,28 @@ for(const mesh of built.children){
   mesh.renderOrder=70;
 }
 for(const piece of [...layers,built.children.find(m=>m.material===meadow)]) {
-  const kind=piece===layers[2]?'top':piece.isInstancedMesh?'forest':'meadow';
+  const kind=piece.isInstancedMesh?'forest':'meadow';
   piece.material.customProgramCacheKey=()=>kind;
   piece.material.onBeforeCompile=shader=>{
-    if(kind!=='meadow') wind(shader,kind);
+    if(kind==='forest'){
+      wind(shader,kind);
+      shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
+        vec3 eye=cameraPosition-instanceMatrix[3].xyz;
+        vec3 right=normalize(vec3(eye.z,0.,-eye.x)+vec3(.0001,0.,0.));
+        // Avoid tipping a stand up as the visitor passes under the branches.
+        vec3 vertical=normalize(cross(normalize(vec3(eye.x,max(0.,eye.y),eye.z)),right));
+        vec3 transformed=(right*position.x*instanceMatrix[0].x+
+          vertical*position.y*instanceMatrix[1].y)/vec3(instanceMatrix[0].x,instanceMatrix[1].y,1.);
+      `);
+    }
     shader.uniforms.solenaNight=night;
     shader.uniforms.goldenHour=sunset;
     shader.fragmentShader='uniform float solenaNight,goldenHour;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-      float haze=smoothstep(72.,310.,gl_FragCoord.z/gl_FragCoord.w);
-      vec3 mist=mix(vec3(.111,.17,.215),vec3(.004,.009,.021),solenaNight);
+      float haze=smoothstep(49.,240.,gl_FragCoord.z/gl_FragCoord.w);
+      vec3 mist=mix(vec3(.103,.142,.176),vec3(.004,.009,.021),solenaNight);
       mist=mix(mist,vec3(.23,.099,.05),goldenHour);
       outgoingLight*=mix(vec3(1.),vec3(1.1,.81,.63),goldenHour);
-      outgoingLight=mix(outgoingLight,mist,haze*.69);
+      outgoingLight=mix(outgoingLight,mist,haze*.76);
       #include <opaque_fragment>`);
   };
 }
