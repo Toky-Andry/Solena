@@ -18,6 +18,12 @@ const {chromium}=require('../.tools/node_modules/playwright');
  window.scene=()=>new GLTFExporter().parseAsync(scene,{binary:true,maxTextureSize:768});
  ` : fs.readFileSync('apartment.js','utf8').split('unwrap(flat);')[0]+`
  import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+ flat.remove(...replaced);
+ fitJoinery(flat,mediaFront,{Clay:clay,Ink:ink,Sand:sand},books);
+ const flowers=new T.Mesh(tulips.getObjectByName('Tulips').geometry,
+   new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.68}));
+ flowers.position.set(-2.66,.824,2.48);
+ flat.add(flowers);
  const furnishings=new T.Group();
  for(const obj of [...flat.children]) {
    if(!obj.isMesh || obj.geometry.userData.architecture) continue;

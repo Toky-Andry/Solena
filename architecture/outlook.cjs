@@ -1,7 +1,9 @@
 const {chromium}=require('../.tools/node_modules/playwright');
 const assert=require('node:assert/strict');
 (async()=>{
- const browser=await chromium.launch({channel:'chrome'});
+ const browser=await chromium.launch({channel:'chrome',
+   args:process.argv.includes('--high-performance')?['--force-high-performance-gpu']:[]
+ });
  try{
  const p=await browser.newPage({viewport:{width:1440,height:810},reducedMotion:'reduce'});
  const errors=[];

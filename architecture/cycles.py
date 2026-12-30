@@ -11,6 +11,9 @@ scene.render.engine='CYCLES'
 night='--night' in sys.argv
 accent='--accent' in sys.argv
 contact='--contact' in sys.argv
+daylight='--daylight' in sys.argv
+if daylight and (contact or accent or night or '--floor' in sys.argv):
+    raise ValueError('Bake the shared daylight pass separately')
 if contact and (night or accent or '--floor' in sys.argv):
     raise ValueError('The contact pass uses the shared apartment geometry')
 if accent and (night or '--floor' in sys.argv):
@@ -27,6 +30,72 @@ for c in scene.collection.children:
     c.hide_render=not c.name.startswith('07 |')
 for obj in scene.objects:
     if obj.type=='LIGHT' and obj.data.type=='SUN': obj.hide_render=True
+if scene.world and scene.world.get('panorama') and not (daylight or night or accent or contact):
+    # Preserve the reference fill used to mix the original practical-light
+    # atlas. Only the dedicated daylight bake should add the HDR sky.
+    scene.world=bpy.data.worlds.new('Diffuse reference')
+    scene.world.use_nodes=True
+    fill=scene.world.node_tree.nodes.get('Background')
+    fill.inputs[0].default_value=(.69,.81,1,1)
+    fill.inputs[1].default_value=.57
+if daylight:
+    # Match the actual Alps Field sky seen through the windows. Remove
+    # the solar disc as in sky.mjs, since the WebGL sun casts live shadows.
+    from math import tau
+    for light in scene.objects:
+        if light.type=='LIGHT': light.hide_render=True
+    scene.world=bpy.data.worlds.new('Domaine | lumière du ciel')
+    scene.world.use_nodes=True
+    tree=scene.world.node_tree
+    env=tree.nodes.new('ShaderNodeTexEnvironment')
+    hdr=bpy.data.images.load(str(root/'alps_field.hdr'))
+    pixels=np.empty(hdr.size[0]*hdr.size[1]*4,dtype=np.float32)
+    hdr.pixels.foreach_get(pixels)
+    rgb=pixels.reshape(-1,4)[:,:3]
+    rgb/=np.maximum(1.,rgb[:,0:1]*.5)
+    hdr.pixels.foreach_set(pixels)
+    hdr.update()
+    del rgb,pixels
+    env.image=hdr
+    # Blender's lat-long origin is +X at U=.5. WebGL uses +Y at U=.954.
+    env.texture_mapping.rotation[2]=.296*tau
+    background=tree.nodes.get('Background')
+    tree.links.new(env.outputs['Color'],background.inputs['Color'])
+    background.inputs['Strength'].default_value=1.26
+    # Broad emitters, facing inwards, approximate the sunlit paving
+    # beyond the open terrace and the diffuse skylight at the rear bays.
+    # No directional source is baked into the interior.
+    from mathutils import Vector
+    for label,x,z,h,w,d,power,tint,pitch in [
+        ('Dalle au soleil',-2.6,5.94,.42,5.55,.73,375,(1,.86,.69),.53),
+        ('Ciel du séjour',-2.55,5.26,1.94,5.52,1.55,345,(.73,.87,1.),-.19),
+        ('Ciel de la cuisine',4.16,5.34,1.68,3.66,2.25,290,(.72,.86,1.),-.18),
+        ('Suite ouest',-4.09,-5.23,1.66,2.85,2.54,147,(.69,.82,1.),-.16),
+        ('Suite est',4.35,-5.23,1.66,2.85,2.54,150,(.69,.82,1.),-.16),
+        ('Bain',0,-5.23,1.66,2.31,2.51,99,(.73,.85,1.),-.16)
+    ]:
+        data=bpy.data.lights.new(label,'AREA')
+        data.energy=power
+        data.color=tint
+        data.shape='RECTANGLE'
+        data.size=w
+        data.size_y=d
+        panel=bpy.data.objects.new(label,data)
+        panel.location=(x,-z,35+h)
+        panel.rotation_euler=Vector((0,1 if z>0 else -1,pitch)).to_track_quat('-Z','Y').to_euler()
+        scene.collection.objects.link(panel)
+    scene.cycles.samples=32
+    scene.cycles.adaptive_min_samples=16
+    scene.cycles.diffuse_bounces=5
+    scene.cycles.sample_clamp_indirect=2.5
+    if '--gpu' in sys.argv:
+        prefs=bpy.context.preferences.addons['cycles'].preferences
+        prefs.compute_device_type='OPTIX'
+        prefs.refresh_devices()
+        for device in prefs.devices:
+            device.use=device.type=='OPTIX'
+        if any(device.use for device in prefs.devices):
+            scene.cycles.device='GPU'
 if accent:
     # A separate additive layer lets the browser keep the original day and
     # night intensities. Local Y in Blender corresponds to negative web Z.
@@ -155,7 +224,9 @@ target.pixels.foreach_get(pixels)
 rgb=pixels.reshape(2048,2048,4)[:,:,:3]
 print('Cycles linear',np.percentile(rgb,[5,25,50,75,95,99]),flush=True)
 output='accent.npy' if accent else (f'cycles{floor}-night.npy' if night else f'cycles{floor}.npy')
-if contact:
+if daylight:
+    np.save(root/'daylight.npy',rgb)
+elif contact:
     np.save(root/'near-occlusion.npy',rgb[:,:,0])
 else:
     np.save(root/output,rgb)

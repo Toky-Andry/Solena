@@ -7,7 +7,10 @@ const {chromium}=require('../.tools/node_modules/playwright');
   images['assets/'+name]='data:image/webp;base64,'+fs.readFileSync('assets/'+name,'base64');
  }
  const plans=process.argv.includes('--plans');
- const source=plans?`import {layout,stepSets} from "./plans.js"; window.scene={layout,stepSets};`:fs.readFileSync('apartment.js','utf8').replace('await lightApartment(flat,surface);','window.scene=flat;');
+ const source=plans?`import {layout,stepSets} from "./plans.js"; window.scene={layout,stepSets};`:fs.readFileSync('apartment.js','utf8')
+   // The flutes, bindings and lathed pieces inherit the lightmap of their solid proxies.
+   .replace(/fitJoinery\(flat,.*?\);/,'')
+   .replace('await lightApartment(flat,surface);','window.scene=flat;');
  const js=esbuild.buildSync({stdin:{contents:source,resolveDir:process.cwd()},format:'esm',bundle:true,write:false}).outputFiles[0].text;
  const browser=await chromium.launch({channel:'chrome'});
  try {

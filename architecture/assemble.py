@@ -119,16 +119,46 @@ def place(name,data,p,look):
     obj.location=p
     obj.rotation_euler=(Vector(look)-Vector(p)).to_track_quat('-Z','Y').to_euler()
     return obj
-world=scene.world=bpy.data.worlds.new('Ciel marin')
+# Decode the same six-stop log radiance as the WebGL panorama. The
+# original alps.webp is already packed into the project, with no sun disc.
+def daylight_radiance(tree,source):
+    nodes=tree.nodes
+    split=nodes.new('ShaderNodeSeparateXYZ')
+    tree.links.new(source,split.inputs[0])
+    out=nodes.new('ShaderNodeCombineXYZ')
+    for channel in range(3):
+        power=nodes.new('ShaderNodeMath')
+        power.operation='POWER'
+        power.inputs[0].default_value=64
+        tree.links.new(split.outputs[channel],power.inputs[1])
+        linear=nodes.new('ShaderNodeMath')
+        linear.operation='MULTIPLY_ADD'
+        linear.inputs[1].default_value=.079
+        linear.inputs[2].default_value=-.079
+        tree.links.new(power.outputs[0],linear.inputs[0])
+        tree.links.new(linear.outputs[0],out.inputs[channel])
+        power.location=(-470,-155*channel)
+        linear.location=(-300,-155*channel)
+    split.location=(-660,0)
+    out.location=(-125,0)
+    return out.outputs[0]
+
+world=scene.world=bpy.data.worlds.new('Domaine des Collines | HDR')
 world.use_nodes=True
 bg=world.node_tree.nodes.get('Background')
-bg.inputs[0].default_value=(.69,.81,1,1)
-bg.inputs[1].default_value=.57
+environment=world.node_tree.nodes.new('ShaderNodeTexEnvironment')
+environment.image=bpy.data.images.load(str(ASSETS/'alps.webp'),check_existing=True)
+environment.image.colorspace_settings.name='Non-Color'
+environment.texture_mapping.rotation[2]=.296*2*pi
+environment.location=(-965,100)
+world.node_tree.links.new(daylight_radiance(world.node_tree,environment.outputs[0]),bg.inputs[0])
+bg.inputs[1].default_value=1.
+world['panorama']='alps'
 sun=bpy.data.lights.new('Soleil','SUN')
 sun.energy=3.2
 sun.angle=.034
 sun.color=(1,.78,.56)
-place('Soleil',sun,(10,-20,7),(0,0,0))
+place('Soleil',sun,(-10.52,-8.04,14.98),(0,0,0))
 for i,(x,z,h,power,radius) in enumerate([(-2.9,2.4,2.24,95,1.65),(4.27,2.51,2.05,83,1.36),
    (0,-2.7,2.75,74,1.42),(-4.65,-2.6,2.72,83,1.8),(4.65,-2.6,2.72,83,1.8),
    (-6.61,-4.23,1.05,8,.29),(-6.61,-1.09,1.05,8,.29),(6.61,-4.23,1.05,8,.29),(6.61,-1.09,1.05,8,.29)]):
@@ -160,9 +190,11 @@ sky=bpy.data.materials.new('Horizon')
 sky.use_nodes=True
 nodes=sky.node_tree.nodes
 emit=nodes.new('ShaderNodeEmission')
-texture(sky,'alps',emit.inputs[0])
-for node in nodes:
-    if node.type=='TEX_IMAGE': node.extension='REPEAT'
+texture(sky,'alps',emit.inputs[0],True)
+image=next(node for node in nodes if node.type=='TEX_IMAGE')
+image.extension='REPEAT'
+image.location=(-965,100)
+sky.node_tree.links.new(daylight_radiance(sky.node_tree,image.outputs[0]),emit.inputs[0])
 from math import atan2,tanh
 sky.node_tree.links.new(emit.outputs[0],nodes.get('Material Output').inputs[0])
 verts=[]
@@ -180,7 +212,7 @@ uv=mesh.uv_layers.new()
 for loop in mesh.loops:
     k=loop.vertex_index
     elev=atan2(verts[k][2]-35,330)
-    uv.data[loop.index].uv=(.471+(k//41)/160-.5,.56+.27*elev+.081*tanh(4.4*elev))
+    uv.data[loop.index].uv=(.954+(k//41)/160-.5,.56+.27*elev+.081*tanh(4.4*elev))
 mesh.materials.append(sky)
 horizon=bpy.data.objects.new('Horizon',mesh)
 base.objects.link(horizon)

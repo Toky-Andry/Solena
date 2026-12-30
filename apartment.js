@@ -1,3 +1,4 @@
+import {fitJoinery} from './architecture/joinery.js';
 import {architecture} from './architecture/materials.js';
 import colliders from './architecture/colliders.json';
 import {counterChair,nightstand,tableLamp as lamp} from './furniture';
@@ -90,9 +91,11 @@ cove(4.7,-2.6,4.85,4);
 for(const x of [-7.1,-2.65,2.25,5.34]) curtain(x,-4.78);
 for(const x of [-7.22,-6.7,6.23,6.77]) curtain(x,4.85);
 function vase(x,y,z,s,m=stone) {
-  ball(m,x,y+.155*s,z,.135*s,.16*s,.135*s);
-  drum(m,x,y+.3*s,z,.082*s,.12*s,.07*s);
-  drum(black,x,y+.362*s,z,.058*s,.006);
+  return [
+    ball(m,x,y+.155*s,z,.135*s,.16*s,.135*s),
+    drum(m,x,y+.3*s,z,.082*s,.12*s,.07*s),
+    drum(black,x,y+.362*s,z,.058*s,.006)
+  ];
 }
 function art(x,y,z,w,h,angle=0) {
   const image=angle<0?carpet:painting;
@@ -116,8 +119,8 @@ b(marble,-2.9,.48,.062,3.94,.29,.47,.035);
 b(light,-2.9,.326,.12,3.79,.016,.26);
 solid(-2.9,.07,3.95,.48);
 
-vase(-1.34,.63,.07,1.28,black);
-vase(-1.67,.63,.06,.72);
+const ink=vase(-1.34,.63,.07,1.28,black);
+const sand=vase(-1.67,.63,.06,.72);
 b(rug,-2.97,.028,2.38,4.65,.028,3.19,.013);
 const upholstery=await model('upholstery');
 const seatFabric=velvet.clone(), armFabric=slate.clone();
@@ -145,7 +148,7 @@ for(const z of [1.28,3.72]) {
 }
 for(let j=0;j<10;j++) b(wood,-1.36+j*.061,1.49,-.145,.034,2.98,.075);
 b(light,-2.9,.66,-.08,3.32,.015,.026);
-b(wood,-2.9,.48,.293,3.84,.215,.038,.014);
+const mediaFront=b(wood,-2.9,.48,.293,3.84,.215,.038,.014);
 for(let j=0;j<3;j++) b(black,-3.84+j*.96,.48,.316,.009,.202,.008);
 for(let i=0;i<3;i++) b(i===1?brass:linen,-4.27,.65+i*.045,.025,.43,.04,.22).rotation.y=.1*i;
 drum(black,-6.51,.046,1.08,.235,.074);
@@ -165,10 +168,11 @@ solid(-6.86,3.99,.48,.48);
 furnish(flat,coffeeTable,-2.86,.044,2.4,0,[1.16,1.2,1.16]);
 // Close the 2.5 cm navigation gap between the armchair and coffee table.
 solid(-2.86,2.4,1.49,1.41);
-vase(-2.66,.49,2.48,.96,0x7e472b);
+const clay=vase(-2.66,.49,2.48,.96,0x7e472b);
 b(black,-3.11,.52,2.22,.4,.06,.27).rotation.y=.26;
 b(linen,-3.11,.563,2.22,.37,.04,.28).rotation.y=.12;
 // Keep the original proxies for lightmap chart packing only.
+const books=flat.children.slice(-2);
 const bouquetStart=flat.children.length;
 for(let i=0;i<9;i++) {
   const x=-2.66+Math.cos(i*2.4)*.14;
@@ -450,6 +454,7 @@ markZone('balcony');
 for(const x of [-1.86,1.86]) b(light,x,2.76,-2.63,.019,.019,4.41);
 unwrap(flat);
 flat.remove(...replaced);
+fitJoinery(flat,mediaFront,{Clay:clay,Ink:ink,Sand:sand},books);
 // Split only after the lightmap UVs have been assigned.
 const parts=new Map();
 for(const m of [...flat.children]){
@@ -487,7 +492,7 @@ petals.onBeforeCompile=shader=>{
     'outgoingLight+=diffuseColor.rgb*vec3(.34,.25,.17);\n#include <opaque_fragment>');
 };
 const flowers=new T.Mesh(tulips.getObjectByName('Tulips').geometry,petals);
-flowers.position.set(-2.66,.831,2.48);
+flowers.position.set(-2.66,.824,2.48);
 flowers.castShadow=flowers.receiveShadow=true;
 flat.add(flowers);
 // The landing supplies the animated leaf while the shared doorway is open.
@@ -542,6 +547,12 @@ batch(accents,true);
 flat.add(accents);
 // Soft grounding beneath the movable pieces on top of the rug and stone.
 const contacts=new T.Group();
+// The table surface is at .044 + 1.2 * .36743 m. Keep the shadows
+// just above the top, inside the same transparent batch as the rug.
+shadow(contacts,-2.66,2.48,.377,.36,.486);
+shadow(contacts,-3.11,2.22,.64,.47,.486,.26);
+shadow(contacts,-1.34,.07,.37,.346,.627);
+shadow(contacts,-1.67,.06,.234,.224,.627);
 shadow(contacts,0,-4.04,2.72,1.49,.016);
 shadow(contacts,-2.86,2.4,2.29,2.08,.047);
 shadow(contacts,-4.46,2.45,1.88,4.22,.047);

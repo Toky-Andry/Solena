@@ -74,17 +74,31 @@ varying vec3 point;
         reflection*=mix(vec3(1.),vec3(.02,.064,.16),night);
         reflection+=(1.-night)*vec3(1.,.71,.38)*glint*2.2;
         ${rail ? `
-          gl_FragColor=vec4(reflection,.102+.64*grazing);
+          // Two glass-air interfaces and the slightly green polished edge.
+          float edge=1.-smoothstep(.0,.029,min(coord.y,1.-coord.y));
+          float f=.052+.83*grazing;
+          vec3 pane=mix(reflection,vec3(.11,.27,.23)*(.84-.7*night),edge*.29);
+          gl_FragColor=vec4(pane,2.*f/(1.+f)+edge*.038);
         `:`
-          vec3 interior=texture2D(room,coord).rgb*mix(vec3(1.),vec3(1.58,.87,.5),sunset);
+          // A shallow recess behind each pane moves against the reflection
+          // on the front surface. Both faces use their own local right vector.
+          vec2 sight=vec2(dot(eye.xz,vec2(n.z,-n.x)),eye.y);
+          vec2 insideUV=.5+(coord-.5)*.79+.102*sight;
+          vec3 interior=texture2D(room,insideUV).rgb*mix(vec3(1.),vec3(1.58,.87,.5),sunset);
+          // Thin mullion shadow on the liner, filtered over the pixel footprint.
+          float bead=abs(coord.x-.5+.038*sight.x);
+          float footprint=max(.005,fwidth(coord.x));
+          interior*=1.-.23*(1.-smoothstep(.004,.009+footprint,bead))*
+            (1.-smoothstep(.012,.08,footprint));
           float shade=smoothstep(0.,.54,1.-coord.y);
           // The recess under each lintel shades the upper part of the pane.
           float lintel=1.-smoothstep(.0,.13,1.-coord.y);
           interior*=1.-.35*lintel;
           float edge=min(coord.x,1.-coord.x);
-          float reveal=.71+.29*smoothstep(0.,.088,edge);
+          float reveal=.62+.38*smoothstep(0.,.106,edge);
           reflection*=mix(vec3(.46,.41,.36),vec3(.91,.98,1.),shade);
-          vec3 color=reveal*mix(interior*(.43+.77*shade),reflection,.36+.52*grazing);
+          float softSky=smoothstep(-.24,.03,ray.y);
+          vec3 color=reveal*mix(interior*(.39+.71*shade),reflection,.27+.109*softSky+.53*grazing);
           if(night>0.){
             float id=floor(point.y/3.35)*17.+floor((point.x+point.z+12.)/3.);
             float lamp=fract(sin(id*3.172)*583.23);

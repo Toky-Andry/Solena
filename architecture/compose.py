@@ -25,6 +25,17 @@ if '--accent' in sys.argv:
     # Preserve the hue of the bounce while rolling off near-emitter peaks.
     accent*=((.26 if night else .51)/(1+.64*accent.max(axis=2,keepdims=True)))
     light+=accent
+if '--daylight' in sys.argv:
+    if night:
+        raise ValueError('Daylight cannot be applied to the night bake')
+    daylight=np.load(root/'daylight.npy')
+    if daylight.shape!=light.shape or not np.isfinite(daylight).all():
+        raise ValueError('Invalid daylight irradiance')
+    # Trade warm practical light for window light. Limit highlights by
+    # luminance, keeping the hue of the bounce and the existing UV seams.
+    peak=daylight.max(axis=2,keepdims=True)
+    light*=.82
+    light+=daylight*(.63/(1.+.27*peak))
 if '--contact' in sys.argv:
     near=np.load(root/'near-occlusion.npy')
     if near.shape!=contact.shape or not np.isfinite(near).all():

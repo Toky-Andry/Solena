@@ -10,7 +10,7 @@ export const podium = new T.Group();
 const structure = new T.Group();
 world.add(podium,structure);
 const ivory = mat(0xfff7ea,await surface('stone'),.56);
-const trim = mat(0xad8052,null,.37,.35);
+const trim = mat(0xb58757,null,.31,.45);
 const frame = mat(0x394347,null,.34,.42);
 const poolMap=canvasMap(128,(ctx,size)=>{
   const radius=size/2;
@@ -67,7 +67,7 @@ function panel(n,i,dir) {
 const balcony=await model('balcony');
 // Linear timber boards under the overhang, with filtered seams at a distance.
 const [soffit,porcelain]=await Promise.all([
-  finish('walnut',0xfad6a5,1,1,.76),finish('calacatta',0xf5ecdf,1,1,.67)
+  finish('walnut',0xfad6a5,1,1,.76),finish('calacatta',0xfffefa,1,1,.57)
 ]);
 soffit.normalScale.setScalar(.43);
 porcelain.normalScale.setScalar(.24);
@@ -131,18 +131,41 @@ balcony.traverse(piece=>{
   const original=stack.material;
   stack.material=original.clone();
   stack.material.onBeforeCompile=original.onBeforeCompile;
+  if(piece.material.name==='Bronze'){
+    // Bright rolled edge above the deep bronze recess, even at low sun.
+    stack.material.onBeforeCompile=shader=>{
+      shader.vertexShader='varying float groove;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\ngroove=position.y;');
+      shader.fragmentShader='varying float groove;\n'+shader.fragmentShader.replace(
+        '#include <color_fragment>',`
+          #include <color_fragment>
+          float cavity=1.-smoothstep(.011,.021,abs(groove+.179));
+          diffuseColor.rgb*=1.-.53*cavity;`);
+    };
+  }
   if(piece.material.name==='Porcelain'){
     // Spill from the concealed strip onto the rounded porcelain fascia.
     stack.material.onBeforeCompile=shader=>{
       shader.uniforms.evening=night;
+      shader.uniforms.lowSun=sunset;
       shader.vertexShader='varying float fasciaY;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>','#include <begin_vertex>\nfasciaY=position.y;');
-      shader.fragmentShader='uniform float evening; varying float fasciaY;\n'+shader.fragmentShader.replace(
+      shader.fragmentShader='uniform float evening,lowSun; varying float fasciaY;\n'+shader.fragmentShader.replace(
+        '#include <color_fragment>',`
+          #include <color_fragment>
+          // Neutral porcelain, retaining the luminance pattern of the slab.
+          float mineral=dot(diffuseColor.rgb,vec3(.25,.62,.13));
+          vec3 ivory=vec3(1.,.985,.956)*(.22+.77*sqrt(max(mineral,0.)));
+          diffuseColor.rgb=mix(diffuseColor.rgb,ivory,.94);`).replace(
         '#include <opaque_fragment>',`
           float edge=smoothstep(.04,.268,-fasciaY);
-          float reveal=1.-smoothstep(.002,.012,abs(fasciaY+.186));
-          outgoingLight*=1.-.27*reveal;
-          outgoingLight+=vec3(.72,.32,.079)*evening*edge*edge;
+          // Sky reflected by the convex upper lip, fading under the drip edge.
+          float rim=1.-smoothstep(.12,.29,-fasciaY);
+          outgoingLight+=diffuseColor.rgb*mix(vec3(.13,.18,.25),vec3(.18,.083,.034),lowSun)
+            *rim*(1.-evening);
+          // The stone below the drip groove receives less skylight.
+          outgoingLight*=1.-.19*smoothstep(.191,.27,-fasciaY);
+          outgoingLight+=vec3(.67,.31,.084)*evening*edge*edge;
           #include <opaque_fragment>`);
     };
   }

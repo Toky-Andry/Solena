@@ -58,6 +58,8 @@ Le démarrage en développement et la compilation copient les modèles et textur
 
 Le bouquet du salon utilise un maillage à couleurs par sommet pour les neuf tulipes et leurs feuilles. La commande `blender -b --factory-startup --python-exit-code 1 -P architecture/tulips.py` génère `assets/tulips.glb`. Les volumes simplifiés occupent leurs emplacements d’origine dans l’atlas de lumière et sont remplacés après le dépliage UV.
 
+Le profil du balcon comprend une gorge en bronze et un éclairage en retrait sous la pierre. Pour modifier uniquement cette section, utilisez `blender -b --factory-startup --python-exit-code 1 -P balcony.py -- --balcony-only`. Pour les appuis, montants et brise-soleil, utilisez `blender -b --factory-startup --python-exit-code 1 -P architecture/residence.py -- --facade-only`. Ces modèles sont répétés sur les quatorze niveaux dans le navigateur.
+
 Pour régénérer le profil des balcons et les coussins du canapé, lancez `blender -b --factory-startup --python balcony.py` depuis la racine avec Blender 4.5. Une modification de la géométrie intérieure peut nécessiter de recalculer les textures d’éclairage avant de reconstruire le fichier autonome.
 
 ## Chambres par étage
@@ -134,6 +136,14 @@ Les arbres proches et la forêt utilisent un vent commun dans `wind.js`. Les bra
 
 ## Architecture Blender et éclairage
 
+### Lumière naturelle et mobilier
+
+Le fichier `assets/joinery.glb` contient les façades du meuble bas, les poignées, les céramiques tournées et les albums. Les formes simples conservent les emplacements de la carte de lumière. Après dépliage, `architecture/joinery.js` projette les détails sur les faces correspondantes. Pour mettre à jour le mobilier dans Blender, régénérez le GLB, puis le mobilier et enfin la scène avec la commande `assemble` ci-dessous.
+
+La passe `--daylight` utilise `.tools/alps_field.hdr`, le panorama HDR de la visite. Le traitement réduit la contribution du disque solaire car le soleil du navigateur projette déjà les ombres directes. Six sources étendues reproduisent le ciel diffus aux baies et le rebond de la dalle ensoleillée. Cycles calcule 32 échantillons au maximum et jusqu’à cinq rebonds diffus. La composition dans `assets/indirect.webp` conserve la taille de 2 048 × 2 048 pixels et le nombre de textures chargées à chaque image. La carte de nuit reste indépendante.
+
+Avec un GPU NVIDIA compatible, ajoutez `--gpu` après `--daylight` dans la commande Blender pour utiliser OptiX. Pour contrôler le résultat, comparez le salon en mode Jour au même étage, à la même position et à la même résolution. Vérifiez également le crépuscule et la nuit.
+
 Le [fichier Blender](architecture/ClickHouse.blend) inclut la tour, le hall, les jardins, le mobilier et six caméras. Ouvrez la scène **Résidence** pour le rendu Cycles. La scène **Étage type • édition** donne accès aux objets de l’appartement à l’échelle métrique. La tour utilise des collections liées. Seul le dixième étage affiche son mobilier dans la vue de travail pour alléger la scène.
 
 Le site charge les éléments Blender dans `assets/architecture.glb`, `assets/facade.glb` et `assets/portico.glb`. Il conserve le changement d’étage, les baies animées, les meubles et les jardins interactifs dans Three.js. Pour le web, Cycles calcule une carte de lumière diffuse sur les triangles de la visite. Embree complète cette carte avec deux rebonds diffus, les sources d’appoint et les ombres de contact. Le navigateur réutilise la texture composée et cinq captures de réflexion par ambiance. Le soleil reste dynamique. La taille du rendu est déterminée au redimensionnement de la fenêtre, avec un plafond de 1,6 pixel physique par pixel CSS et de 1 900 pixels de large. Il n’est pas nécessaire d’installer Blender pour visiter le site.
@@ -152,6 +162,8 @@ python -m pip install --target .tools/bake numpy scipy embreex
 Lancez ensuite ces étapes dans l’ordre. La première exporte les murs et leurs limites de déplacement à partir des mêmes dimensions.
 
 ```sh
+blender -b --factory-startup --python-exit-code 1 -P balcony.py -- --balcony-only
+blender -b --factory-startup --python-exit-code 1 -P architecture/joinery.py
 blender -b --factory-startup --python-exit-code 1 --python architecture/residence.py
 node architecture/export.cjs
 python architecture/bake.py
@@ -161,7 +173,8 @@ blender -b --factory-startup --python-exit-code 1 --python architecture/residenc
 blender -b architecture/ClickHouse.blend --python-exit-code 1 --python architecture/cycles.py
 blender -b architecture/ClickHouse.blend --python-exit-code 1 --python architecture/cycles.py -- --accent
 blender -b architecture/ClickHouse.blend --python-exit-code 1 --python architecture/cycles.py -- --contact
-python architecture/compose.py --accent --contact
+blender -b architecture/ClickHouse.blend --python-exit-code 1 -P architecture/cycles.py -- --daylight
+python architecture/compose.py --accent --contact --daylight
 node architecture/lightmap.cjs
 blender -b architecture/ClickHouse.blend --python-exit-code 1 --python architecture/cycles.py -- --night
 python architecture/compose.py --night --accent --contact
@@ -185,7 +198,7 @@ Testez le parcours des quatorze étages et les quatre changements de niveau avec
 
 Pour comparer la terrasse, l’allée, la pergola et le bassin, lancez `node architecture/benchmark.cjs --gpu --walk --landscape --floor=6 ClickHouse.html`. L’option `--gpu` compte les appels WebGL et les triangles soumis par image, y compris les passes de réflexion. La cadence mesure les intervalles entre images du navigateur. Ces compteurs ne mesurent pas directement le temps d’exécution du GPU.
 
-Les vols, la marche, la rotation de la tour et les transitions lumineuses gardent la résolution initiale. Au palier, le rendu du salon est limité à l’ouverture de la porte et le battant reste visible jusqu’à son dépassement. Les cartes de lumière et les textures des pièces sont transférées progressivement au GPU. Le test `node architecture/transitions.cjs` contrôle la taille du rendu pendant les trajets et indique les temps de trame au 95e centile ainsi que le maximum. Son option `--desktop` répète le parcours en 1 440 × 810 pixels. Les scripts `transitions.cjs`, `orbit.cjs` et `benchmark.cjs` acceptent aussi `--high-performance` pour reproduire le choix graphique du lanceur Windows. Pour contrôler la vue du treizième étage et le chargement, lancer `node architecture/outlook.cjs http://127.0.0.1:3014/`. L’option `--cover` régénère l’aperçu de démarrage à partir de la scène 3D. Relancer ensuite les compilations Next.js et hors ligne.
+Les vols, la marche, la rotation de la tour et les transitions lumineuses gardent la résolution initiale. Au palier, le rendu du salon est limité à l’ouverture de la porte et le battant reste visible jusqu’à son dépassement. Les cartes de lumière et les textures des pièces sont transférées progressivement au GPU. Le test `node architecture/transitions.cjs` contrôle la taille du rendu pendant les trajets et indique les temps de trame au 95e centile ainsi que le maximum. Son option `--desktop` répète le parcours en 1 440 × 810 pixels. Les scripts `transitions.cjs`, `orbit.cjs`, `outlook.cjs` et `benchmark.cjs` acceptent aussi `--high-performance` pour reproduire le choix graphique du lanceur Windows. Pour contrôler la vue du treizième étage et le chargement, lancer `node architecture/outlook.cjs http://127.0.0.1:3014/`. L’option `--cover` régénère l’aperçu de démarrage à partir de la scène 3D. Relancer ensuite les compilations Next.js et hors ligne.
 
 ### Vérifier la première entrée à 1 440 × 810
 

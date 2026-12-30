@@ -1,7 +1,7 @@
 """Build the ClickHouse balcony section and upholstered seating with Blender in background mode."""
 from pathlib import Path
 from math import pi, cos, sin
-import bpy
+import bpy, sys
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 out = Path(__file__).parent / 'assets'
@@ -15,12 +15,18 @@ for name, color in [('Porcelain', (.98, .94, .87)), ('Bronze', (.34, .19, .085))
 # Offset, elevation and finish of each section of the rolled edge.
 profile = [
     (-.09, 0, 'Porcelain'), (.16, 0, 'Porcelain'),
-    (.21, -.015, 'Porcelain'), (.244, -.055, 'Porcelain'),
-    (.25, -.1, 'Porcelain'), (.23, -.234, 'Porcelain'),
-    (.201, -.27, 'Porcelain'), (.135, -.285, 'Bronze'),
-    (.025, -.285, 'Bronze'), (.025, -.305, 'Cove'),
-    (.025, -.348, 'Bronze'), (.05, -.354, 'Soffit'),
-    (.03, -.378, 'Soffit'), (-.09, -.378, 'Soffit')
+    # Radius on the nosing, recessed bronze flashing and a second
+    # shadow break under the stone, ahead of the concealed LED channel.
+    (.213, -.009, 'Porcelain'), (.24, -.031, 'Porcelain'),
+    (.25, -.063, 'Porcelain'), (.25, -.156, 'Porcelain'),
+    (.242, -.166, 'Bronze'), (.224, -.166, 'Bronze'),
+    (.224, -.192, 'Bronze'), (.242, -.192, 'Porcelain'),
+    (.248, -.199, 'Porcelain'), (.242, -.234, 'Porcelain'),
+    (.215, -.266, 'Porcelain'), (.155, -.276, 'Bronze'),
+    (.127, -.276, 'Bronze'), (.127, -.289, 'Bronze'),
+    (.037, -.289, 'Bronze'), (.025, -.305, 'Cove'),
+    (.025, -.333, 'Bronze'), (.057, -.348, 'Soffit'),
+    (.035, -.365, 'Soffit'), (-.09, -.365, 'Soffit')
 ]
 vertices = []
 faces = []
@@ -56,6 +62,9 @@ obj = bpy.data.objects.new('ClickHouse Balcony', mesh)
 bpy.context.collection.objects.link(obj)
 bpy.ops.export_scene.gltf(filepath=str(out/'balcony.glb'), export_format='GLB')
 
+
+if '--balcony-only' in sys.argv:
+    sys.exit(0)
 
 # Sewn, gently compressed upholstery. Each panel gets a distinct UV island
 # inside its own mesh, suitable for the lightmap bake used by the apartment.

@@ -134,8 +134,8 @@ const contact = new T.MeshBasicMaterial({transparent:true,depthWrite:false,
     ctx.fillRect(0,0,s,s);
   })
 });
-export function shadow(group,x,z,w,d,y=.012) {
-  part(group,new T.PlaneGeometry(w,d),contact,x,y,z).rotation.x = -Math.PI/2;
+export function shadow(group,x,z,w,d,y=.012,angle=0) {
+  part(group,new T.PlaneGeometry(w,d),contact,x,y,z).rotation.set(-Math.PI/2,0,angle);
 }
 export function plant(group,x,y,z,s=1) {
   tube(group,0xc5ae93,x,y+.21*s,z,.17*s,.42*s,.23*s);

@@ -154,12 +154,12 @@ for room,x,z,w,d in [('Séjour',-2.94,2.35,7.9,4.5),('Cuisine',4.54,2.35,5,4.5),
             part('Gorge '+room,m,x+sign*(w/2+off),y,z,t,h,d+.12,.002)
 
 def export(group,name):
-    if 'assemble' in sys.argv: return
+    if 'assemble' in sys.argv or ('--facade-only' in sys.argv and name!='facade'): return
     bpy.ops.object.select_all(action='DESELECT')
     for o in group.objects: o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(ASSETS/(name+'.glb')),export_format='GLB',use_selection=True,export_yup=True)
 export(shell,'architecture')
-if 'assemble' not in sys.argv: (BASE/'architecture'/'colliders.json').write_text(json.dumps(colliders,indent=1)+'\n')
+if 'assemble' not in sys.argv and '--facade-only' not in sys.argv: (BASE/'architecture'/'colliders.json').write_text(json.dumps(colliders,indent=1)+'\n')
 
 target=facade
 for sign in (-1,1):
@@ -167,9 +167,19 @@ for sign in (-1,1):
         x=sign*(7.82+.16*sin(i*.38))
         part('Brise soleil','Oak',x,1.49,sign*(2.08+i*.182),.31,2.98,.057,.007).rotation_euler.z=.28
         part('Liseré','Bronze',x+sign*.15,1.49,sign*(2.08+i*.182)-sign*.042,.021,2.98,.035,.004)
+    # The screen is held off the window wall by two continuous bronze rails.
+    for h in (.115,2.856):
+        part('Ancrage de claustra','Bronze',sign*7.765,h,sign*3.26,.21,.064,2.68,.004)
+    # Recessed spandrels, reveal and glazing beads on either face.
+    part('Bandeau en retrait','Oak',0,2.874,sign*5.115,15.08,.213,.119,.009)
+    part('Parclose haute','Bronze',0,2.768,sign*5.169,15.09,.024,.064,.004)
+    part('Profil de seuil','Bronze',0,.044,sign*5.149,15.11,.061,.054,.003)
     for z in [-4.7,4.7]:
         part('Pilier','Silk',sign*7.65,1.5,z,.36,3,.36,.042)
         part('Joint pilier','Bronze',sign*7.835,1.5,z,.014,3,.04,.003)
+        # Slender corner returns catch raking sun at grazing angles.
+        for side in (-1,1):
+            part('Retour rainuré','Oak',sign*7.821,1.5,z+side*.111,.051,2.97,.072,.006)
     for j in range(-4,5):
         part('Sabot','Bronze',1.92*j,.094,sign*7.32,.085,.166,.09,.006)
     part('Lisse','Bronze',0,1.126,sign*7.32,15.5,.012,.061,.004)
