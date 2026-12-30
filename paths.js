@@ -13,8 +13,10 @@ export const destinations = [
   {name:'Pergola',x:-19.41,z:4.67,yaw:1.3},
   {name:'Bassin',x:-26.12,z:10.3,yaw:0},
   {name:'Hall',x:-5.76,z:2.67,yaw:-Math.PI/2},
-  {name:'Palier',x:0,z:.71,yaw:Math.PI}
+  {name:'Palier',x:0,z:.71,yaw:Math.PI},
+  {name:'Parvis',x:-10.02,z:28.63,yaw:.858,pitch:.079}
 ];
+export const court=destinations.length-1;
 
 const defaults=destinations.map(p=>({...p}));
 let blocked=obstacles,studio=false;

@@ -260,7 +260,20 @@ for i,(x,z,h,power,radius) in enumerate([(-2.9,2.4,2.24,95,1.65),(4.27,2.51,2.05
     area.shape='DISK'
     area.size=radius
     place(area.name,area,(x,-z,h+35),(x,-z,35))
+# Discreet courtyard lighting in the editable scene. Isolate it from the
+# apartment bake, which only renders collection 07.
+for sign in (-1,1):
+    for x,h in [(5.22,3.0),(12.08,2.65)]:
+        lamp=bpy.data.lights.new('Lanterne du parvis','POINT')
+        lamp.energy=18
+        lamp.color=(1,.59,.28)
+        lamp.shadow_soft_size=.18
+        obj=bpy.data.objects.new(lamp.name,lamp)
+        base.objects.link(obj)
+        obj.location=(sign*x,-30.14,h)
 for name,p,look,lens in [('Extérieur',(-47,-94,38),(0,0,23),31),
+    ('Parvis',(-10.02,-28.63,2.28),(-2.45,-22.08,3.07),20),
+    ('Jardin haut',(-19,-40,8.4),(-1,-16,3.5),26),
     ('Terrasse',(-4.27,-6.97,36.49),(-2.4,-2.4,36.16),20),
     ('Suite',(-3.25,1.45,36.49),(-6.4,2.66,36.2),19),
     ('Cuisine',(1.52,-4.27,36.49),(5.1,-2.18,36.25),20),

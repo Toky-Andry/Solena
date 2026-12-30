@@ -78,6 +78,8 @@ Au-delà de 68 m, le navigateur utilise trois rendus obliques de groupes de 10 �
 
 Pour régénérer les quatre arbres, lancez `blender -b --factory-startup --python-exit-code 1 -P architecture/orchard.py`. Pour recalculer les trois bosquets et la texture du rameau de sapin, placez le glTF de Tree Small 02 et ses dépendances dans `.tools/raw` puis exécutez `blender -b --factory-startup --python-exit-code 1 -P architecture/woodland.py`. L’option `-- --gpu` active OptiX sur une carte compatible.
 
+Le script `architecture/olea.py` génère le tronc, les rameaux et une plaque d’herbe dans `assets/olea.glb`. Les 240 rameaux utilisent le même maillage. Les brins proches du sol complètent la texture de la pelouse, puis disparaissent au-dessus de 10 m. Pour réexporter uniquement les façades et le portique avec les piliers du parvis, lancez `blender -b --factory-startup --python-exit-code 1 -P architecture/residence.py -- --exterior-only`.
+
 La commande `node architecture/furniture.cjs --garden` prépare la scène Blender avec des arbres en volume, y compris au loin. Dans Cycles, les rameaux laissent passer une partie de la lumière. La brume sur les troncs et les houppiers dépend de la distance à la caméra et ne teinte pas l’éclairage indirect. L’export limite à 512 pixels les textures des jardins dans le fichier de travail. Les textures du navigateur conservent leur résolution d’origine.
 
 Dans le jardin, vingt arbres en volume utilisent des troncs et des branches simplifiés à partir de Tree Small 02 et un feuillage géométrique réparti selon le modèle original. Pour régénérer `assets/canopy.glb`, placez les fichiers source 1K `tree_small_02.gltf` et `tree_small_02.bin` dans `.tools/raw/` et lancez `node architecture/tree.mjs`. Les trois niveaux de détail utilisent 7 300, 3 100 et 1 160 feuilles. De près, chaque feuille est pliée le long de sa nervure et utilise les textures du modèle source. Les arbres partagent leurs maillages par instanciation.
@@ -95,6 +97,8 @@ La simplification utilise meshoptimizer inclus dans Three.js, sous [licence MIT]
 Certains modèles glTF et une partie des textures proviennent de [Poly Haven](https://polyhaven.com/license) sous licence CC0. Les nouveaux modèles sont le [fauteuil](https://polyhaven.com/a/mid_century_lounge_chair), la [table d’appoint](https://polyhaven.com/a/side_table_01), les [suspensions](https://polyhaven.com/a/modern_ceiling_lamp_01), le [canapé](https://polyhaven.com/a/sofa_03) et la [plante en pot](https://polyhaven.com/a/potted_plant_02). Les textures ont été compressées et le gravier de la plante a été remplacé par une surface simple. Le moteur [Three.js](https://threejs.org/) est distribué sous [licence MIT](./THREE-LICENSE.txt).
 
 ## Du jardin au penthouse
+
+Pour voir l’entrée paysagère, ouvrez **Explorer les jardins** puis **Parvis**. Le chemin contourne l’îlot de l’olivier. On peut marcher sur le gazon, revenir vers le hall et changer la lumière à tout moment. Au crépuscule, les lanternes, les fenêtres et le tronc de l’olivier reçoivent une lumière chaude.
 
 Choisissez « Explorer les jardins », puis « Hall » et « Ascenseurs ». Les deux cabines desservent le rez-de-jardin et les quatorze étages. Sur le palier, cliquez sur la porte ou sur « Entrer dans le logement ». Le bouton « Palier » permet de repartir depuis un appartement. Vous pouvez aussi rejoindre les portes à pied. Les commandes de l’ascenseur sont accessibles en cliquant sur une cabine.
 
@@ -150,7 +154,7 @@ La passe `--daylight` utilise `.tools/alps_field.hdr`, le panorama HDR de la vis
 
 Avec un GPU NVIDIA compatible, ajoutez `--gpu` après `--daylight` dans la commande Blender pour utiliser OptiX. Pour contrôler le résultat, comparez le salon en mode Jour au même étage, à la même position et à la même résolution. Vérifiez également le crépuscule et la nuit.
 
-Le [fichier Blender](architecture/ClickHouse.blend) inclut la tour, le hall, les jardins, le mobilier et six caméras. Ouvrez la scène **Résidence** pour le rendu Cycles. La scène **Étage type • édition** donne accès aux objets de l’appartement à l’échelle métrique. La tour utilise des collections liées. Seul le dixième étage affiche son mobilier dans la vue de travail pour alléger la scène.
+Le [fichier Blender](architecture/ClickHouse.blend) inclut la tour, le hall, les jardins, le mobilier et huit caméras, dont **Parvis** à hauteur de marche et **Jardin haut** en surplomb. Ouvrez la scène **Résidence** pour le rendu Cycles. La scène **Étage type • édition** donne accès aux objets de l’appartement à l’échelle métrique. La tour utilise des collections liées. Seul le dixième étage affiche son mobilier dans la vue de travail pour alléger la scène.
 
 Le site charge les éléments Blender dans `assets/architecture.glb`, `assets/facade.glb` et `assets/portico.glb`. Il conserve le changement d’étage, les baies animées, les meubles et les jardins interactifs dans Three.js. Pour le web, Cycles calcule une carte de lumière diffuse sur les triangles de la visite. Embree complète cette carte avec deux rebonds diffus, les sources d’appoint et les ombres de contact. Le navigateur réutilise la texture composée et cinq captures de réflexion par ambiance. Le soleil reste dynamique. La taille du rendu est déterminée au redimensionnement de la fenêtre, avec un plafond de 1,6 pixel physique par pixel CSS et de 1 900 pixels de large. Il n’est pas nécessaire d’installer Blender pour visiter le site.
 
@@ -174,6 +178,7 @@ blender -b --factory-startup --python-exit-code 1 --python architecture/residenc
 node architecture/export.cjs
 python architecture/bake.py
 node architecture/furniture.cjs
+blender -b --factory-startup --python-exit-code 1 -P architecture/olea.py
 node architecture/furniture.cjs --garden
 blender -b --factory-startup --python-exit-code 1 --python architecture/residence.py -- assemble
 blender -b architecture/ClickHouse.blend --python-exit-code 1 --python architecture/cycles.py
@@ -217,11 +222,12 @@ node architecture/transitions.cjs --desktop --high-performance --floor=14 http:/
 node architecture/transitions.cjs --desktop --high-performance --entry-only --floor=6 http://127.0.0.1:3014/
 node architecture/benchmark.cjs --desktop --high-performance --gpu --walk --all --floor=6 http://127.0.0.1:3014/
 node architecture/outlook.cjs --high-performance --forest http://127.0.0.1:3014/
+node architecture/court.cjs --high-performance --walk http://127.0.0.1:3014/
 ```
 
 Comparer le temps maximal du premier passage à celui du deuxième. À 60 images par seconde, une image dure environ 16,7 ms. Les résultats dépendent aussi du GPU indiqué par Chrome, de la fréquence de l’écran et du mode d’alimentation.
 
-L’option `--forest` mesure un balayage de la lisière depuis la terrasse du 13ᵉ étage en journée, au crépuscule et de nuit. Elle contrôle les deux dimensions du rendu à chaque image et enregistre les trois vues dans `.tools`.
+Le test du parvis vérifie le trajet depuis les jardins, le retour par le hall et les rotations de la caméra sous trois éclairages. L’option `--forest` mesure un balayage de la lisière depuis la terrasse du 13ᵉ étage en journée, au crépuscule et de nuit. Elle contrôle les deux dimensions du rendu à chaque image et enregistre les trois vues dans `.tools`.
 
 Pour mesurer un tour complet, lancer `node architecture/orbit.cjs http://127.0.0.1:3014/`. Ce test vérifie la largeur du canevas à chaque image, la visibilité des commandes sur mobile et la fréquence moyenne sur une rotation. Pour vérifier les neuf étapes d’un trajet vers le penthouse, lancer `node architecture/cabin.cjs http://127.0.0.1:3014/`.
 

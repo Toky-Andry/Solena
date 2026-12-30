@@ -34,7 +34,7 @@ const reflectedGarden=`
     float offset=dot(p.xz,r.xz);
     float t=(sqrt(max(0.,offset*offset+horizontal*(46.*46.-dot(p.xz,p.xz))))-offset)/horizontal;
     vec4 sampleColor=textureCube(garden,p-vec3(0.,11.,0.)+t*r);
-    return mix(skyLight,sampleColor.rgb*mix(vec3(1.),vec3(1.,.68,.42),sunset),sampleColor.a*.86);
+    return mix(skyLight,sampleColor.rgb*mix(vec3(1.),vec3(.49,.55,.69),sunset),sampleColor.a*.86);
   }
 `;
 // Use the same horizon for the views through the windows and their reflections.
@@ -84,7 +84,7 @@ varying vec3 point;
           // on the front surface. Both faces use their own local right vector.
           vec2 sight=vec2(dot(eye.xz,vec2(n.z,-n.x)),eye.y);
           vec2 insideUV=.5+(coord-.5)*.79+.102*sight;
-          vec3 interior=texture2D(room,insideUV).rgb*mix(vec3(1.),vec3(1.58,.87,.5),sunset);
+          vec3 interior=texture2D(room,insideUV).rgb*mix(vec3(1.),vec3(1.27,.938,.69),sunset);
           // Thin mullion shadow on the liner, filtered over the pixel footprint.
           float bead=abs(coord.x-.5+.038*sight.x);
           float footprint=max(.005,fwidth(coord.x));
@@ -99,12 +99,13 @@ varying vec3 point;
           reflection*=mix(vec3(.46,.41,.36),vec3(.91,.98,1.),shade);
           float softSky=smoothstep(-.24,.03,ray.y);
           vec3 color=reveal*mix(interior*(.39+.71*shade),reflection,.27+.109*softSky+.53*grazing);
-          if(night>0.){
+          float lit=night+.41*sunset;
+          if(lit>0.){
             float id=floor(point.y/3.35)*17.+floor((point.x+point.z+12.)/3.);
             float lamp=fract(sin(id*3.172)*583.23);
             vec3 warmth=mix(vec3(1.,.54,.24),vec3(1.,.85,.56),lamp);
             vec3 litRoom=interior*warmth*(.13+smoothstep(.17,.32,lamp)*2.18);
-            color=mix(color,reveal*mix(litRoom*(.54+.74*shade),reflection,.09+.54*grazing),night);
+            color=mix(color,reveal*mix(litRoom*(.54+.74*shade),reflection,.09+.54*grazing),lit);
           }
           gl_FragColor=vec4(color,1.);
         `}

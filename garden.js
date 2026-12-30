@@ -1,4 +1,5 @@
 import {estate} from './estate.js';
+import {lawnFinish,centreZ,islandRadius} from './court.js';
 import * as T from 'three';
 import {world,carpet,shadow,box,tube,part,mat,plain,black,brass,wood,stone,light,batch,canvasMap} from './model.js';
 import {beams} from './optics.js';
@@ -18,7 +19,7 @@ sofa.traverse(piece=>{
 paving.color.multiplyScalar(2.22);
 paving.normalScale.setScalar(1.3);
 paving.roughness=.89;
-grass.normalScale.setScalar(.82);
+lawnFinish(grass);
 deck.normalScale.setScalar(1.12);
 deck.roughness=.83;
 const grounds=new T.Group();
@@ -54,7 +55,9 @@ function surface(m,x,z,w,d,y,repeat) {
   }
   part(grounds,g,m,x,y,z).rotation.x=-Math.PI/2;
 }
-surface(grass,0,0,66,46,.755,3.5);
+// One continuous lawn across the former site boundary. The far edge
+// finishes short of the lowest point of the road at the left-hand bend.
+surface(grass,0,3.75,66,53.5,.755,2.9);
 surface(paving,0,0,25,22,.766,3);
 for(const side of [-1,1]) {
   surface(paving,0,side*18,64,2.6,.782,3);
@@ -278,6 +281,30 @@ for(const s of [-1,1]){
     }
   }
 }
+// Low, irregular planting around the central olive and the lanterns.
+for(let i=0;i<25;i++){
+  const a=i*2.4,r=.59+.83*Math.abs(Math.cos(4.3*i));
+  const x=r*Math.sin(a),z=centreZ+r*Math.cos(a);
+  clumps.push([x,z,1.01]);
+  if(i%3===0)plant(fern,i,x,z,1.12+.29*Math.sin(i),a,1.01);
+}
+for(const s of [-1,1]){
+  for(const x of [5.22,12.08]){
+    for(let i=0;i<10;i++){
+      const a=i*2.4,px=s*x+.64*Math.cos(a),pz=30.14+.59*Math.sin(a);
+      clumps.push([px,pz,.748]);
+      if(i%2)plant(fern,i,px,pz,1.46+.34*Math.sin(a),a,.748);
+    }
+  }
+  for(let i=0;i<10;i++){
+    const x=s*(5.93+.59*i);
+    plant(bush,i,x,29.67,1.33+.25*Math.sin(i),2.4*i,.748);
+    clumps.push([x,29.28,.75]);
+  }
+  block(s*11.09,8,.842,.818);
+  block(s*11.09,-8,.842,.818);
+  for(let j=3;j<=6;j++)block(s*j*2,23.56,.14,.13);
+}
 grove(planting,grounds,trees);
 planting.add(ornamentalGrass(clumps));
 const lampShell=plain(0xffdfa5);
@@ -356,6 +383,9 @@ for(const [mesh,transforms] of placements){
 }
 placements.clear();
 export function gardenWalkable(x,z,pad=.2) {
-  return Math.abs(x)<32.56-pad && Math.abs(z)<22.2-pad &&
+  const court=z>21.3 && z<29.06-pad && Math.abs(x)<11.38-pad;
+  if(court && Math.hypot(x,z-centreZ)<islandRadius+.06+pad)return false;
+  if(court && z>24 && Math.abs(x)>10.65-pad)return false;
+  return (court || Math.abs(x)<32.56-pad && Math.abs(z)<22.2-pad) &&
     !gardenObstacles.some(([a,b,c,d])=>x>a-pad && x<b+pad && z>c-pad && z<d+pad);
 }

@@ -367,7 +367,7 @@ function palm(x,y,z){
       const r=length*u;
       points.push(r*Math.cos(angle)-offset*Math.sin(angle),
         rise*u-2.62*u*u-drop,r*Math.sin(angle)+offset*Math.cos(angle));
-      colors.push(.17*tint,.32*tint,.047*tint);
+      colors.push(.14*tint,.214*tint,.059*tint);
       return points.length/3-1;
     }
     const shade=.56+.32*crown+.16*Math.cos(i+x);
@@ -422,8 +422,11 @@ for(const side of [-1,1]) {
   else box(podium,glass,2.5,2.35,7.1,1.31,3.2,.042);
   box(podium,champagne,side*9.6,.79,0,.17,.085,14.3);
   for(let j=-7;j<=7;j++) {
-    box(podium,trim,j*2,.86,side*23.56,.103,.248,.112);
-    box(podium,light,j*2,1.05,side*23.56,.102,.135,.111);
+    if(side>0 && Math.abs(j)<3)continue;
+    box(podium,frame,j*2,.875,side*23.56,.119,.283,.119);
+    box(podium,trim,j*2,1.023,side*23.56,.127,.028,.127);
+    box(podium,light,j*2,1.098,side*23.56,.092,.129,.092);
+    box(podium,frame,j*2,1.17,side*23.56,.127,.031,.127);
   }
 }
 for (let i=-6;i<=6;i++) {

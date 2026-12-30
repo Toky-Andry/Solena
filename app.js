@@ -6,7 +6,7 @@ import {prepareFurniture,furnitureDetail,cullFurniture,restoreFurniture} from '.
 import {world,base,flat} from './model.js';
 import {groundLevel,gardenWalkable,gardens,planting,pergolaDetail} from './garden.js';
 import {band,prepareSlabs,apartmentDetail,setFloor,focusLight,podium} from './tower.js';
-import {gardenStart,walkable,location,destinations,pathTo,landingPoint} from './paths.js';
+import {gardenStart,court,walkable,location,destinations,pathTo,landingPoint} from './paths.js';
 
 import {pickRoom,flyThrough} from './facade-flight.js';
 import {lobby,landing,lobbyVisible,hallHeight,frontDoors,liftDoors,destinationLight,setLanding,suiteDoor,transit,onLanding,corridor} from './circulation.js';
@@ -98,7 +98,7 @@ function outside(angle=azimuth,elevation=altitude,zoom=distance) {
 }
 function inside(point) {
   const outdoor=destinations.indexOf(point)>=gardenStart && point!==destinations[landing];
-  return {x:point.x,y:(outdoor?groundLevel:base(level))+1.49,z:point.z,yaw:point.yaw,pitch:outdoor?-.12:-.09,
+  return {x:point.x,y:(outdoor?groundLevel:base(level))+1.49,z:point.z,yaw:point.yaw,pitch:point.pitch??(outdoor?-.12:-.09),
     fov:innerWidth<innerHeight?81:point===destinations[1]?77:66,shift:0,lift:0};
 }
 function blend(a,b,t) {
@@ -190,7 +190,7 @@ function positionPoints() {
   }
 }
 // The curtains, trees and fountains share one animation clock.
-const animated=()=>room!==3 && room<lobby && !upstairs;
+const animated=()=>room!==3 && (room<lobby || room===court) && !upstairs;
 let poolFrame=0,poolRequest=0,maskRooms=false;
 reduced.addEventListener('change',schedulePool,{signal});
 function schedulePool(){
@@ -228,7 +228,7 @@ function gardenHidden(aspect,pose){
   const span=extent*(Math.abs(Math.sin(pose.yaw))*aspect+
                     Math.abs(Math.cos(pose.yaw)*Math.sin(pose.pitch)));
   const near=pose.z*(1-t);
-  return (forward>span || near+24.2*t<7.12) && (forward< -span || near-24.2*t> -7.12);
+  return (forward>span || near+32.6*t<7.12) && (forward< -span || near-24.2*t> -7.12);
 }
 function draw() {
   poolFrame=performance.now();
@@ -283,7 +283,7 @@ function renderWorld(pose,aspect){
     Math.abs(pose.y-base(level)-1.49)<.06 && Math.cos(pose.yaw)>.76 && !crossing;
   const radius=Math.hypot(pose.x,pose.z),distant=radius>38;
   showFacadeGlow(distant);
-  setEstateDetail(pose.y);
+  setEstateDetail(pose.y,pose.x,pose.z);
   // Choose the facade by distance alone. Orbiting and stopping use the
   // same full-resolution glass, frames, planting and balcony geometry.
   const proxy=radius>54 && !flight?.parts[0].facade;
@@ -356,7 +356,7 @@ function selectLevel(n,paint=true) {
   for(const b of get('#rear').children) b.textContent=destinations[+b.dataset.room].name;
   get('#beds').textContent=plan.count;
   get('#area').textContent='≈ '+plan.area+' m²';
-  for(const [i,button] of Array.from(nav.children).entries()) if(destinations[i]) button.textContent=destinations[i].name;
+  roomButtons.forEach((button,i)=>button.textContent=destinations[i].name);
   for(const {button} of anchors) button.textContent=destinations[button.dataset.target].name;
   outsideLight=false;
   renderer.shadowMap.needsUpdate=true;
@@ -378,15 +378,17 @@ function showRoom(id) {
   get('#room').textContent=destinations[id].name;
   get('#stairs').hidden=!(id===5 && plan.stairs);
   get('#stairs').textContent=(plan.stairs?.upper?'↓ Descendre au ':'↑ Monter au ')+label(plan.partner);
-  for(const [i,button] of Array.from(nav.children).entries()) {
-    if(id===landing) button.hidden=![0,landing,12,13].includes(i);
-    else if(id>=gardenStart) button.hidden=![0,7,8,9,10,12].includes(i);
+  roomButtons.forEach((button,i)=>{
+    if(id===landing) button.hidden=i!==0 && i!==landing;
+    else if(id>=gardenStart) button.hidden=i!==0 && (i<gardenStart || i===landing);
     else button.hidden=i>gardenStart && i!==landing;
     button.classList.toggle('active',i===id);
     button.ariaPressed=i===id;
-  }
-  nav.children[13].textContent=level===14?'Entrer dans le penthouse':'Entrer dans le logement';
-  nav.children[id].scrollIntoView({block:'nearest',inline:'nearest'});
+  });
+  liftButton.hidden=id<gardenStart;
+  doorButton.hidden=id!==landing;
+  doorButton.textContent=level===14?'Entrer dans le penthouse':'Entrer dans le logement';
+  roomButtons[id].scrollIntoView({block:'nearest',inline:'nearest'});
 }
 function message(text) {
   status.textContent=text;
@@ -603,7 +605,8 @@ function enterFacade(hit){
 function groundRoom({x,z}){
   if(upstairs) return landing;
   if(x>bankX && x<7.12 && z>.08 && z<7.14) return lobby;
-  return room===lobby?gardenStart:room;
+  if(z>22.1 && Math.abs(x)<11.38)return court;
+  return room===lobby || room===court?gardenStart:room;
 }
 // Both cabins travel between the same two navigable spaces. Only exchange
 // the hall and the modular landing while the lift doors are entirely shut.
@@ -751,16 +754,16 @@ for(let i=1;i<=14;i++) {
   };
   get('#levels').append(button);
 }
-destinations.forEach(({name},i)=>{
+function navButton(text,action){
   const button=document.createElement('button');
-  button.textContent=name;
-  button.onclick=()=>visit(i);
-  nav.append(button);
-});
-for(const [text,action] of [['Ascenseurs',()=>callLift()],['Entrer dans le logement',()=>apartmentDoor(false)]]){
-  const button=document.createElement('button');
-  button.textContent=text;button.onclick=action;nav.append(button);
+  button.textContent=text;
+  button.onclick=action;
+  return button;
 }
+const roomButtons=destinations.map(({name},i)=>navButton(name,()=>visit(i)));
+const liftButton=navButton('Ascenseurs',()=>callLift());
+const doorButton=navButton('Entrer dans le logement',()=>apartmentDoor(false));
+nav.append(...roomButtons.slice(0,court),liftButton,doorButton,roomButtons[court]);
 for(const b of get('#rear').children) b.onclick=()=>enterFacade({id:+b.dataset.room,face:'back'});
 get('#down').onclick=()=>selectLevel(level-1);
 get('#up').onclick=()=>selectLevel(level+1);

@@ -165,18 +165,23 @@ export const horizonGLSL=`
     // Log-encoded linear radiance, shared by glass, water and sky.
     color=(exp2(color*6.)-1.)*.079;
     float glow=clamp(dot(ray,solar),0.,1.);
-    vec3 disc=mix(vec3(3.6,3.35,2.9),vec3(2.,1.65,.87),sunset)
+    vec3 disc=mix(vec3(3.6,3.35,2.9),vec3(1.26,.85,.52),sunset)
       *smoothstep(.999884,.999931,glow)*(1.-night);
     // The same aerial perspective is visible in the glazing and the sky.
     float air=exp(-abs(ray.y-.024)*9.5);
     color*=mix(vec3(.89,1.018,1.025),vec3(1.08,1.,.91),air);
     color=mix(color,vec3(.46,.57,.63),.115*air);
     if(sunset==0.) return color+disc;
-    float horizon=exp(-abs(ray.y-.055)*4.3);
-    vec3 warm=mix(vec3(.34,.26,.54),vec3(1.25,.51,.19),horizon);
-    float sky=smoothstep(.008,.122,ray.y);
-    vec3 tint=color*warm+sky*vec3(.41,.102,.034)*horizon;
-    tint+=vec3(1.,.38,.075)*(.62*pow(glow,17.)+1.2*pow(glow,450.))*sky;
+    // Keep the shaded hills cool. The blush is confined to the sky
+    // facing the low sun, including its reflection in the glass.
+    float horizon=exp(-abs(ray.y-.065)*5.3);
+    float sky=smoothstep(.024,.16,ray.y)*smoothstep(.12,.34,dot(color,vec3(.25,.6,.15)));
+    vec3 tint=color*vec3(.36,.43,.59)+vec3(.019,.03,.048)*horizon;
+    vec3 cloud=color/(1.+color*.79);
+    vec3 blue=cloud*vec3(.55,.63,.81)+vec3(.068,.086,.12);
+    vec3 rose=cloud*vec3(.69,.57,.51)+vec3(.13,.073,.06);
+    tint=mix(tint,mix(blue,rose,horizon*(.49+.5*glow)),sky);
+    tint+=vec3(1.,.51,.25)*(.16*pow(glow,15.)+.55*pow(glow,420.))*sky;
     return mix(color,tint,sunset)+disc;
   }
   // Unwrap UV derivatives across the meridian to avoid a vertical mip seam.

@@ -154,12 +154,13 @@ for room,x,z,w,d in [('Séjour',-2.94,2.35,7.9,4.5),('Cuisine',4.54,2.35,5,4.5),
             part('Gorge '+room,m,x+sign*(w/2+off),y,z,t,h,d+.12,.002)
 
 def export(group,name):
+    if '--exterior-only' in sys.argv and name=='architecture': return
     if 'assemble' in sys.argv or ('--facade-only' in sys.argv and name!='facade'): return
     bpy.ops.object.select_all(action='DESELECT')
     for o in group.objects: o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(ASSETS/(name+'.glb')),export_format='GLB',use_selection=True,export_yup=True)
 export(shell,'architecture')
-if 'assemble' not in sys.argv and '--facade-only' not in sys.argv: (BASE/'architecture'/'colliders.json').write_text(json.dumps(colliders,indent=1)+'\n')
+if not any(a in sys.argv for a in ('assemble','--facade-only','--exterior-only')): (BASE/'architecture'/'colliders.json').write_text(json.dumps(colliders,indent=1)+'\n')
 
 target=facade
 for sign in (-1,1):
@@ -209,6 +210,11 @@ for sign in (-1,1):
     z=2.55+sign*3.532
     part('Chaînage ouest','Silk',-12.765,1.67,z,.53,3.16,.47,.024)
     part('Tableau ouest','Silk',-12.07,1.67,z+sign*.137,.88,3.16,.198,.012)
+    # Horizontal beds and alternating returns on the two limestone piers.
+    for j in range(1,5):
+        h=.09+.632*j
+        part('Lit de pierre','Bronze',-13.033,h,z,.012,.012,.474)
+        part('Lit de pierre','Bronze',-12.325,h,z+sign*.24,1.393,.012,.012)
     for j in range(4):
         part('Cannelure','Bronze',-12.393+j*.203,1.67,z+sign*.246,.032,3.149,.036)
     for j in (-1,1):
@@ -223,6 +229,39 @@ for j in (-1,0,1):
 export(facade,'facade')
 
 target=base
+
+def pier(x,z,width,depth,low,h,blocks):
+    part('Âme du pilier','Reveal',x,low+h*.5,z,width-.045,h,depth-.045)
+    course=h/blocks
+    for j in range(blocks):
+        part('Pierre de taille','Limestone',x,low+course*(j+.5),z,
+             width+.009*cos(3*j+x),course-.012,depth,.005)
+    part('Couvertine','Silk',x,low+h+.041,z,width+.084,.082,depth+.084,.006)
+
+for sign in (-1,1):
+    # Freestanding lanterns flanking the open drive, outside the footpath.
+    for x,h in [(sign*5.22,1.96),(sign*12.08,1.61)]:
+        pier(x,30.14,.74,.7,.69,h,6)
+        y=.69+h+.082
+        part('Socle de lanterne','Graphite',x,y+.038,30.14,.376,.076,.376,.006)
+        part('Diffuseur','Ribbon',x,y+.268,30.14,.164,.394,.164,.005)
+        for a in (-1,1):
+            for b in (-1,1):
+                part('Lanterne','Graphite',x+a*.133,y+.279,30.14+b*.133,.029,.434,.029)
+        part('Chapeau','Graphite',x,y+.515,30.14,.346,.044,.346,.005)
+    for i in range(39):
+        part('Clôture à claire-voie','Graphite',sign*(5.68+.156*i),1.504,30.14,.068,1.452,.14)
+    for y in (.812,2.18):
+        part('Traverse','Graphite',sign*8.65,y,30.161,6.17,.061,.176)
+    # The existing beams carry a recessed warm metal reveal. Columns
+    # surround the lobby corners without narrowing the sliding doors.
+    for side in (-1,1):
+        pier(sign*11.09,side*8,.806,.786,.767,2.974,8)
+        part('Applique','Graphite',sign*11.09,2.46,side*8.411,.16,.48,.074,.006)
+        part('Verre dépoli','Ribbon',sign*11.09,2.46,side*8.455,.097,.392,.027)
+    part('Bandeau de cour','Bronze',0,3.851,sign*10.89,21.58,.069,.053)
+    part('Bandeau de cour','Bronze',sign*13.386,3.851,0,.052,.069,16.42)
+
 for i in range(-6,7):
     part('Portique','Graphite',i*1.85,2.36,8,.34,3.4,.46,.036)
     for j in [-1,1]:

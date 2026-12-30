@@ -1,8 +1,9 @@
 import {MeshoptSimplifier} from 'three/addons/libs/meshopt_simplifier.module.js';
 import {model} from './library.js';
+import {createCourt} from './court.js';
 import {wind} from './wind.js';
 import * as T from 'three';
-import {solar,night,sunset,surface,box,part,mat,shadow,batch,canvasMap,black,light} from './model.js';
+import {solar,night,sunset,surface,box,part,mat,shadow,batch,canvasMap,black} from './model.js';
 
 // Distances in metres. Keep the location of every tree stable across loads.
 let seed=327;
@@ -16,6 +17,7 @@ const [grass,top,grove,woodland,taiga,needles,orchard,bark]=await Promise.all([
 const site=new T.Group(),built=new T.Group();
 site.add(built);
 export const estate=site;
+const courtDetail=createCourt(site);
 const height=(x,z)=>{
   const r=Math.hypot(x,z);
   const t=T.MathUtils.smoothstep(r,62,185);
@@ -66,15 +68,9 @@ for(let x=-54;x<55;x+=6) {
   box(built,stripe,x,.754,road(x),2.9,.012,.094).rotation.y=-Math.atan((road(x+1)-road(x-1))/2);
 }
 // Entrance court, wide crossing and two landscaped parking bays.
-box(built,paver,0,.711,28.4,9,.081,10);
+box(built,paver,0,.72,31.43,8.52,.085,2.7);
 for(const s of [-1,1]){
-  box(built,curb,s*4.56,.77,28.25,.16,.21,8.55);
-  for(let i=0;i<3;i++){
-    const x=s*4.56,z=25+i*3.3;
-    box(built,black,x,1.15,z,.18,.93,.18);
-    box(built,light,x,1.55,z,.19,.116,.19);
-    box(built,black,x,1.65,z,.214,.061,.214);
-  }
+  box(built,curb,s*4.29,.784,31.67,.16,.19,2.14);
 }
 for(let i=-3;i<=3;i++) box(built,stripe,i*.91,.753,37,.47,.012,7.1);
 box(built,paver,0,.695,46.8,48,.074,8.65);
@@ -128,7 +124,14 @@ function tree(x,z,h,y=height(x,z)){
 }
 for(const s of [-1,1]){
   for(let j=0;j<9;j++) {
-    tree(s*(6.9+j*3.36),26.8+random()*2,4.4+random()*3.3);
+    // Group the trees off-axis, leaving a lawn either side of the drive.
+    const x=6.9+j*3.36,z=26.8+random()*2,h=4.4+random()*3.3;
+    if(j>1)tree(s*x,z,h,.74);
+    else {
+      // Preserve the orientation and hue sequence of the surrounding trees.
+      random();
+      random();
+    }
     tree(s*(2.4+j*2.93),43.68,j%4===0?4.8:3.6,.88);
   }
   for(let j=-5;j<=5;j++) tree(s*(36+random()*2.1),j*5.7,6+random()*6);
@@ -203,7 +206,8 @@ export function forestView(camera,all=false){
     }
   }
 }
-export function setEstateDetail(y){
+export function setEstateDetail(y,x=0,z=0){
+  courtDetail(y,x,z);
   const t=T.MathUtils.smoothstep(y,3,24);
   for(const layer of layers)layer.count=Math.round(T.MathUtils.lerp(layer.userData.nearCount,layer.instanceMatrix.count,t));
 }
@@ -344,7 +348,7 @@ for(const material of [canopy,sprays,trunks]){
       exposure=.56+.43*sky+.63*max(-.42,dot(lightNormal,sunVector));`);
     shader.fragmentShader='uniform float evening; varying float exposure;\n'+shader.fragmentShader.replace(
       '#include <opaque_fragment>',`
-        outgoingLight*=exposure*mix(vec3(1.),vec3(1.07,.73,.47),evening);
+        outgoingLight*=exposure*mix(vec3(1.),vec3(.85,.88,.99),evening);
         float air=.23*smoothstep(43.,187.,gl_FragCoord.z/gl_FragCoord.w);
         outgoingLight=mix(outgoingLight,vec3(.083,.124,.16)*diffuse.r,air);
         #include <opaque_fragment>`);
@@ -439,8 +443,8 @@ for(const piece of [...layers,built.children.find(m=>m.material===meadow)]) {
     shader.fragmentShader='uniform float forestNight,goldenHour;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       float haze=smoothstep(64.,270.,gl_FragCoord.z/gl_FragCoord.w);
       vec3 mist=mix(vec3(.103,.142,.176),vec3(.004,.009,.021),forestNight);
-      mist=mix(mist,vec3(.23,.099,.05),goldenHour);
-      outgoingLight*=mix(vec3(1.),vec3(1.1,.81,.63),goldenHour);
+      mist=mix(mist,vec3(.087,.104,.141),goldenHour);
+      outgoingLight*=mix(vec3(1.),vec3(.83,.86,.99),goldenHour);
       outgoingLight=mix(outgoingLight,mist,haze*.63);
       #include <opaque_fragment>`);
   };

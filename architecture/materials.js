@@ -11,6 +11,8 @@ const [vein,parquet,cladding]=await Promise.all([
 vein.normalScale.setScalar(.28);
 parquet.normalScale.setScalar(.38);
 cladding.normalScale.setScalar(.48);
+const shellStone=mat(0xfff8ed,limestone,.57);
+shellStone.bumpScale=.0023;
 const finishes={
   Chalk:mat(0xfff7ec,null,.88),
   Limestone:mat(0xfff4e3,limestone,.62),
@@ -26,7 +28,7 @@ export async function architecture(group,name) {
   source.traverse(piece=>{
     if(!piece.isMesh) return;
     const material=piece.material.name==='Oak' && (name==='portico'||name==='facade')?
-      cladding:finishes[piece.material.name];
+      cladding:piece.material.name==='Silk' && name==='facade'?shellStone:finishes[piece.material.name];
     if(!material) throw Error('Finition inconnue '+piece.material.name);
     const geometry=piece.geometry.clone().applyMatrix4(piece.matrixWorld);
     // The west core replaces four bays of the original colonnade.

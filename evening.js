@@ -25,7 +25,7 @@ const path=new T.Group(),balconies=new T.Group();
 const aura=makeGlow(.25);
 const exterior=new T.Group();
 export function showFacadeGlow(outside){
-  exterior.visible=outside && night.value>0;
+  exterior.visible=outside && night.value+sunset.value>0;
 }
 for(const sign of [-1,1]){
   for(let j=-4;j<=4;j++){
@@ -37,7 +37,18 @@ for(const sign of [-1,1]){
   for(const x of [-21.5,21.5]){
     for(const z of [10,18]) pool(path,x,.799,z*sign,4.6,3.6,true);
   }
-  for(let j=-7;j<=7;j++) pool(path,j*2,.77,23.56*sign,2.2,2.4,true);
+  for(let j=-7;j<=7;j++){
+    if(sign<0 || Math.abs(j)>=3)pool(path,j*2,.77,23.56*sign,2.2,2.4,true);
+  }
+  for(const x of [5.22,12.08]){
+    const y=x===5.22?2.98:2.63;
+    pool(path,x*sign,y,30.14,1.06,1.06);
+    pool(path,x*sign,y,30.14,1.06,1.06,false,Math.PI/2);
+    pool(path,x*sign,.765,30.14,3.7,3.4,true);
+    for(const side of [-1,1])pool(path,x*sign,1.31,30.14+side*.365,.98,1.97);
+  }
+  pool(path,sign*1.13,1.038,26.95,2.4,2.4,true);
+  pool(path,sign*.18,1.48,26.95,1.39,2.8);
   for(let n=1;n<=14;n++){
     const y=base(n);
     for(const x of [-5.9,-1.7,2.2,6.5]){
@@ -83,9 +94,9 @@ estate.traverse(m=>{
 });
 const zenith=new T.Color(0xfff5ed).lerp(new T.Color().fromArray(skyLight[0]),.39);
 const ground=new T.Color(0xf6d4bb).lerp(new T.Color().fromArray(skyLight[1]),.25);
-const gold=new T.Color(0xffac60),moon=new T.Color(0x91b8fc);
-const amber=new T.Color(0xffdbc9),blue=new T.Color(0x819fdc);
-const sand=new T.Color(0xffbf90),stone=new T.Color(0x716660);
+const gold=new T.Color(0xffc08a),moon=new T.Color(0x91b8fc);
+const duskSky=new T.Color(0xc6d6f8),blue=new T.Color(0x819fdc);
+const sand=new T.Color(0xe6bea7),stone=new T.Color(0x716660);
 export function setNight(enabled,golden=false){
   illuminate(enabled?2:golden?1:0);
 }
@@ -97,15 +108,16 @@ export function illuminate(time){
   const az=T.MathUtils.lerp(-2.223,.178,g),alt=T.MathUtils.lerp(.846,.103,g);
   solar.value.set(Math.sin(az)*Math.cos(alt),Math.sin(alt),-Math.cos(az)*Math.cos(alt));
   switchLightmaps(n>=.5);
-  sky.visible=path.visible=n>0;
+  sky.visible=n>0;
+  path.visible=time>0;
   balconies.visible=time>0;
   sky.material.opacity=.66*n;
-  aura.opacity=.25*n;
-  beam.opacity=.61*d;
-  wash.opacity=.43*d;
+  aura.opacity=.25*n+.096*g;
+  beam.opacity=.61*n+.37*g;
+  wash.opacity=.43*n+.26*g;
   sun.color.setHex(0xffe3bd).lerp(gold,d).lerp(moon,n);
-  sun.intensity=2.25+.85*d-2.81*n;
-  ambient.color.copy(zenith).lerp(amber,d).lerp(blue,n);
+  sun.intensity=2.25-.86*g-1.96*n;
+  ambient.color.copy(zenith).lerp(duskSky,d).lerp(blue,n);
   ambient.groundColor.copy(ground).lerp(sand,d).lerp(stone,n);
   ambient.intensity=1.33-.47*d-.44*n;
   for(const [m,color] of original) m.color.copy(color).multiplyScalar(1-.42*d-.516*n);

@@ -51,7 +51,8 @@ function crown(count,scale,detailed){
     const rx=u-x,ry=v-y,k=width/Math.hypot(rx,ry);
     const cluster=Math.sin(3.12*p.getX(mid)+1.44*p.getZ(mid)+p.getY(mid)*2.55);
     const exposure=T.MathUtils.smoothstep(p.getY(mid),1.7,4.1);
-    const tint=(.8+.14*Math.sin(i*4.37)+.12*cluster)*(.84+.2*exposure);
+    const shade=.49+.56*exposure+.18*Math.min(1,Math.hypot(p.getX(mid),p.getZ(mid))*.47);
+    const tint=(.82+.12*Math.sin(i*4.37)+.14*cluster)*shade;
     const light=Math.min(5.3,1.3+c.getY(mid)*10.8)*tint;
     const roll=.59*Math.sin(i*2.37);
     const curl=.52+.43*Math.sin(i*1.34);
@@ -68,7 +69,7 @@ function crown(count,scale,detailed){
       // Copper tips, cooler shaded leaves, and a few mature ochre leaves.
       const mature=i%37===0;
       colors.push(l*(mature?1.78:.91+.22*exposure+.12*cluster),
-        l*(mature?.87:1.25),l*(.96-.23*exposure));
+        l*(mature?.87:1.1),l*(1.03-.22*exposure));
     }
     vertex(0,0,0);
     if(detailed){
@@ -112,7 +113,7 @@ export function grove(group,grounds,sites){
       row.setMatrixAt(i,transform.setPosition(x,.74,z));
       if(leaves){
         const hue=.5+.5*Math.sin(i*6.72+x);
-        row.setColorAt(i,new T.Color(.65+.52*hue,.79+.24*hue,1.15-.37*hue));
+        row.setColorAt(i,new T.Color(.67+.4*hue,.76+.19*hue,1.22-.41*hue));
         shadow(grounds,x,z,5.5,5.1,.777);
         shadow(grounds,x,z,1.34,1.21,.781);
       }
