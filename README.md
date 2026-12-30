@@ -14,6 +14,26 @@ Les boutons **Jour**, **Crépuscule** et **Nuit** restent disponibles dans la to
 
 Le mode nuit utilise une lumière ambiante froide, un ciel étoilé, des vitrages aux intensités variables et des halos regroupés par zone dans `evening.js`. Les surfaces fixes de l’étage type basculent entre deux cartes Cycles de 2 048 × 2 048 pixels. Le calcul nocturne de Blender utilise un ciel froid, les neuf sources de l’étage et cinq panneaux lumineux supplémentaires. Les vitres, écrans et surfaces polies utilisent cinq captures par ambiance. Les reflets restent approximatifs pour le mobilier propre à chaque étage. Le mobilier des niveaux 10 à 14 et les marches disposent en plus de leurs propres cartes Cycles. Le jardin est écarté du rendu lorsque la projection de ses limites tient dans la dalle sous la caméra.
 
+## Réserver un séjour de démonstration
+
+Sélectionnez un étage et cliquez sur **Réserver** dans l’en-tête ou sur le tarif de la fiche. Vous pouvez également ouvrir la réservation depuis une pièce. Choisissez le logement, l’arrivée, le départ et le nombre de voyageurs. Le tarif et la disponibilité se mettent à jour avant la confirmation. Si le logement est occupé, une suggestion permet de décaler le séjour en conservant sa durée. Ouvrez **Mes réservations** dans le même navigateur pour retrouver ou annuler le séjour. La visite reprend au même endroit quand vous fermez la fenêtre.
+
+La résidence est fictive. Ces tarifs servent à la démonstration. Le site ne débite aucune carte, ne demande aucune coordonnée et n’envoie aucun courriel.
+
+| Logement | Étages | Capacité | Prix par nuit |
+| --- | --- | ---: | ---: |
+| Studio | 1 à 3 | 2 | 145 € |
+| Familial | 4 à 9 | 4 | 235 € |
+| Duplex | 10–11 et 12–13 | 4 | 365 € |
+| Penthouse | 14 | 2 | 520 € |
+
+Les 14 étages correspondent à 12 logements. Chaque duplex partage un calendrier entre ses deux niveaux. Une arrivée est possible le jour du départ d’un autre séjour. Les tarifs et capacités se règlent dans `lib/stay.ts`.
+
+- **Avec Next.js**, l’API `/api/reservations` recalcule le total et vérifie les chevauchements dans une transaction SQLite. Utilisez Node.js 24 avec un répertoire `.data/` persistant et accessible en écriture sur un seul serveur. La base `.data/reservations.sqlite` est exclue de Git. Les références privées sont conservées dans le stockage local du navigateur. Les effacer retire l’accès aux séjours sans les annuler.
+- **Dans ClickHouse.html**, le calendrier reste dans le navigateur qui a ouvert le fichier. Il est indépendant du serveur et des autres profils.
+
+Pour tester le parcours sur une base locale de développement, lancez `node architecture/reservations.cjs http://127.0.0.1:3014/`. Sans l’adresse, le test ouvre la version hors ligne. Pour actualiser les quatre illustrations de la fiche à partir des pièces 3D, reconstruisez la visite hors ligne, lancez `node architecture/stay-covers.cjs` puis relancez `npm run offline` et `npm run build`.
+
 ## Développement
 
 La V3 a été testée avec Node.js 24 et npm. Depuis la racine du dépôt, lancez ces commandes.
@@ -36,6 +56,8 @@ L’interface dans `app/Visit.tsx` est partagée entre Next.js et l’export hor
 
 Le démarrage en développement et la compilation copient les modèles et textures de `assets/` vers `public/assets/`. Si vous changez un fichier pendant le développement, exécutez `node sync-assets.cjs` puis rechargez la page. Les textures d’éclairage et de réflexion sont précalculées dans `assets/indirect.webp` et `assets/probes.webp`.
 
+Le bouquet du salon utilise un maillage à couleurs par sommet pour les neuf tulipes et leurs feuilles. La commande `blender -b --factory-startup --python-exit-code 1 -P architecture/tulips.py` génère `assets/tulips.glb`. Les volumes simplifiés occupent leurs emplacements d’origine dans l’atlas de lumière et sont remplacés après le dépliage UV.
+
 Pour régénérer le profil des balcons et les coussins du canapé, lancez `blender -b --factory-startup --python balcony.py` depuis la racine avec Blender 4.5. Une modification de la géométrie intérieure peut nécessiter de recalculer les textures d’éclairage avant de reconstruire le fichier autonome.
 
 ## Chambres par étage
@@ -48,7 +70,7 @@ Le ciel utilise la radiance HDR d’Alps Field en 4K. Pour régénérer la textu
 
 Les pins parasols et les cyprès de `conifers.js` partagent leurs géométries entre les plantations. Trois niveaux de détail réduisent la densité des rameaux à distance.
 
-Le relief proche, la route et les places de stationnement sont modélisés dans `estate.js`. Le fond montagneux utilise [Alps Field](https://polyhaven.com/a/alps_field). Les arbres situés à moins de 68 m du centre utilisent les deux modèles de `assets/orchard.glb`. Pour les reconstruire, lancer `blender -b --factory-startup -P architecture/orchard.py`. Les troncs, les branches et les rameaux pliés conservent leur orientation en 3D. Le feuillage utilise une texture découpée. Les deux niveaux de détail sont choisis arbre par arbre, selon la distance à la caméra et la taille du houppier. La sonde du paysage garde six faces de 512 pixels. Au-delà de cette limite, la forêt combine deux bosquets de onze arbres issus de [Tree Small 02](https://polyhaven.com/a/tree_small_02). Les bosquets utilisent des vues obliques calculées dans Blender Cycles. Les plans orientés vers le visiteur évitent les coupes horizontales depuis les terrasses. Pour les régénérer, placer le glTF et ses dépendances dans `.tools/raw` et exécuter `blender -b --factory-startup -P architecture/woodland.py` depuis la racine du dépôt. Ces deux ressources Poly Haven sont sous licence CC0. Le nombre de vues affichées varie avec l’altitude. Les plantations proches sont regroupées par zone pour écarter celles hors champ.
+Le relief proche, la route et les places de stationnement sont modélisés dans `estate.js`. Le fond montagneux utilise [Alps Field](https://polyhaven.com/a/alps_field). Les arbres situés à moins de 68 m du centre utilisent les trois modèles de `assets/orchard.glb`. Pour les reconstruire, lancer `blender -b --factory-startup -P architecture/orchard.py`. Les troncs, les branches et les rameaux pliés conservent leur orientation en 3D. Le feuillage utilise une texture découpée. Les deux niveaux de détail sont choisis arbre par arbre, selon la distance à la caméra et la taille du houppier. La sonde du paysage garde six faces de 512 pixels. Au-delà de cette limite, la forêt combine deux bosquets de onze arbres issus de [Tree Small 02](https://polyhaven.com/a/tree_small_02). Les bosquets utilisent des vues obliques calculées dans Blender Cycles. Les plans orientés vers le visiteur évitent les coupes horizontales depuis les terrasses. Pour les régénérer, placer le glTF et ses dépendances dans `.tools/raw` et exécuter `blender -b --factory-startup -P architecture/woodland.py` depuis la racine du dépôt. Ces deux ressources Poly Haven sont sous licence CC0. Le nombre de vues affichées varie avec l’altitude. Les plantations proches sont regroupées par zone pour écarter celles hors champ.
 
 Dans le jardin, vingt arbres en volume utilisent des troncs et des branches simplifiés à partir de Tree Small 02 et un feuillage géométrique réparti selon le modèle original. Pour régénérer `assets/canopy.glb`, placez les fichiers source 1K `tree_small_02.gltf` et `tree_small_02.bin` dans `.tools/raw/` et lancez `node architecture/tree.mjs`. Les trois niveaux de détail utilisent 7 300, 3 100 et 1 160 feuilles. De près, chaque feuille est pliée le long de sa nervure et utilise les textures du modèle source. Les arbres partagent leurs maillages par instanciation.
 
@@ -68,7 +90,7 @@ Certains modèles glTF et une partie des textures proviennent de [Poly Haven](ht
 
 Choisissez « Explorer les jardins », puis « Hall » et « Ascenseurs ». Les deux cabines desservent le rez-de-jardin et les quatorze étages. Sur le palier, cliquez sur la porte ou sur « Entrer dans le logement ». Le bouton « Palier » permet de repartir depuis un appartement. Vous pouvez aussi rejoindre les portes à pied. Les commandes de l’ascenseur sont accessibles en cliquant sur une cabine.
 
-La galerie ouest du hall mène aux deux cabines. Leur gaine est visible sur le côté de la tour. Le hall et le palier partagent les coordonnées de `lift-layout.js`. Le palier reste une scène 3D distincte, raccordée aux cabines portes fermées. À l’ouverture de la porte, deux caméras alignées montrent le salon à travers le seuil. Dans le salon, approchez-vous de la porte derrière le canapé pour revenir au palier. Ces ajouts sont modélisés dans Three.js. Le fichier Blender d’origine reste inchangé.
+La galerie ouest du hall mène aux deux cabines. Leur gaine est visible sur le côté de la tour. Le hall et le palier partagent les coordonnées de `lift-layout.js`. Le palier reste une scène 3D distincte, raccordée aux cabines portes fermées. À l’ouverture de la porte, deux caméras alignées montrent le salon à travers le seuil. Quand la cabine s’immobilise portes fermées, le moteur prépare la carte d’ombres de l’étage choisi à partir d’une vue hors écran de 16 × 10 pixels. La résolution de la visite reste inchangée. Dans le salon, approchez-vous de la porte derrière le canapé pour revenir au palier. Ces ajouts sont modélisés dans Three.js. Le fichier Blender d’origine reste inchangé.
 
 Testez les deux cabines, le retour au jardin et les accès directs en lançant `node architecture/circulation.cjs` après l’export hors ligne ou en ajoutant l’adresse du serveur local en argument.
 
@@ -76,7 +98,7 @@ Pour suivre les transitions en mouvement, utilisez `node architecture/transition
 
 ## Jardins et éclairage
 
-La compétence locale [solena-render](.agents/skills/solena-render/SKILL.md) réunit les fichiers à modifier, les commandes de rendu et les tests. Le calcul Cycles `--accent` éclaire indirectement les plafonds et les boiseries. La composition ajoute cette passe aux deux cartes de l’appartement type avant export. Le fichier Blender source et les bandes de mobilier particulières aux duplex et au penthouse restent indépendants de cette passe.
+La compétence locale [solena-render](.agents/skills/solena-render/SKILL.md) réunit les fichiers à modifier, les commandes de rendu et les tests. Le calcul Cycles `--accent` éclaire indirectement les plafonds et les boiseries. La passe Cycles `--contact` échantillonne l’occlusion à 31 cm avec 48 rayons par texel. La composition la combine avec les ombres existantes sur les cartes de jour et de nuit de l’appartement type, sans passe supplémentaire à chaque image. Les fibres du canapé modulent la normale et la rugosité au fil des plis. Les veines et l’angle du regard modulent le reflet précalculé du marbre. Le fichier Blender source et les bandes de mobilier particulières aux duplex et au penthouse restent indépendants de cette passe.
 
 `microfinish.js` crée trois petites textures de relief répétables pour le bois, la pierre et le lin. Leur intensité diminue avec la distance. La variation des massifs et la forme des arbres dépendent de leur position pour conserver les mêmes silhouettes après rechargement.
 
@@ -138,10 +160,11 @@ node architecture/furniture.cjs --garden
 blender -b --factory-startup --python-exit-code 1 --python architecture/residence.py -- assemble
 blender -b architecture/ClickHouse.blend --python-exit-code 1 --python architecture/cycles.py
 blender -b architecture/ClickHouse.blend --python-exit-code 1 --python architecture/cycles.py -- --accent
-python architecture/compose.py --accent
+blender -b architecture/ClickHouse.blend --python-exit-code 1 --python architecture/cycles.py -- --contact
+python architecture/compose.py --accent --contact
 node architecture/lightmap.cjs
 blender -b architecture/ClickHouse.blend --python-exit-code 1 --python architecture/cycles.py -- --night
-python architecture/compose.py --night --accent
+python architecture/compose.py --night --accent --contact
 node architecture/lightmap.cjs --night
 node architecture/export.cjs --plans
 for floor in 10 11 12 13 14; do

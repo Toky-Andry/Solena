@@ -8,12 +8,12 @@ import {onyx,elm,denim,painting,carpet,surface,flat,box,oval,tube,part,rod,mat,p
 
 import {model,finish,furnish} from './library.js';
 
-const [armchair,sideTable,pendant,alocasia,coffeeTable,terraceSofa,houseplant,flax,islandStone]=await Promise.all([
+const [armchair,sideTable,pendant,alocasia,coffeeTable,terraceSofa,houseplant,flax,islandStone,tulips]=await Promise.all([
   model('mid_century_lounge_chair'),model('side_table_01'),
   model('modern_ceiling_lamp_01'),model('potted_plant_02'),
   model('modern_coffee_table_02'),
   model('sofa_02'),model('potted_plant_04'),
-  finish('flax',0xfff8ed,2,2),finish('calacatta',0xfff9f1,1,1,.65)
+  finish('flax',0xfff8ed,2,2),finish('calacatta',0xfff9f1,1,1,.65),model('tulips')
 ]);
 
 pendant.traverse(piece=>{
@@ -168,6 +168,8 @@ solid(-2.86,2.4,1.49,1.41);
 vase(-2.66,.49,2.48,.96,0x7e472b);
 b(black,-3.11,.52,2.22,.4,.06,.27).rotation.y=.26;
 b(linen,-3.11,.563,2.22,.37,.04,.28).rotation.y=.12;
+// Keep the original proxies for lightmap chart packing only.
+const bouquetStart=flat.children.length;
 for(let i=0;i<9;i++) {
   const x=-2.66+Math.cos(i*2.4)*.14;
   const y=1.05+Math.sin(i*3.6)*.06;
@@ -182,6 +184,7 @@ for(let i=0;i<9;i++) {
   const leaf=ball(0x455733,x,.9,z,.027,.095,.009);
   leaf.rotation.z=Math.cos(i)*1.05;
 }
+replaced.push(...flat.children.slice(bouquetStart));
 furnish(flat,sideTable,-1.17,.044,2.38,-Math.PI/2,[.87,.91,.87]);
 solid(-1.17,2.38,.40,.49);
 furnish(flat,houseplant,-1.17,.544,2.38,.46,[.72,.72,.72]);
@@ -476,6 +479,17 @@ await lightApartment(flat,surface);
 // Upholstery accents are attached after unwrapping so they cannot move the
 // Cycles charts. A folded flax throw follows the armrest and drops past it.
 const accents=new T.Group();
+// One double-sided mesh for the entire bouquet, with gradients baked into
+// the blades and petals. The pendant contributes a soft amber fill.
+const petals=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.68});
+petals.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
+    'outgoingLight+=diffuseColor.rgb*vec3(.34,.25,.17);\n#include <opaque_fragment>');
+};
+const flowers=new T.Mesh(tulips.getObjectByName('Tulips').geometry,petals);
+flowers.position.set(-2.66,.831,2.48);
+flowers.castShadow=flowers.receiveShadow=true;
+flat.add(flowers);
 // The landing supplies the animated leaf while the shared doorway is open.
 export const closedDoor=new T.Group();
 const entranceOak=await finish('walnut',0xd7ab82,1,1,.63);

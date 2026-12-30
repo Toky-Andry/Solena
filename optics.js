@@ -58,7 +58,10 @@ export function optics(renderer){
       c*=mix(vec3(1.),vec3(.966,1.022,1.09),indoor);
       c+=bloom*(.068+.093*night+.041*sunset+.047*indoor);
       c+=vec3(.001,.002,.004)*indoor*(1.-smoothstep(.02,.26,l));
-      c+=c*(.083-.073*night)*(c-.16)*(1.-c);
+      // A restrained split tone preserves neutral stone in the midrange.
+      float shade=1.-smoothstep(.0,.23,l);
+      c*=mix(vec3(1.),vec3(.91,1.015,1.072),shade*(1.-night));
+      c+=c*(.114-.083*night)*(c-.165)*(1.-c);
       vec3 peak=max(vec3(0.),c-.76);
       c-=peak*peak*.86;
       vec2 p=coord-.5;

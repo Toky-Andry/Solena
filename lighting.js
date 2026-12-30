@@ -156,7 +156,9 @@ export async function lightApartment(group,texture) {
     const material=mesh.material=mesh.material.clone();
     material.lightMap=dayMap;
     material.lightMapIntensity=3.25*Math.PI;
-    const mode=material.metalness===.25?'mirror':material.roughness<.48?'polished':'matte';
+    const stone=material.userData.stone || material.userData.finish==='calacatta';
+    if(stone)material.roughness=Math.min(material.roughness,.34);
+    const mode=material.metalness===.25?'mirror':stone?'marble':material.roughness<.48?'polished':'matte';
     const woven=material.name==='woven';
     const drape=material.name==='drape';
     material.customProgramCacheKey=()=>(drape?'drape':woven?'woven':mode)+(material.userData.finish||'');
@@ -181,9 +183,27 @@ export async function lightApartment(group,texture) {
                      +texture2D(map,p.xy).rgb*weight.z;
           // A soft pile picks up light along the silhouette of the cushions.
           float nap=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));
-          vec3 yarn=mix(thread,vec3(.014,.071,.208),.48);
-          diffuseColor.rgb*=yarn*(.94+.68*nap*nap);
+          vec3 yarn=mix(thread,vec3(.017,.074,.18),.38);
+          float pile=dot(thread,vec3(.26,.59,.15));
+          diffuseColor.rgb*=yarn*(.97+.56*nap*nap);
         `);
+        // Reuse the prefiltered woven albedo. Tangents come from the
+        // projected surface, so the nap follows the armrest around bends.
+        shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+          #include <normal_fragment_maps>
+          vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition);
+          vec3 ax=cross(dy,normal), ay=cross(normal,dx);
+          float det=dot(dx,ax);
+          vec3 slope=(dFdx(pile)*ax+dFdy(pile)*ay)*sign(det);
+          normal=normalize(normal-.0017*slope/max(abs(det),.0000001));
+          roughnessFactor=clamp(.89-.17*pile-.075*nap,.56,.97);
+        `);
+      }
+      if(woven || drape || material.userData.finish==='flax'){
+        shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+          float fuzz=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+          outgoingLight+=sqrt(max(outgoingLight,vec3(0.)))*fuzz*fuzz*.115;
+          #include <opaque_fragment>`);
       }
       if(mode!=='matte') addReflections(shader,probes,mode);
       // Smooth the highlight shoulder so white ceramics keep their detail.

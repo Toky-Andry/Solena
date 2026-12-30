@@ -49,6 +49,15 @@ export function addReflections(shader,texture,mode) {
     vec3 ray=reflect(normalize(vViewPosition*-1.),normal);
     vec3 image=sampleRoom(localPoint,inverseTransformDirection(ray,viewMatrix),1.2);
     outgoingLight=outgoingLight*.42+image*vec3(.031,.042,.062);
+  ` : mode==='marble' ? `
+    // The polished face reflects the room. Veins break up its polish,
+    // especially where the observer looks almost parallel to the slab.
+    vec3 view=normalize(vViewPosition);
+    vec3 ray=inverseTransformDirection(reflect(-view,normal),viewMatrix);
+    float rough=clamp(roughnessFactor+.17*(.54-dot(diffuseColor.rgb,vec3(.27,.62,.11))),.095,.57);
+    float fresnel=.047+.79*pow(1.-clamp(abs(dot(view,normal)),0.,1.),5.);
+    vec3 reflected=sampleRoom(localPoint,ray,clamp(rough*6.8-.25,.15,3.3));
+    outgoingLight=mix(outgoingLight,reflected*vec3(1.03,1.01,.98),fresnel*(1.-.65*rough));
   ` : `
     vec3 ray=reflect(-normalize(vViewPosition),normal);
     float grazing=pow(1.-abs(dot(normal,normalize(vViewPosition))),4.);

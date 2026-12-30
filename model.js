@@ -46,6 +46,10 @@ export function mat(color, map=null, roughness=.72, metalness=0) {
   if(map) {
     material.bumpMap=map;
     material.bumpScale=roughness>.5 ? .0035 : .0006;
+    if(map.source===onyx.source || map.source===calacatta.source){
+      material.userData.stone=true;
+      material.bumpScale=.00045;
+    }
   }
   return material;
 }
@@ -163,6 +167,10 @@ export const horizonGLSL=`
     float glow=clamp(dot(ray,solar),0.,1.);
     vec3 disc=mix(vec3(3.6,3.35,2.9),vec3(2.,1.65,.87),sunset)
       *smoothstep(.999884,.999931,glow)*(1.-night);
+    // The same aerial perspective is visible in the glazing and the sky.
+    float air=exp(-abs(ray.y-.024)*9.5);
+    color*=mix(vec3(.89,1.018,1.025),vec3(1.08,1.,.91),air);
+    color=mix(color,vec3(.46,.57,.63),.115*air);
     if(sunset==0.) return color+disc;
     float horizon=exp(-abs(ray.y-.055)*4.3);
     vec3 warm=mix(vec3(.34,.26,.54),vec3(1.25,.51,.19),horizon);

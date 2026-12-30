@@ -68,7 +68,9 @@ for(const side of [-1,1]) {
   }
 }
 export function opening(progress) {
+  const previous=slider.progress();
   slider.progress(T.MathUtils.clamp(progress,0,1));
+  return previous;
 }
 
 const deck=await finish('deck',0xf2cfaf,5,1,.8);

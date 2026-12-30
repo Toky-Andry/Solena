@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {estate,forestView,setEstateDetail} from './estate.js';
+import {mountBooking} from './lib/booking';
 import {closedDoor} from './apartment.js';
 import {prepareFurniture,furnitureDetail,cullFurniture,restoreFurniture} from './geometry.js';
 import {world,base,flat} from './model.js';
@@ -63,6 +64,8 @@ const ease=t=>t*t*(3-2*t);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const keys=new Set();
 let level=10, plan, crossing=false;
+const booking=mountBooking(main,()=>level,signal);
+const modalOpen=()=>dialog.open || liftDialog.open || booking.dialog.open;
 let room=0;
 let outsideLight=false;
 function lighting(outdoor) {
@@ -196,13 +199,13 @@ function schedulePool(){
 function animatePool(now) {
   poolRequest=0;
   if(!animated() || (reduced.matches && !spinning)) return;
-  if(spinning && !flight && !dialog.open){
+  if(spinning && !flight && !modalOpen()){
     orbit(azimuth+.00019*Math.min(45,now-lastSpin));
     lastSpin=now;
     schedulePool();
     return;
   }
-  if(!solarTween?.isActive() && !flight && !drag && !keys.size && !dialog.open && !liftDialog.open && now-poolFrame>12){
+  if(!solarTween?.isActive() && !flight && !drag && !keys.size && !modalOpen() && now-poolFrame>12){
     // Water and wind only change shader time. Reuse the camera, visibility
     // and projected DOM labels until the next interaction.
     poolFrame=now;
@@ -344,6 +347,7 @@ function resize(paint=true) {
 }
 function selectLevel(n,paint=true) {
   level=clamp(n,1,14);
+  booking.rate(level);
   get('#ambience').textContent=selectInterior(level);
   setFloor(level);
   plan=changePlan(level);
@@ -654,6 +658,7 @@ function ride(to){
         setLanding(to);
         upstairs=!!to;
         renderer.shadowMap.needsUpdate=true;
+        if(to)prepareLandingView(end);
       }
       return t===1?arrival:blend(facing,raised,u);
     }},
@@ -662,9 +667,35 @@ function ride(to){
     motion(exit,end,920,u=>liftDoors(car,1-u))
   ],to?landing:lobby);
 }
+const doorApproach=1.52;
+function prepareLandingView(arrival){
+  // The car is stationary and closed. Populate the actual floor's sunlight
+  // shadow map before the first moving frame that looks through the door.
+  const target=new THREE.WebGLRenderTarget(16,10);
+  target.texture.colorSpace=THREE.SRGBColorSpace;
+  const saved=renderer.getRenderTarget(),near=camera.near;
+  const wasVisible=closedDoor.visible,wasMasked=maskRooms;
+  const view=toBuilding({...arrival,z:doorApproach,pitch:0});
+  const previous=opening(1);
+  try{
+    portal=true;
+    renderer.setRenderTarget(target);
+    camera.near=depth-doorApproach+.04;
+    setCamera(view,innerWidth,innerHeight);
+    renderWorld(view,innerWidth/innerHeight);
+  }finally{
+    opening(previous);
+    portal=false;
+    closedDoor.visible=wasVisible;
+    maskRooms=wasMasked;
+    camera.near=near;
+    renderer.setRenderTarget(saved);
+    target.dispose();
+  }
+}
 function apartmentDoor(reverse){
   if(flight) return;
-  const lobbySide={...inside(destinations[landing]),z:1.52,pitch:0};
+  const lobbySide={...inside(destinations[landing]),z:doorApproach,pitch:0};
   const end={...lobbySide,z:depth+1.35};
   const home=toBuilding(end),salon=inside(destinations[2]);
   let initialized=false;
@@ -866,7 +897,7 @@ tour.onpointerup=e=>{
 };
 let lastStep=0;
 function step(now) {
-  if(!keys.size || flight || dialog.open || liftDialog.open) {
+  if(!keys.size || flight || modalOpen()) {
     keys.clear();
     lastStep=0;
     return;
@@ -941,7 +972,7 @@ pad.onpointermove=e=>{
 pad.onlostpointercapture=pad.onpointercancel=releasePad;
 window.addEventListener('blur',()=>{keys.clear();releasePad();},{signal});
 document.addEventListener('keydown',e=>{
-  if(dialog.open || liftDialog.open) return;
+  if(modalOpen()) return;
   const key=e.key.toLowerCase();
   if(key==='escape') visit(0);
   if(flight) return;

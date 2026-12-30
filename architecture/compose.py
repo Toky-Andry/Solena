@@ -25,7 +25,19 @@ if '--accent' in sys.argv:
     # Preserve the hue of the bounce while rolling off near-emitter peaks.
     accent*=((.26 if night else .51)/(1+.64*accent.max(axis=2,keepdims=True)))
     light+=accent
-light*=np.maximum(.33,1.-1.12*contact[:,:,None])
+if '--contact' in sys.argv:
+    near=np.load(root/'near-occlusion.npy')
+    if near.shape!=contact.shape or not np.isfinite(near).all():
+        raise ValueError('Invalid Cycles contact map')
+    # Mix the two ray estimates instead of multiplying the same shadow twice.
+    # A small warm bounce remains in crevices even at night.
+    occlusion=1-np.clip(near,0,1)
+    shade=np.maximum(.29,1.-.85*contact-.44*occlusion)
+    light*=shade[:,:,None]
+    light*=1.-occlusion[:,:,None]*np.array([.008,.039,.068],np.float32)
+else:
+    light*=np.maximum(.33,1.-1.12*contact[:,:,None])
 nearest=distance_transform_edt(~used,return_distances=False,return_indices=True)
-light=gaussian_filter(light[tuple(nearest)],(1.11,1.11,0))
+sigma=.83 if '--contact' in sys.argv else 1.11
+light=gaussian_filter(light[tuple(nearest)],(sigma,sigma,0))
 (np.clip(light/4,0,1)**(1/2.2)*255).astype('uint8').tofile(root/('night.rgb' if night else 'illumination.rgb'))

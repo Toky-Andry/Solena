@@ -204,7 +204,7 @@ export function setEstateDetail(y){
   const t=T.MathUtils.smoothstep(y,3,24);
   for(const layer of layers)layer.count=Math.round(T.MathUtils.lerp(layer.userData.nearCount,layer.instanceMatrix.count,t));
 }
-const groups=[[],[]],groves=[[],[]];
+const groups=[[],[]],groves=[[],[],[]];
 const stands=new Set();
 for(const tree of trees){
   const r=Math.hypot(tree.x,tree.z);
@@ -215,7 +215,12 @@ for(const tree of trees){
     if(stands.has(cell))continue;
     stands.add(cell);
   }
-  (cluster?groups:groves)[tree.angle>1.57?1:0].push(tree);
+  const variant=tree.angle>1.57?1:0;
+  if(cluster)groups[variant].push(tree);
+  else {
+    const slender=Math.sin(tree.x*.13+tree.z*.31)+.7*Math.cos(tree.z*.45)>.63;
+    groves[slender?2:variant].push(tree);
+  }
   // Darken the terrain under the entire root zone, including distant slopes
   // beyond the dynamic shadow camera. Vertex colors cost no extra draw pass.
   const shade=terrain.attributes.color,step=560/132;
@@ -229,7 +234,7 @@ for(const tree of trees){
     }
   }
 }
-// Branches and folded sprays are genuine 3D geometry. The four instance
+// Branches and folded sprays are genuine 3D geometry. The six instance
 // buffers share the same tree transforms and never turn to face the viewer.
 const canopy=new T.MeshBasicMaterial({map:top,alphaTest:.41,side:T.DoubleSide,vertexColors:true});
 const trunks=new T.MeshBasicMaterial({map:bark,color:0xc3aa91});
@@ -279,7 +284,11 @@ for(const [form,group] of groves.entries()){
       obj.position.set(x,y-.045,z);
       obj.updateMatrix();
       row.setMatrixAt(j,obj.matrix);
-      if(leaves)row.setColorAt(j,new T.Color(.66+.48*hue,.83+.23*hue,1.27-.48*hue));
+      if(leaves){
+        const tint=form===2?new T.Color(.69+.22*hue,.89+.15*hue,1.21-.24*hue):
+          new T.Color(.66+.48*hue,.83+.23*hue,1.27-.48*hue);
+        row.setColorAt(j,tint);
+      }
     });
     // The same padded bound is used for both bark and foliage.
     const volumes=group.map(({x,y,z,h})=>new T.Sphere(new T.Vector3(x,y+h*.5,z),.79*h+.45));

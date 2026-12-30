@@ -10,6 +10,9 @@ scene=bpy.context.scene
 scene.render.engine='CYCLES'
 night='--night' in sys.argv
 accent='--accent' in sys.argv
+contact='--contact' in sys.argv
+if contact and (night or accent or '--floor' in sys.argv):
+    raise ValueError('The contact pass uses the shared apartment geometry')
 if accent and (night or '--floor' in sys.argv):
     raise ValueError('Bake the shared accent pass separately')
 scene.cycles.samples=20 if night else 40
@@ -94,6 +97,11 @@ if floor:
     from planlights import setup
     setup(scene,int(floor))
     scene.cycles.samples=18
+if contact:
+    # One deterministic camera sample and 48 visibility rays per texel.
+    scene.cycles.samples=1
+    scene.cycles.use_adaptive_sampling=False
+    scene.cycles.use_denoising=False
 tri=np.fromfile(root/f'geometry{floor}.bin',dtype=np.float32).reshape(-1,8)
 groups=np.array(json.loads((root/f'reflectance{floor}.json').read_text()),dtype=np.float32)
 verts=tri[:,[0,2,1]].copy()
@@ -115,8 +123,15 @@ for i,(_,r,g,b) in enumerate(groups):
     material=bpy.data.materials.new('Diffuse %d'%i)
     material.use_nodes=True
     tree=material.node_tree
-    diffuse=tree.nodes.new('ShaderNodeBsdfDiffuse')
-    diffuse.inputs[0].default_value=(r,g,b,1)
+    if contact:
+        ao=tree.nodes.new('ShaderNodeAmbientOcclusion')
+        ao.inputs['Distance'].default_value=.31
+        ao.samples=48
+        diffuse=tree.nodes.new('ShaderNodeEmission')
+        tree.links.new(ao.outputs['Color'],diffuse.inputs['Color'])
+    else:
+        diffuse=tree.nodes.new('ShaderNodeBsdfDiffuse')
+        diffuse.inputs[0].default_value=(r,g,b,1)
     tree.links.new(diffuse.outputs[0],tree.nodes.get('Material Output').inputs[0])
     dest=tree.nodes.new('ShaderNodeTexImage')
     dest.image=target
@@ -131,10 +146,16 @@ obj.select_set(True)
 bpy.context.view_layer.objects.active=obj
 scene.render.bake.use_clear=True
 print('Baking',N//3,'faces',flush=True)
-bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},margin=3,margin_type='EXTEND')
+if contact:
+    bpy.ops.object.bake(type='EMIT',margin=3,margin_type='EXTEND')
+else:
+    bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},margin=3,margin_type='EXTEND')
 pixels=np.empty(2048*2048*4,dtype=np.float32)
 target.pixels.foreach_get(pixels)
 rgb=pixels.reshape(2048,2048,4)[:,:,:3]
 print('Cycles linear',np.percentile(rgb,[5,25,50,75,95,99]),flush=True)
 output='accent.npy' if accent else (f'cycles{floor}-night.npy' if night else f'cycles{floor}.npy')
-np.save(root/output,rgb)
+if contact:
+    np.save(root/'near-occlusion.npy',rgb[:,:,0])
+else:
+    np.save(root/output,rgb)

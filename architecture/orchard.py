@@ -1,4 +1,4 @@
-"""Two metre-scale, wind-ready mid-distance trees, built in Blender.
+"""Three metre-scale, wind-ready mid-distance trees, built in Blender.
 The UVs on the folded sprays select a leafy patch of the Cycles crown atlas.
 Run from the project root with blender -b --python architecture/orchard.py.
 """
@@ -45,7 +45,7 @@ class Mesh:
 def direction(a):
     return Vector((cos(a),sin(a),0))
 
-for form in range(2):
+for form in range(3):
     wood=Mesh()
     canopy=Mesh()
     rand=Random(327+form)
@@ -56,25 +56,37 @@ for form in range(2):
     radii=[.34,.208,.168,.127,.086,.051,.018]
     for i in range(6):
         wood.branch(spine(i/6),spine((i+1)/6),radii[i],radii[i+1],8)
-    for i in range(19):
-        t=i/19
+    branches=[19,22,23][form]
+    for i in range(branches):
+        t=i/branches
         a=2.4*i+rand.uniform(-.27,.27)
         root=spine(.245+.627*t)
         # One tree has a high central leader, the other a spreading crown.
-        radius=(2.61+form*.9)*sqrt(1-t)*rand.uniform(.73,1.15)
+        radius=[2.73,3.59,2.28][form]*sqrt(1-t)*rand.uniform(.73,1.15)
+        if form==2:
+            radius*=.76+.61*sin(t*pi)
         radius*=1+.14*cos(3*a+.4*form)
         tip=direction(a)*radius+Z*(4.67+4.66*t+rand.uniform(-.51,.51))
         tip+=direction(.12)*(.54*form*t)
+        if form==2:
+            tip.z+=.51*t-.58*(1-t)
         elbow=root.lerp(tip,.53)+direction(a+1.54)*.23-Z*.26
         wood.branch(root,elbow,.119*(1-.48*t),.065)
         wood.branch(elbow,tip,.065,.012)
+        # A fork carries the lowermost lateral leaves instead of leaving
+        # them suspended in space when seen from under the canopy.
+        fork=elbow.lerp(tip,.42)+direction(a-1.94)*.93+Z*(.30+.44*t)
+        wood.branch(elbow,fork,.041,.008,3)
         for j in range(4):
             # Four permanently oriented, folded boughs per branch, with
             # separate tips catching the light as the camera moves around.
             b=a+(j-1.5)*1.42+rand.uniform(-.29,.29)
-            start=elbow.lerp(tip,[.4,.88,1.,.22][j])
+            start=fork if j==0 else elbow.lerp(tip,[.4,.88,1.,.22][j])
             length=rand.uniform(1.64,2.27)*(1-.175*t)
             rise=[.15,.48,.77,1][j]+.28*t-.17*form+.15*sin(4*a+j)
+            if form==2:
+                length*=.79
+                rise+=.48*t-.13
             axis=(direction(b)*[1,.82,.73,.38][j]+Z*rise).normalized()*length
             cross=direction(b+pi*.5)*((.60+.085*cos(3*b))*length)
             arch=axis.normalized().cross(cross)*.34

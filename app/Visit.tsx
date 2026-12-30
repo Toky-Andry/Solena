@@ -3,6 +3,7 @@
 import {useEffect, useRef} from 'react';
 
 const icons = {
+  calendar:'M4 5h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM3 10h18M7 3v4M17 3v4M8 15l3 3 5-5',
   day:'M12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5m0-15.6-1.5 1.5M5.7 18.3l-1.5 1.5M17.5 12a5.5 5.5 0 1 1-11 0 5.5 5.5 0 1 1 11 0',
   sunset:'M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 3v5m-3-3 3 3 3-3M2 10l2 2m18-2-2 2',
   night:'M21.5 14.2A9.7 9.7 0 0 1 9.8 2.5a9.8 9.8 0 1 0 11.7 11.7ZM17 3v6m-3-3h6',
@@ -74,6 +75,7 @@ export default function Visit() {
         <button id="night" aria-label="Nuit" aria-pressed="false"><Icon name="night" /><span>Nuit</span></button>
       </div>
       <button className="glass" id="info" aria-label="La résidence" aria-haspopup="dialog"><Icon name="info" /><span>La résidence</span></button>
+      <button id="reserve" aria-haspopup="dialog"><Icon name="calendar" /> Réserver</button>
       <button className="glass circle" id="full" aria-label="Plein écran"><Icon name="full" /></button>
     </header>
     <div id="orbit" role="group" aria-label="Tourner autour de la résidence">
@@ -107,6 +109,7 @@ export default function Visit() {
         <button data-room="3">Salle de bain</button>
         <button data-room="4">Suite</button>
       </div>
+      <button id="stayRate" aria-haspopup="dialog"><span><strong id="rate" /> / nuit</span> <span>Réserver <Icon name="arrow" /></span></button>
       <button id="enter">Visiter l’appartement <Icon name="arrow" /></button>
       <button id="garden"><Icon name="leaf" /> Explorer les jardins</button>
     </section>
@@ -121,6 +124,41 @@ export default function Visit() {
     </section>
     <nav aria-label="Points de visite"></nav>
     <div id="status" role="status">Chargement de la résidence…</div>
+    <dialog id="booking" aria-labelledby="stayTitle">
+      <div className="stayLayout">
+        <aside id="stayCover">
+          <div className="stayBrand"><Seal /> ClickHouse</div>
+          <div className="stayLegend"><span id="stayFloor" /><strong id="stayType" /><span id="stayCapacity" /></div>
+        </aside>
+        <div className="stayBody">
+          <button id="closeBooking" className="circle" aria-label="Fermer la réservation">×</button>
+          <h2 id="stayTitle" tabIndex={-1}>Votre séjour</h2>
+          <form id="stayForm">
+            <label>Logement<select id="stayUnit" required /></label>
+            <div className="stayDates">
+              <label>Arrivée<input id="arrivalDate" type="date" required /></label>
+              <label>Départ<input id="departureDate" type="date" required /></label>
+            </div>
+            <div className="guestRow">
+              <span>Voyageurs</span>
+              <button id="lessGuests" type="button" className="circle" aria-label="Retirer un voyageur"><Icon name="minus" /></button>
+              <span id="guestCount" aria-live="polite" />
+              <button id="moreGuests" type="button" className="circle" aria-label="Ajouter un voyageur"><Icon name="plus" /></button>
+            </div>
+            <div className="stayBill"><span id="subtotal" /><strong id="stayTotal" /></div>
+            <div id="availability" role="status" />
+            <button id="nextDates" type="button" hidden />
+            <button className="stayPrimary" id="confirmStay" type="submit">Confirmer la réservation <Icon name="arrow" /></button>
+          </form>
+          <section id="stayReceipt" hidden>
+            <p id="stayMessage" role="status" />
+            <div id="stayItems" />
+          </section>
+          <p id="stayNote" />
+          <button id="manageStays" type="button">Mes réservations</button>
+        </div>
+      </div>
+    </dialog>
     <dialog id="liftDialog" aria-labelledby="liftTitle">
       <button id="closeLift" className="circle" aria-label="Fermer les ascenseurs">×</button>
       <div className="liftBrand">ClickHouse <span>Résidences</span></div>

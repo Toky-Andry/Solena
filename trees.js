@@ -53,16 +53,18 @@ function crown(count,scale,detailed){
     const exposure=T.MathUtils.smoothstep(p.getY(mid),1.7,4.1);
     const tint=(.8+.14*Math.sin(i*4.37)+.12*cluster)*(.84+.2*exposure);
     const light=Math.min(5.3,1.3+c.getY(mid)*10.8)*tint;
-    const roll=.46*Math.sin(i*2.37);
+    const roll=.59*Math.sin(i*2.37);
+    const curl=.52+.43*Math.sin(i*1.34);
+    const bias=.16*Math.cos(3.72*i);
     function vertex(t,w,bend){
       const mix=(attr)=>((1-t)*attr(first)+t*attr(first+4)+w*.5*(attr(first+3)-attr(first+1)));
       const coord=j=>{
         const f=n=>p.getComponent(n,j);
         return f(mid)+(mix(f)-f(mid))*scale;
       };
-      pos.push(coord(0),coord(1)+scale*(bend+w*.042*roll),coord(2));
+      pos.push(coord(0),coord(1)+scale*(bend*curl+w*.042*roll+.023*t*t*bias),coord(2));
       uv.push((x+t*rx-w*ry*k)/512,(y+t*ry+w*rx*k)/512);
-      const l=light*(.82+.26*t-.07*Math.abs(w));
+      const l=light*(.77+.35*t-.066*Math.abs(w))*(1.+bias);
       // Copper tips, cooler shaded leaves, and a few mature ochre leaves.
       const mature=i%37===0;
       colors.push(l*(mature?1.78:.91+.22*exposure+.12*cluster),
@@ -153,6 +155,21 @@ export function ornamentalGrass(sites) {
         const n=offset+j*2;
         indices.push(n-2,n-1,n,n,n-1,n+1);
       }
+    }
+  }
+  // A few straw-coloured seed heads on fine arching stems. The wind
+  // deforms these through the same UV ramp as the blades, in one batch.
+  for(let i=0;i<5;i++){
+    const a=2.4*i,dx=Math.cos(a),dz=Math.sin(a),h=.56+.12*Math.cos(i*4);
+    const base=vertices.length/3;
+    for(const [j,[t,w]] of [[0,.003],[.76,.003],[.83,.014],[.96,.009],[1,.001]].entries()){
+      const r=.19*t*t+.03;
+      for(const s of [-1,1]){
+        vertices.push(dx*r-s*dz*w,h*t,dz*r+s*dx*w);
+        colors.push(...(j<2?[.19,.235,.064]:[.68,.51,.22]));
+        uv.push(t,(s+1)/2);
+      }
+      if(j){const n=base+2*j;indices.push(n-2,n-1,n,n,n-1,n+1)}
     }
   }
   const shape=new T.BufferGeometry();
