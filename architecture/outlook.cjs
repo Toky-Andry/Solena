@@ -23,6 +23,7 @@ const assert=require('node:assert/strict');
  }
  const width=()=>p.locator('#tour canvas').evaluate(c=>c.width);
  const w=await width();
+ assert.equal(w,1440);
  await p.emulateMedia({reducedMotion:'no-preference'});
  await p.click('#spin');
  const fps=await p.evaluate(async()=>{
@@ -48,6 +49,41 @@ const assert=require('node:assert/strict');
  await p.mouse.up();
  assert.equal(await width(),w);
  await shot('view13');
+ if(process.argv.includes('--forest')){
+   // Sweep the visible woodland from a high terrace. Drive the same pointer
+   // handler as a visitor, sampling both framebuffer dimensions every frame.
+   assert.equal(await p.locator('#floor').textContent().then(Number),13);
+   for(const mode of ['day','sunset','night']){
+     await p.emulateMedia({reducedMotion:'reduce'});
+     await p.click('#'+mode);
+     await p.emulateMedia({reducedMotion:'no-preference'});
+     await p.waitForSelector('main:not(.moving)');
+     await p.mouse.move(680,310);
+     await p.mouse.down();
+     const report=await p.evaluate(async()=>{
+       const target=document.querySelector('#tour'),canvas=target.querySelector('canvas');
+       const frame=()=>new Promise(requestAnimationFrame);
+       const times=[];
+       let last=await frame();
+       for(let j=-15;j<=180;j++){
+         const x=680+550*Math.sin(j*Math.PI/90);
+         target.dispatchEvent(new PointerEvent('pointermove',{clientX:x,clientY:310}));
+         const now=await frame();
+         if(canvas.width!==1440 || canvas.height!==810)throw Error('Forest render resized');
+         if(j>0)times.push(now-last);
+         last=now;
+       }
+       times.sort((a,b)=>a-b);
+       return {fps:+(1000*times.length/times.reduce((a,b)=>a+b,0)).toFixed(1),
+         p90:+times[Math.floor(times.length*.9)].toFixed(1),max:+times.at(-1).toFixed(1)};
+     });
+     // Release away from the drag origin to avoid selecting the floor.
+     await p.mouse.move(689,310);
+     await p.mouse.up();
+     console.log('Forest 1440x810',mode,report);
+     await shot('forest'+mode);
+   }
+ }
  console.log('orbit width',w,'floor',await p.locator('#number').textContent());
  assert.deepEqual(errors,[]);
  }finally{await browser.close()}

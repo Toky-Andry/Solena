@@ -1,4 +1,4 @@
-"""Three metre-scale, wind-ready mid-distance trees, built in Blender.
+"""Four metre-scale, wind-ready mid-distance trees, built in Blender.
 The UVs on the folded sprays select a leafy patch of the Cycles crown atlas.
 Run from the project root with blender -b --python architecture/orchard.py.
 """
@@ -45,6 +45,36 @@ class Mesh:
 def direction(a):
     return Vector((cos(a),sin(a),0))
 
+# The fir's radial tiers use the same proportions as the distant Cycles
+# stands. One raised centre per bough preserves the shared 5-vertex LOD.
+def silver_fir():
+    wood,canopy=Mesh(),Mesh()
+    rng=Random(74)
+    def leader(t):
+        return Vector((.09*t*t,.061*sin(5*t),9.92*t))
+    for j in range(6):
+        wood.branch(leader(j/6),leader((j+1)/6),.218-.034*j,.184-.034*j,7)
+    for i in range(100):
+        t=i/100
+        a=i*2.4+rng.uniform(-.23,.23)
+        length=(2.47*(1-t)**.73+.24)*rng.uniform(.73,1.14)
+        root=leader(.136+.862*t)
+        slope=rng.uniform(-.29,.18)+.92*t**4
+        axis=direction(a)*length*cos(slope)+Z*length*sin(slope)
+        cross=direction(a+pi*.5)*(.64*length)
+        roll=Z*rng.uniform(-.21,.21)*length
+        wood.branch(root,root+.68*axis,.042-.028*t,.008,3)
+        k=canopy.add(root-cross-roll,0,0)
+        canopy.add(root+cross+roll,1,0)
+        canopy.add(root+axis+cross+roll,1,1)
+        canopy.add(root+axis-cross-roll,0,1)
+        canopy.add(root+.5*axis+Z*(.13*length),.5,.5)
+        for j in range(4):
+            canopy.faces.append((k+j,k+(j+1)%4,k+4))
+    wood.emit('timber3')
+    canopy.emit('crown3')
+
+silver_fir()
 for form in range(3):
     wood=Mesh()
     canopy=Mesh()

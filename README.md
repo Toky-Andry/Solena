@@ -58,7 +58,7 @@ Le démarrage en développement et la compilation copient les modèles et textur
 
 Le bouquet du salon utilise un maillage à couleurs par sommet pour les neuf tulipes et leurs feuilles. La commande `blender -b --factory-startup --python-exit-code 1 -P architecture/tulips.py` génère `assets/tulips.glb`. Les volumes simplifiés occupent leurs emplacements d’origine dans l’atlas de lumière et sont remplacés après le dépliage UV.
 
-Le profil du balcon comprend une gorge en bronze et un éclairage en retrait sous la pierre. Pour modifier uniquement cette section, utilisez `blender -b --factory-startup --python-exit-code 1 -P balcony.py -- --balcony-only`. Pour les appuis, montants et brise-soleil, utilisez `blender -b --factory-startup --python-exit-code 1 -P architecture/residence.py -- --facade-only`. Ces modèles sont répétés sur les quatorze niveaux dans le navigateur.
+Le profil du balcon comprend une gorge en bronze et un éclairage en retrait sous la pierre. Pour modifier uniquement cette section, utilisez `blender -b --factory-startup --python-exit-code 1 -P balcony.py -- --balcony-only`. Pour les appuis, les montants, les brise-soleil, les rails courbes, les cadres des spots et l’habillage de la gaine ouest, utilisez `blender -b --factory-startup --python-exit-code 1 -P architecture/residence.py -- --facade-only`. Ces modèles sont répétés sur les quatorze niveaux dans le navigateur.
 
 Pour régénérer le profil des balcons et les coussins du canapé, lancez `blender -b --factory-startup --python balcony.py` depuis la racine avec Blender 4.5. Une modification de la géométrie intérieure peut nécessiter de recalculer les textures d’éclairage avant de reconstruire le fichier autonome.
 
@@ -72,7 +72,13 @@ Le ciel utilise la radiance HDR d’Alps Field en 4K. Pour régénérer la textu
 
 Les pins parasols et les cyprès de `conifers.js` partagent leurs géométries entre les plantations. Trois niveaux de détail réduisent la densité des rameaux à distance.
 
-Le relief proche, la route et les places de stationnement sont modélisés dans `estate.js`. Le fond montagneux utilise [Alps Field](https://polyhaven.com/a/alps_field). Les arbres situés à moins de 68 m du centre utilisent les trois modèles de `assets/orchard.glb`. Pour les reconstruire, lancer `blender -b --factory-startup -P architecture/orchard.py`. Les troncs, les branches et les rameaux pliés conservent leur orientation en 3D. Le feuillage utilise une texture découpée. Les deux niveaux de détail sont choisis arbre par arbre, selon la distance à la caméra et la taille du houppier. La sonde du paysage garde six faces de 512 pixels. Au-delà de cette limite, la forêt combine deux bosquets de onze arbres issus de [Tree Small 02](https://polyhaven.com/a/tree_small_02). Les bosquets utilisent des vues obliques calculées dans Blender Cycles. Les plans orientés vers le visiteur évitent les coupes horizontales depuis les terrasses. Pour les régénérer, placer le glTF et ses dépendances dans `.tools/raw` et exécuter `blender -b --factory-startup -P architecture/woodland.py` depuis la racine du dépôt. Ces deux ressources Poly Haven sont sous licence CC0. Le nombre de vues affichées varie avec l’altitude. Les plantations proches sont regroupées par zone pour écarter celles hors champ.
+Le relief, la route et les places de stationnement sont modélisés dans `estate.js`. Le fond montagneux utilise [Alps Field](https://polyhaven.com/a/alps_field). Dans un rayon de 68 m autour de la tour, `assets/orchard.glb` fournit trois formes de feuillus et un sapin. Le tronc et les rameaux partagent la même transformation. Les rameaux gardent leur orientation en 3D et utilisent des textures découpées. Deux niveaux de détail sont choisis arbre par arbre selon la distance à la caméra et la taille du houppier. La sonde du paysage garde six faces de 512 pixels.
+
+Au-delà de 68 m, le navigateur utilise trois rendus obliques de groupes de 10 à 13 arbres calculés dans Cycles. Les groupes mélangent [Tree Small 02](https://polyhaven.com/a/tree_small_02) et des sapins à branches étagées. La hauteur des arbres, la proportion de sapins et les couleurs du sol varient suivant les zones. Le nombre de groupes affichés dépend de l’altitude. Les deux ressources Poly Haven sont sous licence CC0.
+
+Pour régénérer les quatre arbres, lancez `blender -b --factory-startup --python-exit-code 1 -P architecture/orchard.py`. Pour recalculer les trois bosquets et la texture du rameau de sapin, placez le glTF de Tree Small 02 et ses dépendances dans `.tools/raw` puis exécutez `blender -b --factory-startup --python-exit-code 1 -P architecture/woodland.py`. L’option `-- --gpu` active OptiX sur une carte compatible.
+
+La commande `node architecture/furniture.cjs --garden` prépare la scène Blender avec des arbres en volume, y compris au loin. Dans Cycles, les rameaux laissent passer une partie de la lumière. La brume sur les troncs et les houppiers dépend de la distance à la caméra et ne teinte pas l’éclairage indirect. L’export limite à 512 pixels les textures des jardins dans le fichier de travail. Les textures du navigateur conservent leur résolution d’origine.
 
 Dans le jardin, vingt arbres en volume utilisent des troncs et des branches simplifiés à partir de Tree Small 02 et un feuillage géométrique réparti selon le modèle original. Pour régénérer `assets/canopy.glb`, placez les fichiers source 1K `tree_small_02.gltf` et `tree_small_02.bin` dans `.tools/raw/` et lancez `node architecture/tree.mjs`. Les trois niveaux de détail utilisent 7 300, 3 100 et 1 160 feuilles. De près, chaque feuille est pliée le long de sa nervure et utilise les textures du modèle source. Les arbres partagent leurs maillages par instanciation.
 
@@ -210,9 +216,12 @@ Avec le serveur local sur le port 3014, chaque commande lance une nouvelle sessi
 node architecture/transitions.cjs --desktop --high-performance --floor=14 http://127.0.0.1:3014/
 node architecture/transitions.cjs --desktop --high-performance --entry-only --floor=6 http://127.0.0.1:3014/
 node architecture/benchmark.cjs --desktop --high-performance --gpu --walk --all --floor=6 http://127.0.0.1:3014/
+node architecture/outlook.cjs --high-performance --forest http://127.0.0.1:3014/
 ```
 
 Comparer le temps maximal du premier passage à celui du deuxième. À 60 images par seconde, une image dure environ 16,7 ms. Les résultats dépendent aussi du GPU indiqué par Chrome, de la fréquence de l’écran et du mode d’alimentation.
+
+L’option `--forest` mesure un balayage de la lisière depuis la terrasse du 13ᵉ étage en journée, au crépuscule et de nuit. Elle contrôle les deux dimensions du rendu à chaque image et enregistre les trois vues dans `.tools`.
 
 Pour mesurer un tour complet, lancer `node architecture/orbit.cjs http://127.0.0.1:3014/`. Ce test vérifie la largeur du canevas à chaque image, la visibilité des commandes sur mobile et la fréquence moyenne sur une rotation. Pour vérifier les neuf étapes d’un trajet vers le penthouse, lancer `node architecture/cabin.cjs http://127.0.0.1:3014/`.
 

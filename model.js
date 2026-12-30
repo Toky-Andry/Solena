@@ -19,7 +19,7 @@ function source(name){
 }
 // Start decoding late dependencies while the scene graph is being built.
 // A clone keeps each material's sampler and UV transform independent.
-for(const name of ['indirect','moonlight','suitesday','suitesnight','grove','woodland',
+for(const name of ['indirect','moonlight','suitesday','suitesnight','grove','woodland','taiga','needles',
   'walnut','walnutnormal','walnutrough','pavers','deck','flax','bark','leaf']){
   source(name).catch(()=>{}); // surface() propagates failures to the loader UI.
 }

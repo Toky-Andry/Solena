@@ -267,7 +267,7 @@ for (let n=1;n<=14;n++) {
 
   for(const dir of [-1,1]) {
     for(let j=-3;j<=3;j++) {
-      box(structure,champagne,j*2.44,y+2.956,dir*6.12,.115,.035,.115);
+      box(structure,champagne,j*2.44,y+2.898,dir*6.12,.115,.011,.115);
       if(dir>0) uplight(structure,j*2.44,y+2.876,6.12,.86,.26);
     }
     box(structure,trim,0,y+.046,dir*7.32,15.5,.084,.075);
@@ -490,7 +490,7 @@ skinParts.clear();
 outerShell.visible=false;
 let firstFloor=0;
 const floorBoxes=Array.from({length:15},(_,i)=>new T.Box3(
-  new T.Vector3(-11,base(i+1)-.65,-8.5),new T.Vector3(11,base(i+1)+height,8.5)));
+  new T.Vector3(-13.3,base(i+1)-.65,-8.5),new T.Vector3(11,base(i+1)+height,8.5)));
 function lastVisible(camera){
   camera.updateMatrixWorld();
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));

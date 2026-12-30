@@ -10,8 +10,8 @@ function random(){
   seed=(Math.imul(1664525,seed)+1013904223)>>>0;
   return seed/4294967296;
 }
-const [grass,top,grove,woodland,orchard,bark]=await Promise.all([
-  ...['grass','crown','grove','woodland'].map(surface),model('orchard'),surface('bark')
+const [grass,top,grove,woodland,taiga,needles,orchard,bark]=await Promise.all([
+  ...['grass','crown','grove','woodland','taiga','needles'].map(surface),model('orchard'),surface('bark')
 ]);
 const site=new T.Group(),built=new T.Group();
 site.add(built);
@@ -29,8 +29,11 @@ for(let i=0;i<field.count;i++){
   const x=field.getX(i),z=field.getZ(i);
   field.setY(i,height(x,z));
   terrain.attributes.uv.setXY(i,x/5,z/5);
-  const value=.78+.12*Math.sin(.13*x+.22*z)+.1*random();
-  colors.push(.84*value,value,.65*value);
+  // Patches of dry grass break up the tiled grass texture, especially
+  // between stands seen from the upper terraces.
+  const dry=.5+.27*Math.cos(.21*x-.15*z)+.23*Math.sin(.31*x+.26*z);
+  const value=.70+.13*Math.sin(.13*x+.22*z)+.16*random();
+  colors.push((.69+.36*dry)*value,value,(.85-.20*dry)*value);
 }
 terrain.setAttribute('color',new T.Float32BufferAttribute(colors,3));
 terrain.computeVertexNormals();
@@ -134,9 +137,9 @@ for(let i=0;i<1820;i++){
   const a=random()*Math.PI*2,r=33+Math.pow(random(),.72)*174;
   const x=r*Math.sin(a),z=r*Math.cos(a);
   if(Math.abs(x)<41 && z>-29 && z<60) continue;
-  if(z>57 && z<112 && Math.abs(x+.5*z)<10) continue;
+  if(z>57 && z<112 && Math.abs(x+.5*z+3*Math.sin(.2*z))<3.2) continue;
   if(Math.abs(z-road(x))<7.5 && Math.abs(x)<130) continue;
-  const h=8+random()*8+3*Math.cos(x*.22);
+  const h=8.8+random()*7.6+2.45*Math.cos(x*.22);
   tree(x,z,h);
 }
 // Scatter an irregular understory beyond the paths, leaving the driveway clear.
@@ -204,22 +207,34 @@ export function setEstateDetail(y){
   const t=T.MathUtils.smoothstep(y,3,24);
   for(const layer of layers)layer.count=Math.round(T.MathUtils.lerp(layer.userData.nearCount,layer.instanceMatrix.count,t));
 }
-const groups=[[],[]],groves=[[],[],[]];
+const groups=[[],[],[]],groves=[[],[],[],[]];
+// Soil and exposure vary across the hillside. Keep related conifers in
+// small stands with occasional isolated specimens on the woodland edge.
+function firRatio(x,z){
+  return .31+.16*Math.sin(.064*x+.033*z)+.14*Math.cos(.091*z-.041*x);
+}
 const stands=new Set();
 for(const tree of trees){
   const r=Math.hypot(tree.x,tree.z);
   const cluster=r>68;
   if(cluster){
-    // Thin overlapping stands before uploading. Each contains eleven trees.
-    const cell=Math.round(tree.x/14)+','+Math.round(tree.z/14);
+    // Thin overlapping stands before uploading. Each contains 10–13 trees.
+    const cell=Math.round(tree.x/12)+','+Math.round(tree.z/12);
     if(stands.has(cell))continue;
     stands.add(cell);
   }
-  const variant=tree.angle>1.57?1:0;
-  if(cluster)groups[variant].push(tree);
-  else {
-    const slender=Math.sin(tree.x*.13+tree.z*.31)+.7*Math.cos(tree.z*.45)>.63;
-    groves[slender?2:variant].push(tree);
+  const {x,z,angle}=tree;
+  const variant=angle>Math.PI*.5?1:0;
+  const pines=firRatio(x,z);
+  if(cluster){
+    const ridge=.5+.5*Math.sin(.083*x-.054*z);
+    tree.h*=.88+.27*ridge+.15*Math.cos(x*.24+z*.08);
+    groups[random()<pines*.8?2:variant].push(tree);
+  }else{
+    const slender=Math.sin(x*.13+z*.31)+.7*Math.cos(z*.45)>.63;
+    const fir=tree.h>7 && r>38 && random()<pines;
+    if(fir)tree.h*=1.18;
+    groves[fir?3:slender?2:variant].push(tree);
   }
   // Darken the terrain under the entire root zone, including distant slopes
   // beyond the dynamic shadow camera. Vertex colors cost no extra draw pass.
@@ -234,10 +249,13 @@ for(const tree of trees){
     }
   }
 }
-// Branches and folded sprays are genuine 3D geometry. The six instance
+// Branches and folded sprays are genuine 3D geometry. The eight instance
 // buffers share the same tree transforms and never turn to face the viewer.
 const canopy=new T.MeshBasicMaterial({map:top,alphaTest:.41,side:T.DoubleSide,vertexColors:true});
-const trunks=new T.MeshBasicMaterial({map:bark,color:0xc3aa91});
+// glTF UVs run from top to bottom. Keep the needle stem at the trunk.
+needles.flipY=false;
+const sprays=new T.MeshBasicMaterial({map:needles,alphaTest:.33,side:T.DoubleSide,vertexColors:true});
+const trunks=new T.MeshBasicMaterial({map:bark,color:0xad967d});
 if(MeshoptSimplifier.supported)await MeshoptSimplifier.ready;
 function distantGeometry(g,leaves){
   const light=new T.BufferGeometry();
@@ -258,6 +276,14 @@ function distantGeometry(g,leaves){
   }else return g;
   return light;
 }
+function treeMatrix(obj,form,{x,z,h,y,angle,hue}){
+  const spread=(form===3?.76+.35*hue:.79+.48*hue)*h/10;
+  obj.scale.set(spread,h/10,spread*(.87+.23*Math.sin(z)**2));
+  obj.rotation.y=angle*2;
+  obj.position.set(x,y-.045,z);
+  obj.updateMatrix();
+  return obj.matrix;
+}
 for(const [form,group] of groves.entries()){
   for(const leaves of [true,false]){
     const g=orchard.getObjectByName((leaves?'crown':'timber')+form).geometry;
@@ -268,24 +294,21 @@ for(const [form,group] of groves.entries()){
         const tips=Math.min(1,Math.hypot(p.getX(k),p.getZ(k))*.31);
         // Each folded bough shades its own base. Young tips pick up more
         // yellow light, independently of the per-tree tint and sun angle.
-        const flush=.5+.5*Math.sin(Math.floor(k/5)*12.49+form*2);
+        const flush=.5+.5*Math.sin(Math.floor(k/5)*2.39+form*2);
         const bud=k%5===2 || k%5===3;
-        const shade=(.49+.58*t+.19*tips)*(bud?1.12:.92);
+        const shade=(.42+.59*t+.22*tips)*(bud?1.15:.86);
         colors.push(shade*(.94+.15*flush),shade,shade*(.98-.17*flush));
       }
       g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
     }
-    const row=new T.InstancedMesh(g,leaves?canopy:trunks,group.length);
+    const row=new T.InstancedMesh(g,leaves?(form===3?sprays:canopy):trunks,group.length);
     const obj=new T.Object3D();
-    group.forEach(({x,z,h,y,angle,hue},j)=>{
-      const spread=(.79+.48*hue)*h/10;
-      obj.scale.set(spread,h/10,spread*(.87+.23*Math.sin(z)**2));
-      obj.rotation.y=angle*2;
-      obj.position.set(x,y-.045,z);
-      obj.updateMatrix();
-      row.setMatrixAt(j,obj.matrix);
+    group.forEach((tree,j)=>{
+      const {hue}=tree;
+      row.setMatrixAt(j,treeMatrix(obj,form,tree));
       if(leaves){
-        const tint=form===2?new T.Color(.69+.22*hue,.89+.15*hue,1.21-.24*hue):
+        const tint=form===3?new T.Color(.64+.24*hue,.79+.14*hue,.97-.2*hue):
+          form===2?new T.Color(.69+.22*hue,.89+.15*hue,1.21-.24*hue):
           new T.Color(.66+.48*hue,.83+.23*hue,1.27-.48*hue);
         row.setColorAt(j,tint);
       }
@@ -306,8 +329,8 @@ for(const [form,group] of groves.entries()){
     site.add(row,far);
   }
 }
-for(const material of [canopy,trunks]){
-  const kind=material===canopy?'leaves':'timber';
+for(const material of [canopy,sprays,trunks]){
+  const kind=material===trunks?'timber':'leaves';
   material.customProgramCacheKey=()=>'orchard-'+kind;
   material.onBeforeCompile=shader=>{
     wind(shader,kind);
@@ -316,7 +339,9 @@ for(const material of [canopy,trunks]){
     shader.vertexShader='uniform vec3 sunVector; varying float exposure;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>',`#include <begin_vertex>
       vec3 lightNormal=normalize(mat3(instanceMatrix)*vec3(position.x,position.y-5.,position.z));
-      exposure=.83+.44*dot(lightNormal,sunVector);`);
+      // Soft skylight between branches and warm light on the outer tips.
+      float sky=smoothstep(1.8,9.8,position.y);
+      exposure=.56+.43*sky+.63*max(-.42,dot(lightNormal,sunVector));`);
     shader.fragmentShader='uniform float evening; varying float exposure;\n'+shader.fragmentShader.replace(
       '#include <opaque_fragment>',`
         outgoingLight*=exposure*mix(vec3(1.),vec3(1.07,.73,.47),evening);
@@ -325,7 +350,7 @@ for(const material of [canopy,trunks]){
         #include <opaque_fragment>`);
   };
 }
-for(const [i,map] of [grove,woodland].entries()){
+for(const [i,map] of [grove,woodland,taiga].entries()){
   map.anisotropy=1;
   const material=new T.MeshBasicMaterial({map,alphaTest:.36,side:T.DoubleSide});
   const group=groups[i];
@@ -333,8 +358,8 @@ for(const [i,map] of [grove,woodland].entries()){
   // scale and the ground contact of the Cycles renders.
   const shape=new T.PlaneGeometry(1,1);
   const pos=shape.attributes.position,uv=shape.attributes.uv;
-  const halfHeight=[.27,.48][i];
-  const halfWidth=[.47,.39][i];
+  const halfHeight=[.26,.30,.27][i];
+  const halfWidth=.35;
   for(let k=0;k<4;k++){
     const x=pos.getX(k)*2*halfWidth,y=pos.getY(k)*2*halfHeight;
     pos.setXY(k,x,y);
@@ -344,18 +369,42 @@ for(const [i,map] of [grove,woodland].entries()){
   mesh.userData.nearCount=group.filter(t=>Math.hypot(t.x,t.z)<82).length;
   const obj=new T.Object3D();
   group.forEach(({x,z,h,y,angle,hue},j)=>{
-    const size=h*2.42;
+    const size=h*2.58;
     obj.scale.set(size*(.88+.19*hue)*(angle<.8 || angle>2.35?-1:1),size,1);
-    obj.position.set(x,y+h*.42,z);
+    obj.position.set(x,y+h*.49,z);
     obj.updateMatrix();
     mesh.setMatrixAt(j,obj.matrix);
-    const tint=.76+.15*Math.cos(x*.072+z*.046)+.08*Math.sin(z);
-    mesh.setColorAt(j,new T.Color(.67+hue*.41,.86+hue*.22,.71+.24*(1-hue)).multiplyScalar(tint));
+    const tint=1.04+.17*Math.cos(x*.072+z*.046)+.09*Math.sin(z);
+    mesh.setColorAt(j,new T.Color(.67+hue*.47,.86+hue*.17,.87+.34*(1-hue)).multiplyScalar(tint));
   });
   mesh.renderOrder=80+i;
 
   layers.push(mesh);
   site.add(mesh);
+}
+// Only used during the Blender export. Cycles handles actual trees
+// instead of the view-dependent stands and WebGL's per-camera LOD slots.
+export function prepareForestExport(){
+  site.remove(...layers,...midRange.flatMap(g=>g.batches.map(b=>b.row)));
+  const plants=groves.map(group=>group.slice());
+  for(const tree of trees){
+    const {x,z,hue,angle}=tree;
+    if(Math.hypot(x,z)<=68)continue;
+    plants[hue<firRatio(x,z)?3:Math.floor(angle*3/Math.PI)].push(tree);
+  }
+  const obj=new T.Object3D();
+  for(const [form,group] of plants.entries()){
+    for(const stem of [true,false]){
+      const source=stem?trunks:form===3?sprays:canopy;
+      const material=new T.MeshStandardMaterial({map:source.map,color:source.color,
+        roughness:.88,side:source.side,alphaTest:source.alphaTest,vertexColors:!stem});
+      const name=(stem?'timber':'crown')+form;
+      const row=new T.InstancedMesh(orchard.getObjectByName(name).geometry,material,group.length);
+      row.name=name;
+      group.forEach((tree,j)=>row.setMatrixAt(j,treeMatrix(obj,form,tree)));
+      site.add(row);
+    }
+  }
 }
 batch(built);
 for(const mesh of built.children){
@@ -369,6 +418,13 @@ for(const piece of [...layers,built.children.find(m=>m.material===meadow)]) {
   piece.material.onBeforeCompile=shader=>{
     if(kind==='forest'){
       wind(shader,kind);
+      // A broad sky gradient grounds the oblique Cycles renders. It stays
+      // attached to the crown when the viewer orbits the building.
+      shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',`
+        #include <color_vertex>
+        float crownLight=smoothstep(-.15,.20,position.y);
+        vColor.rgb*=mix(vec3(.59,.66,.71),vec3(1.18,1.12,1.),crownLight);
+      `);
       shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
         vec3 eye=cameraPosition-instanceMatrix[3].xyz;
         vec3 right=normalize(vec3(eye.z,0.,-eye.x)+vec3(.0001,0.,0.));
@@ -381,11 +437,11 @@ for(const piece of [...layers,built.children.find(m=>m.material===meadow)]) {
     shader.uniforms.forestNight=night;
     shader.uniforms.goldenHour=sunset;
     shader.fragmentShader='uniform float forestNight,goldenHour;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-      float haze=smoothstep(49.,240.,gl_FragCoord.z/gl_FragCoord.w);
+      float haze=smoothstep(64.,270.,gl_FragCoord.z/gl_FragCoord.w);
       vec3 mist=mix(vec3(.103,.142,.176),vec3(.004,.009,.021),forestNight);
       mist=mix(mist,vec3(.23,.099,.05),goldenHour);
       outgoingLight*=mix(vec3(1.),vec3(1.1,.81,.63),goldenHour);
-      outgoingLight=mix(outgoingLight,mist,haze*.76);
+      outgoingLight=mix(outgoingLight,mist,haze*.63);
       #include <opaque_fragment>`);
   };
 }

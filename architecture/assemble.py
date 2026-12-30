@@ -50,6 +50,85 @@ for name,m in mats.items():
 
 landscape=collection('08 | Jardins et bassins')
 load_glb(BASE/'.tools'/'gardens.glb',landscape)
+
+def shader_builder(tree):
+    def add(node,x,y):
+        n=tree.nodes.new('ShaderNode'+node)
+        n.location=(x,y)
+        return n
+    return add,tree.links.new
+
+def canopy_finish(name,green,amber):
+    # glTF imports each instanced species as children sharing one material.
+    # Keep the original leaf cutout on the final shader, including the haze.
+    tree=bpy.data.objects[name].children[0].active_material.node_tree
+    add,connect=shader_builder(tree)
+    bs=next(n for n in tree.nodes if n.type=='BSDF_PRINCIPLED')
+    tex=bs.inputs['Base Color'].links[0].from_socket
+    alpha=bs.inputs['Alpha'].links[0].from_socket
+    tree.links.remove(bs.inputs['Alpha'].links[0])
+    bs.inputs['Alpha'].default_value=1
+    bs.inputs['Specular IOR Level'].default_value=.16
+    info=add('ObjectInfo',0,650)
+    tint=add('MixRGB',220,650)
+    tint.inputs[1].default_value=(*green,1)
+    tint.inputs[2].default_value=(*amber,1)
+    connect(info.outputs['Random'],tint.inputs[0])
+    leaf=add('MixRGB',440,450)
+    leaf.blend_type='MULTIPLY'
+    leaf.inputs[0].default_value=1
+    connect(tex,leaf.inputs[1])
+    connect(tint.outputs[0],leaf.inputs[2])
+    bs.location=(690,0)
+    connect(leaf.outputs[0],bs.inputs['Base Color'])
+    back=add('BsdfTranslucent',690,320)
+    connect(leaf.outputs[0],back.inputs[0])
+    scattering=add('MixShader',980,230)
+    scattering.inputs[0].default_value=.27
+    connect(bs.outputs[0],scattering.inputs[1])
+    connect(back.outputs[0],scattering.inputs[2])
+    mist=forest_air(tree,scattering.outputs[0])
+    clear=add('BsdfTransparent',1220,360)
+    mask=add('MixShader',1460,170)
+    connect(alpha,mask.inputs[0])
+    connect(clear.outputs[0],mask.inputs[1])
+    connect(mist,mask.inputs[2])
+    out=next(n for n in tree.nodes if n.type=='OUTPUT_MATERIAL')
+    out.location=(1700,170)
+    connect(mask.outputs[0],out.inputs[0])
+
+def forest_air(tree,surface):
+    # Match the web atmosphere without adding blue light to bounced rays.
+    add,connect=shader_builder(tree)
+    rays=add('LightPath',490,-720)
+    depth=add('MapRange',760,-720)
+    connect(rays.outputs['Ray Length'],depth.inputs[0])
+    depth.inputs[1].default_value=54
+    depth.inputs[2].default_value=260
+    depth.inputs[4].default_value=.255
+    depth.interpolation_type='SMOOTHSTEP'
+    air=add('Math',995,-620)
+    air.operation='MULTIPLY'
+    connect(depth.outputs[0],air.inputs[0])
+    connect(rays.outputs['Is Camera Ray'],air.inputs[1])
+    sky=add('Emission',997,-280)
+    sky.inputs[0].default_value=(.091,.126,.138,1)
+    mist=add('MixShader',1220,90)
+    connect(air.outputs[0],mist.inputs[0])
+    connect(surface,mist.inputs[1])
+    connect(sky.outputs[0],mist.inputs[2])
+    return mist.outputs[0]
+
+for bark in {bpy.data.objects['timber'+str(i)].children[0].active_material for i in range(4)}:
+    tree=bark.node_tree
+    output=next(n for n in tree.nodes if n.type=='OUTPUT_MATERIAL')
+    output.location=(1480,90)
+    tree.links.new(forest_air(tree,output.inputs[0].links[0].from_socket),output.inputs[0])
+
+for i in range(3):
+    canopy_finish('crown'+str(i),(.72,1.17,1.35),(1.52,1.32,.86))
+canopy_finish('crown3',(.61,.87,.98),(1.10,1.14,.81))
+
 target=base
 part('Terrain','Limestone',0,.36,0,68,.78,48,.29)
 part('Dalle du hall','Vein',0,.78,0,26,.06,21,.022)
@@ -63,8 +142,21 @@ for s in [-1,1]:
     for i in range(-5,6):
         part('Montant hall','Graphite',i*1.89,2.36,s*7.1,.07,3.3,.12)
 
+# Support the linked stone returns with the same lift shaft as the tour.
+part('Tour des ascenseurs','Travertine',-10.18,(roof+.39)*.5,2.55,5.06,roof+.39,7.09)
+for i in range(-10,11):
+    part('Claustra ouest','Oak',-12.79,roof*.5,2.55+i*.33,.14,roof-1.46,.064)
+for s in (-1,1):
+    for i in range(9):
+        part('Lame de service','Oak',-10.97+i*.32,roof*.5,2.55+s*3.67,.086,roof-1.42,.21)
+for n in range(1,16):
+    part('Joint ouest','Bronze',-12.82,1.5+3.35*n,2.55,.22,.145,7.47)
+part('Couvertine','Silk',-10.05,roof+.39,2.55,5.86,.27,7.58)
+
 target=facade
 for s in [-1,1]:
+    for j in range(-3,4):
+        part('Spot terrasse','Ribbon',j*2.44,2.898,s*6.12,.115,.011,.115)
     part('Garde-corps','Glazing',0,.55,s*7.32,15.5,1.08,.017)
     part('Garde-corps','Glazing',s*9.56,.55,0,.017,1.08,10.8)
     for j in range(-4,5): part('Potelet','Graphite',j*1.92,.55,s*7.32,.028,1.1,.036)

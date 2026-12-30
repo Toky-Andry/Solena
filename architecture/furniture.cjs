@@ -9,13 +9,17 @@ const {chromium}=require('../.tools/node_modules/playwright');
  const garden=process.argv.includes('--garden');
  const source=garden ? fs.readFileSync('garden.js','utf8')+`
  import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+ import {prepareForestExport} from './estate.js';
+ prepareForestExport();
  const scene=new T.Group();
  scene.add(grounds,shadeStructure,planting,estate);
  for(const obj of [...grounds.children]) {
    if(obj.material.isShaderMaterial) obj.material=new T.MeshStandardMaterial({color:0x23909c,roughness:.13});
    else if(obj.material.transparent && obj.material.isMeshBasicMaterial) grounds.remove(obj);
  }
- window.scene=()=>new GLTFExporter().parseAsync(scene,{binary:true,maxTextureSize:768});
+ // Do not serialize the tour's LOD buffers and runtime metadata as extras.
+ scene.traverse(o=>{o.userData={};});
+ window.scene=()=>new GLTFExporter().parseAsync(scene,{binary:true,maxTextureSize:512});
  ` : fs.readFileSync('apartment.js','utf8').split('unwrap(flat);')[0]+`
  import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
  flat.remove(...replaced);

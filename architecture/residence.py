@@ -184,6 +184,42 @@ for sign in (-1,1):
         part('Sabot','Bronze',1.92*j,.094,sign*7.32,.085,.166,.09,.006)
     part('Lisse','Bronze',0,1.126,sign*7.32,15.5,.012,.061,.004)
     part('Lisse latérale','Bronze',sign*9.56,1.126,0,.063,.012,10.8,.003)
+    for j in range(-3,4):
+        part('Sabot latéral','Bronze',sign*9.56,.094,1.8*j,.09,.166,.085)
+    # Return the shoe around the curved glass with tangent sections.
+    for side in (-1,1):
+        for j in range(12):
+            a=(j+.5)*pi/24
+            x,z=sign*(7.65+1.9*cos(a)),side*(5.4+1.9*sin(a))
+            shoe=part('Rail cintré','Bronze',x,.046,z,.078,.084,.252)
+            shoe.rotation_euler.z=-sign*side*a
+        for j in (1,2):
+            a=j*pi/6
+            x,z=sign*(7.65+1.9*cos(a)),side*(5.4+1.9*sin(a))
+            post=part('Pince courbe','Bronze',x,.56,z,.045,1.082,.032)
+            post.rotation_euler.z=-sign*side*a
+    # Set the light trim *below* the timber ceiling (bottom at 2.9275 m).
+    for j in range(-3,4):
+        x=j*2.44
+        part('Cadre encastré','Bronze',x,2.919,sign*6.12,.191,.026,.191,.004)
+        part('Réflecteur','Oak',x,2.904,sign*6.12,.15,.008,.15)
+
+    # Fluted stone bookends wrap the west lift bank, outside its doors.
+    # The bank is centred at (-10.05, 2.55), rotated 90 degrees in the tour.
+    z=2.55+sign*3.532
+    part('Chaînage ouest','Silk',-12.765,1.67,z,.53,3.16,.47,.024)
+    part('Tableau ouest','Silk',-12.07,1.67,z+sign*.137,.88,3.16,.198,.012)
+    for j in range(4):
+        part('Cannelure','Bronze',-12.393+j*.203,1.67,z+sign*.246,.032,3.149,.036)
+    for j in (-1,1):
+        part('Filet de rive','Bronze',-13.032,1.67,z+j*.135,.027,3.155,.033)
+    for h in (.107,3.235):
+        part('Joint creux','Bronze',-12.353,h,z,.962,.033,.486)
+# Reinforce the centre of the west screen with three deep, splayed fins.
+for j in (-1,0,1):
+    fin=part('Aile ouest','Oak',-12.966,1.67,2.55+j*.44,.40,3.16,.12,.005)
+    fin.rotation_euler.z=j*.19
+    part('Nez de lame','Bronze',-13.161,1.67,2.55+j*.477,.029,3.16,.094)
 export(facade,'facade')
 
 target=base
