@@ -5,9 +5,13 @@ const assert=require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({channel:'chrome',args:['--force-high-performance-gpu']});
  const url=process.argv[2]||pathToFileURL('ClickHouse.html').href;
- const web=url.startsWith('http');
+ const portfolio=process.argv.includes('--portfolio');
+ const web=url.startsWith('http') && !portfolio;
  const p=await browser.newPage({viewport:{width:1440,height:810},reducedMotion:'reduce'});
  const errors=[];
+ if(portfolio)p.on('request',req=>{
+   if(req.method()!=='GET'||req.url().includes('/api/'))errors.push(req.method()+' '+req.url());
+ });
  p.setDefaultTimeout(55000);
  p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
  p.on('console',m=>{if(m.type()==='error'){errors.push(m.text().slice(0,280));console.log(errors.at(-1))}});
@@ -38,7 +42,9 @@ const assert=require('node:assert/strict');
    await click('#confirmStay');
    await p.waitForSelector('#stayItems article');
    await shot('stayconfirmed');
-   const id=await p.evaluate(file=>JSON.parse(localStorage.getItem('clickhouse.demo.v1.'+(file?'file':'web')))[0],!web);
+   const key=portfolio?'portfolio.'+new URL('.',url).pathname+'.file':web?'web':'file';
+   const id=await p.evaluate(key=>JSON.parse(localStorage.getItem('clickhouse.demo.v1.'+key))[0],key);
+   if(portfolio)assert.match(await p.innerText('#stayNote'),/navigateur/);
    testIds.push(id);
    await p.keyboard.press('Escape');
    assert.equal(await p.isVisible('#booking'),false);
@@ -92,7 +98,7 @@ const assert=require('node:assert/strict');
    await p.keyboard.press('Escape');
    assert.equal(await p.locator('#room').textContent(),'Terrasse');
    assert.deepEqual(errors,[]);
-   console.log(web?'Next.js':'Offline','booking, list, cancel and mobile controls OK');
+   console.log(portfolio?'Portfolio':web?'Next.js':'Offline','booking, list, cancel and mobile controls OK');
  }finally{
    try{
      if(web){

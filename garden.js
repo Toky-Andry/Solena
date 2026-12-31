@@ -1,5 +1,5 @@
 import {estate} from './estate.js';
-import {lawnFinish,centreZ,islandRadius} from './court.js';
+import {lawnFinish,groundShade,centreZ,islandRadius} from './court.js';
 import * as T from 'three';
 import {world,carpet,shadow,box,tube,part,mat,plain,black,brass,wood,stone,light,batch,canvasMap} from './model.js';
 import {beams} from './optics.js';
@@ -9,7 +9,7 @@ import {MeshoptSimplifier} from 'three/addons/libs/meshopt_simplifier.module.js'
 import {model,finish} from './library.js';
 
 const [pot,grass,paving,deck,fern,shrub,anthurium,cafe,sofa,flower,bush]=await Promise.all([
-  model('potted_plant_04'),finish('grass',0x89bf5b,1,1),finish('pavers',0xffffff,1,1),
+  model('potted_plant_04'),finish('sward',0xffffff,1,1),finish('pavers',0xffffff,1,1),
   finish('deck',0xfcebdc,1,1),model('fern_02'),model('shrub_03'),
   model('anthurium_botany_01'),model('outdoor_table_chair_set_01'),model('sofa_03'),model('flower_empodium'),model('shrub_02')
 ]);
@@ -20,6 +20,8 @@ paving.color.multiplyScalar(2.22);
 paving.normalScale.setScalar(1.3);
 paving.roughness=.89;
 lawnFinish(grass);
+groundShade(paving);
+groundShade(deck);
 deck.normalScale.setScalar(1.12);
 deck.roughness=.83;
 const grounds=new T.Group();
@@ -57,7 +59,7 @@ function surface(m,x,z,w,d,y,repeat) {
 }
 // One continuous lawn across the former site boundary. The far edge
 // finishes short of the lowest point of the road at the left-hand bend.
-surface(grass,0,3.75,66,53.5,.755,2.9);
+surface(grass,0,3.75,66,53.5,.755,1.86);
 surface(paving,0,0,25,22,.766,3);
 for(const side of [-1,1]) {
   surface(paving,0,side*18,64,2.6,.782,3);

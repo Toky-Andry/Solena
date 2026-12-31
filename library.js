@@ -32,7 +32,7 @@ export async function finish(name,color,repeatX,repeatY,roughness=1) {
   material.userData.finish=name;
   material.customProgramCacheKey=()=>name;
   material.onBeforeCompile=shader=>microfinish(shader,material);
-  const strength={deck:.73,pavers:.8,grass:.84,flax:.49}[name];
+  const strength={deck:.73,pavers:.8,sward:.66,olive:.81,flax:.49}[name];
   if(strength){
     // Packed ARM uses red for occlusion and green for roughness, UV0 for both.
     material.aoMap=roughnessMap;

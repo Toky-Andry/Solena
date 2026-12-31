@@ -4,36 +4,68 @@ import {finish,model} from './library.js';
 import {seconds} from './fountain.js';
 
 export const centreZ=26.95, islandRadius=1.78;
-const [stone,olive,bark,barkNormal,courtPavers]=await Promise.all([
-  surface('stone'),model('olea'),surface('bark'),surface('barknormal'),finish('pavers',0xfff6e9,1,1,.89)
+const [stone,olive,wood,courtPavers,skyAccess,bermuda,grassBase]=await Promise.all([
+  surface('stone'),model('olea'),finish('olive',0xffffff,1,1),finish('pavers',0xfff6e9,1,1,.89),
+  surface('groundshade'),surface('bermuda'),surface('grass')
 ]);
-barkNormal.colorSpace=T.NoColorSpace;
+for(const tex of [wood.map,wood.normalMap,wood.roughnessMap,bermuda])tex.flipY=false;
+wood.vertexColors=true;
+wood.normalScale.setScalar(.83);
+skyAccess.colorSpace=T.NoColorSpace;
+skyAccess.wrapS=skyAccess.wrapT=T.ClampToEdgeWrapping;
 courtPavers.color.multiplyScalar(2.42);
 const rim=mat(0xeadac3,stone,.68);
 const trim=mat(0x87603d,null,.42,.57);
 
-// Mowing direction, local soil and broad patches are independent of the
-// repeated PBR detail. Keep texture derivatives across the whole lawn.
-export function lawnFinish(m){
-  m.color.setHex(0x89b55e);
-  m.normalScale.setScalar(.6);
-  const pbr=m.onBeforeCompile;
-  m.customProgramCacheKey=()=>'lawn';
+// Cycles integrated only the sky hemisphere. Leave the moving sun and
+// the evening lamps alone. Use world coordinates across paving seams.
+export function groundShade(m){
+  const pbr=m.onBeforeCompile,key=m.customProgramCacheKey();
+  m.customProgramCacheKey=()=>key+'-ground';
   m.onBeforeCompile=(shader,renderer)=>{
     pbr(shader,renderer);
-    shader.vertexShader='varying vec2 lawnXZ;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>','#include <begin_vertex>\nlawnXZ=position.xz;');
-    shader.fragmentShader='varying vec2 lawnXZ;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.uniforms.skyAccess={value:skyAccess};
+    shader.vertexShader='varying vec2 groundUV;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      vec4 groundPoint=vec4(transformed,1.);
+      #ifdef USE_INSTANCING
+        groundPoint=instanceMatrix*groundPoint;
+      #endif
+      groundUV=.5+(modelMatrix*groundPoint).xz*vec2(1.,-1.)/72.;
+      #include <project_vertex>
+    `);
+    shader.fragmentShader='uniform sampler2D skyAccess; varying vec2 groundUV;\n'+shader.fragmentShader.replace(
+      '#include <aomap_fragment>',`
+        #include <aomap_fragment>
+        float skyFactor=texture2D(skyAccess,groundUV).r;
+        reflectedLight.indirectDiffuse*=mix(.24,1.,skyFactor*skyFactor);
+        reflectedLight.indirectSpecular*=skyFactor;
+      `);
+  };
+}
+groundShade(courtPavers);
+
+// Use the grass scan for soil, moss and microrelief. Sample the finer
+// leaf litter at a different angle and scale to break up repetition.
+export function lawnFinish(m){
+  m.color.setHex(0x93b268);
+  m.normalScale.setScalar(.51);
+  m.customProgramCacheKey=()=>'lawn';
+  m.onBeforeCompile=shader=>{
+    shader.uniforms.grassBase={value:grassBase};
+    shader.fragmentShader='uniform sampler2D grassBase;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      vec2 p=lawnXZ;
-      float cut=sin(2.32*p.x+.63*p.y+.17*sin(.31*p.y));
+      vec2 p=vMapUv*1.86;
+      vec3 litter=texture2D(grassBase,mat2(.71,.32,-.32,.71)*p).rgb;
+      float cut=sin(2.32*p.x-.63*p.y+.17*sin(.31*p.y));
       float dry=.5+.24*sin(dot(p,vec2(.64,.32)))+.26*cos(dot(p,vec2(.31,-.67)));
       float detail=dot(diffuseColor.rgb,vec3(.35,.54,.11));
-      vec3 turf=mix(vec3(.57,1.12,.29),vec3(.92,1.12,.31),dry);
-      diffuseColor.rgb=mix(diffuseColor.rgb,turf*(.033+detail*1.34),.73);
-      diffuseColor.rgb*=1.+.06*cut+.04*sin(dot(p,vec2(4.1,2.7)));
+      vec3 turf=mix(vec3(.49,1.06,.31),vec3(.82,1.07,.33),dry);
+      float value=max(.021,detail*.75+dot(litter,vec3(.19,.42,.09))-.019);
+      value*=.87+.12*dry+.094*sin(.72*p.x+.37*p.y+1.6*dry);
+      diffuseColor.rgb=mix(diffuseColor.rgb,turf*value,.79)*(1.+.056*cut);
     `);
   };
+  groundShade(m);
 }
 
 function paving(group,r0,r1,y,material){
@@ -45,8 +77,6 @@ function paving(group,r0,r1,y,material){
 }
 
 function oliveTree(group){
-  const wood=new T.MeshStandardMaterial({map:bark,normalMap:barkNormal,
-    normalScale:new T.Vector2(.86,.86),roughness:.87,vertexColors:true});
   // A pair of warm ground spots grazes the furrows of the olive's bark.
   wood.customProgramCacheKey=()=>'olive-bark';
   wood.onBeforeCompile=shader=>{
@@ -119,18 +149,29 @@ function lawnBlades(group){
     }
     points.push([x,z]);
   }
-  const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  const m=new T.MeshLambertMaterial({map:bermuda,alphaTest:.32,vertexColors:true,side:T.DoubleSide});
   m.customProgramCacheKey=()=>'mown-grass';
   m.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      float range=distance(cameraPosition,instanceMatrix[3].xyz);
+      transformed.y*=1.-smoothstep(8.,14.,range);
+    `);
     // Both sides receive the same sky fill, so leaning blades do not turn
     // into rows of black dashes when the visitor walks into the sun.
-    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
+    // Dark borders in the alpha atlas bleed into subpixel mip levels.
+    // Match the ground's albedo there, retaining individual tips up close.
+    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec3 tip=min(diffuseColor.rgb*vec3(1.1,1.67,.84),vec3(.24,.31,.13));
+      diffuseColor.rgb=vec3(.078,.136,.046)+.43*tip;
+    `).replace('#include <normal_fragment_begin>',`
       #include <normal_fragment_begin>
       normal*=faceDirection;
     `);
   };
+  groundShade(m);
   const grass=olive.getObjectByName('Gazon').geometry;
-  // A cut lawn receives diffuse sky on both sides of each short blade.
   const normals=grass.attributes.normal;
   for(let j=0;j<normals.count;j++){
     normals.setXYZ(j,normals.getX(j)*.31,.94,normals.getZ(j)*.31);
@@ -139,16 +180,38 @@ function lawnBlades(group){
   const obj=new T.Object3D();
   points.forEach(([x,z],i)=>{
     obj.position.set(x,.755,z);
-    obj.rotation.y=.26*Math.sin(.28*z)+.27*Math.sin(i*7.24);
+    obj.rotation.y=(i%4)*Math.PI/2+.09*Math.sin(i*7.24);
     obj.scale.set(1,.72+.25*Math.cos(i*4.2),1);
     obj.updateMatrix();
     lawn.setMatrixAt(i,obj.matrix);
     const tint=.77+.10*Math.sin(.6*x+.3*z)+.08*Math.cos(.32*x-.5*z);
     lawn.setColorAt(i,new T.Color(tint,.96*tint,.92*tint));
   });
+  lawn.name='Bermuda';
   lawn.receiveShadow=true;
   group.add(lawn);
-  return lawn;
+  // Retain the original buffers for the Blender export. Refresh the GPU
+  // subset only on crossing a 4 m cell. All excluded tips have faded out.
+  const matrices=lawn.instanceMatrix.array.slice(),colors=lawn.instanceColor.array.slice();
+  lawn.computeBoundingSphere();
+  let cx,cz;
+  return (x,y,z)=>{
+    lawn.visible=y<14.755 && Math.hypot(x,z)<49;
+    if(!lawn.visible)return;
+    const a=4*Math.round(x/4),b=4*Math.round(z/4);
+    if(cx===a && cz===b)return;
+    cx=a;cz=b;
+    let n=0;
+    for(let i=0;i<points.length;i++){
+      const [px,pz]=points[i];
+      if((px-a)**2+(pz-b)**2>17**2)continue;
+      for(let j=0;j<16;j++)lawn.instanceMatrix.array[n*16+j]=matrices[i*16+j];
+      for(let j=0;j<3;j++)lawn.instanceColor.array[n*3+j]=colors[i*3+j];
+      n++;
+    }
+    lawn.count=n;
+    lawn.instanceMatrix.needsUpdate=lawn.instanceColor.needsUpdate=true;
+  };
 }
 
 export function createCourt(site){
@@ -172,8 +235,6 @@ export function createCourt(site){
     shadow(beds,sign*12.08,30.14,2.22,2.22,.763);
     shadow(beds,sign*8.65,30.12,10.7,1.53,.762);
   }
-  shadow(beds,-.49,centreZ-.29,7.8,6.9,.8);
-  shadow(beds,0,centreZ,4.85,4.6,.803);
   shadow(beds,0,centreZ,2.26,2.26,1.011);
   batch(beds);
   for(const o of beds.children)o.receiveShadow=true;
@@ -191,6 +252,6 @@ export function createCourt(site){
   return (y,x,z)=>{
     const range=Math.hypot(x,y-3,z-centreZ);
     tree.geometry=range>24?lightweight:full;
-    grass.visible=y<10 && Math.hypot(x,z)<44;
+    grass(x,y,z);
   };
 }

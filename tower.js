@@ -424,6 +424,7 @@ for(const side of [-1,1]) {
   for(let j=-7;j<=7;j++) {
     if(side>0 && Math.abs(j)<3)continue;
     box(podium,frame,j*2,.875,side*23.56,.119,.283,.119);
+    if(side>0)shadow(podium,j*2,23.56,.42,.39,.758);
     box(podium,trim,j*2,1.023,side*23.56,.127,.028,.127);
     box(podium,light,j*2,1.098,side*23.56,.092,.129,.092);
     box(podium,frame,j*2,1.17,side*23.56,.127,.031,.127);
@@ -529,7 +530,7 @@ export function setFloor(level) {
 }
 export function focusLight(level,outdoor) {
   for(const mesh of sunScreens) mesh.castShadow=outdoor;
-  sun.shadow.radius=(outdoor?2.6:1.25)*(1+.55*sunset.value);
+  sun.shadow.radius=(outdoor?1.58:1.25)*(1+.55*sunset.value);
   sun.shadow.intensity=(outdoor?.86:1)*(1-.32*night.value);
   const width=outdoor?42:12;
   Object.assign(sun.shadow.camera,{left:-width,right:width,bottom:-width,top:width,far:outdoor?140:55});

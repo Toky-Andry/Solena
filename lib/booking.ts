@@ -1,8 +1,9 @@
 import {availability as checkCalendar,conflict,countNights,dateAfter,quote,residence,stayError,today,units,validId,
   type RequestBody,type ResponseBody,type Reservation,type Stay} from './stay';
 
-const offline=location.protocol==='file:';
-const localKey='clickhouse.demo.v1';
+const portfolio=document.documentElement.dataset.portfolio==='true';
+const offline=portfolio || location.protocol==='file:';
+const localKey='clickhouse.demo.v1'+(portfolio?'.portfolio.'+new URL('.',location.href).pathname:'');
 const ownKey=localKey+(offline?'.file':'.web');
 const money=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const day=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
@@ -72,7 +73,7 @@ export function mountBooking(main:HTMLElement,selected:()=>number,signal:AbortSi
   function cover(floor:number){
     const room=residence(floor);
     const path='assets/stay'+room.cover+'.webp';
-    const url=(window as Window & {embedded?:Record<string,string>}).embedded?.[path] || '/'+path;
+    const url=(window as Window & {embedded?:Record<string,string>}).embedded?.[path] || path;
     byId('stayCover').style.backgroundImage=`url("${url}")`;
     byId('stayType').textContent=room.title;
     byId('stayFloor').textContent=room.level;
@@ -180,7 +181,8 @@ export function mountBooking(main:HTMLElement,selected:()=>number,signal:AbortSi
   function open(){
     if(main.classList.contains('moving') || dialog.open)return;
     lodging.value=String(residence(selected()).unit);
-    byId('stayNote').textContent=offline?'Démo hors ligne · Enregistrement sur cet appareil, sans paiement.':
+    byId('stayNote').textContent=portfolio?'Démo portfolio · Réservation simulée dans ce navigateur, sans paiement.':
+      offline?'Démo hors ligne · Enregistrement sur cet appareil, sans paiement.':
       'Résidence fictive · Tarifs de démonstration, sans paiement.';
     showForm();
     dialog.showModal();dialog.scrollTop=0;title.focus();

@@ -34,6 +34,26 @@ Les 14 étages correspondent à 12 logements. Chaque duplex partage un calendrie
 
 Pour tester le parcours sur une base locale de développement, lancez `node architecture/reservations.cjs http://127.0.0.1:3014/`. Sans l’adresse, le test ouvre la version hors ligne. Pour actualiser les quatre illustrations de la fiche à partir des pièces 3D, reconstruisez la visite hors ligne, lancez `node architecture/stay-covers.cjs` puis relancez `npm run offline` et `npm run build`.
 
+## Version portfolio et hébergement
+
+Pour une visite publique sans serveur applicatif, utilisez Node.js 24 à la racine du projet.
+
+```sh
+npm ci
+npm run portfolio
+npm run preview:portfolio
+```
+
+Ouvrez [la démo](http://127.0.0.1:3015/) ou [la démo sous un chemin de dépôt](http://127.0.0.1:3015/Solena/). Les deux versions utilisent les mêmes modèles, textures et commandes que la visite Next.js. Les séjours de démonstration sont enregistrés dans le navigateur pour chaque chemin. Ils ne bloquent aucune date pour les autres visiteurs. Aucun paiement ni appel à l’API de réservation.
+
+- **Cloudflare Workers Static Assets.** Le fichier [wrangler.jsonc](./wrangler.jsonc) configure `clickhouse-portfolio` et le répertoire `dist-portfolio`. Pour l’intégration Git, utilisez la racine du dépôt, `npm run portfolio` pour compiler et `npx wrangler deploy` comme commande de publication. Sélectionnez la branche qui contient ces fichiers. Depuis un poste local, la commande `npx wrangler@4 deploy --dry-run` vérifie le projet sans le publier. Consultez le [guide Cloudflare](https://developers.cloudflare.com/workers/static-assets/get-started/) et [la tarification des ressources statiques](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/).
+- **Cloudflare Pages par envoi direct.** Glissez `dist-portfolio/` ou son contenu compressé avec `index.html` à la racine du ZIP. La [documentation de l’envoi direct](https://developers.cloudflare.com/pages/get-started/direct-upload/) précise les limites de 1 000 fichiers et de 25 Mio par fichier pour le glisser-déposer. Le script contrôle ces seuils. Passer ensuite à une intégration Git requiert un nouveau projet Pages.
+- **Autres hébergeurs statiques.** Pour une démonstration, utilisez `dist-portfolio/` comme répertoire de publication sur GitHub Pages ou Firebase Hosting.
+
+Seul `dist-portfolio/` doit être public. Gardez le projet Blender, la base SQLite, les sources et `ClickHouse.html` en local. Ce dernier regroupe toutes les ressources dans un seul fichier de plus de 60 Mio et sert aux démonstrations hors ligne.
+
+Pour contrôler les réservations sans serveur, laissez la prévisualisation ouverte, puis exécutez `node architecture/reservations.cjs http://127.0.0.1:3015/Solena/ --portfolio`. Ce test vérifie le total, les conflits de dates, la persistance au rechargement, l’annulation, les écrans mobiles et l’absence de requêtes vers l’API.
+
 ## Développement
 
 La V3 a été testée avec Node.js 24 et npm. Depuis la racine du dépôt, lancez ces commandes.
@@ -78,7 +98,17 @@ Au-delà de 68 m, le navigateur utilise trois rendus obliques de groupes de 10 �
 
 Pour régénérer les quatre arbres, lancez `blender -b --factory-startup --python-exit-code 1 -P architecture/orchard.py`. Pour recalculer les trois bosquets et la texture du rameau de sapin, placez le glTF de Tree Small 02 et ses dépendances dans `.tools/raw` puis exécutez `blender -b --factory-startup --python-exit-code 1 -P architecture/woodland.py`. L’option `-- --gpu` active OptiX sur une carte compatible.
 
-Le script `architecture/olea.py` génère le tronc, les rameaux et une plaque d’herbe dans `assets/olea.glb`. Les 240 rameaux utilisent le même maillage. Les brins proches du sol complètent la texture de la pelouse, puis disparaissent au-dessus de 10 m. Pour réexporter uniquement les façades et le portique avec les piliers du parvis, lancez `blender -b --factory-startup --python-exit-code 1 -P architecture/residence.py -- --exterior-only`.
+Le script `architecture/olea.py` génère le tronc, les rameaux et une plaque d’herbe dans `assets/olea.glb`. Les 240 rameaux utilisent le même maillage. Le navigateur réutilise une plaque de 24 touffes et réduit progressivement leur hauteur entre 8 et 14 m de la caméra. La carte PBR reste visible à toute distance. Pour réexporter uniquement les façades et le portique avec les piliers du parvis, lancez `blender -b --factory-startup --python-exit-code 1 -P architecture/residence.py -- --exterior-only`.
+
+### Écorce, gazon et ombres de contact
+
+Les ressources optimisées sont incluses dans le dépôt. Pour refaire l’export du jardin, installez les outils de la section Blender et préparez ces sources sous licence CC0.
+
+1. Extrayez les fichiers 1K JPG d’[écorce Bark 015](https://ambientcg.com/view?id=Bark015) dans `.tools/scans/Bark015/` et de [sol végétal Ground 037](https://ambientcg.com/view?id=Ground037) dans `.tools/scans/Ground037/`. Ces deux surfaces sont issues de photogrammétrie. Blender déplace les sommets du tronc de l’olivier à partir du relief mesuré. Ses branches et ses feuilles restent modélisées.
+2. Placez `grass_bermuda_01_1k.gltf` et `grass_bermuda_01.bin` de [Grass Bermuda 01](https://polyhaven.com/a/grass_bermuda_01) dans `.tools/scans/`. Conservez le dossier `textures/` de ce modèle avec les JPG et ajoutez-y la carte séparée `grass_bermuda_01_alpha_1k.png`.
+3. Lancez `node architecture/scans.cjs` pour préparer les WebP. Les textures de couleur sont en sRGB. Les normales, l’occlusion et la rugosité restent linéaires. Reprenez ensuite la séquence de génération à `architecture/olea.py`.
+
+Le script `architecture/groundshade.py` calcule dans Cycles la visibilité du ciel sur 72 m de côté. Une seule carte de 2 048 pixels par côté module la lumière indirecte sur le gazon, les allées et les terrasses en bois. Recalculez-la après un changement d’implantation des plantations ou des pergolas. Le soleil reste géré dans Three.js. L’option `-- --cpu` force le calcul sur processeur.
 
 La commande `node architecture/furniture.cjs --garden` prépare la scène Blender avec des arbres en volume, y compris au loin. Dans Cycles, les rameaux laissent passer une partie de la lumière. La brume sur les troncs et les houppiers dépend de la distance à la caméra et ne teinte pas l’éclairage indirect. L’export limite à 512 pixels les textures des jardins dans le fichier de travail. Les textures du navigateur conservent leur résolution d’origine.
 
@@ -178,9 +208,11 @@ blender -b --factory-startup --python-exit-code 1 --python architecture/residenc
 node architecture/export.cjs
 python architecture/bake.py
 node architecture/furniture.cjs
+node architecture/scans.cjs
 blender -b --factory-startup --python-exit-code 1 -P architecture/olea.py
 node architecture/furniture.cjs --garden
 blender -b --factory-startup --python-exit-code 1 --python architecture/residence.py -- assemble
+blender -b architecture/ClickHouse.blend --python-exit-code 1 -P architecture/groundshade.py
 blender -b architecture/ClickHouse.blend --python-exit-code 1 --python architecture/cycles.py
 blender -b architecture/ClickHouse.blend --python-exit-code 1 --python architecture/cycles.py -- --accent
 blender -b architecture/ClickHouse.blend --python-exit-code 1 --python architecture/cycles.py -- --contact

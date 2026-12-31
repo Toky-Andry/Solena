@@ -114,7 +114,6 @@ export function grove(group,grounds,sites){
       if(leaves){
         const hue=.5+.5*Math.sin(i*6.72+x);
         row.setColorAt(i,new T.Color(.67+.4*hue,.76+.19*hue,1.22-.41*hue));
-        shadow(grounds,x,z,5.5,5.1,.777);
         shadow(grounds,x,z,1.34,1.21,.781);
       }
     });

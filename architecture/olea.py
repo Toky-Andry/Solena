@@ -3,6 +3,7 @@ The repeated leafy shoots share a single mesh in the GLB and WebGL.
 """
 import bpy
 from random import Random
+from array import array
 from math import sin,cos,pi,tau
 from mathutils import Vector
 from pathlib import Path
@@ -35,6 +36,13 @@ class Mesh:
     def limb(self,points,radii,segments):
         # The grain follows the centreline. Depressions in old bark stay
         # dark even on the side lit by the sun.
+        rings=12 if segments>16 else (4 if segments>=10 else 1)
+        if rings>1:
+            def dense(values):
+                return [a+(b-a)*(j/rings) for a,b in zip(values,values[1:])
+                        for j in range(rings)]+values[-1:]
+            points,radii=dense(points),dense(radii)
+        wraps=max(1,round(radii[0]*4.5)) if rings>1 else max(.3,radii[0]*4.5)
         length=0
         across=(points[-1]-points[0]).normalized().cross(Vector((1,0,0))).normalized()
         for j,(p,r) in enumerate(zip(points,radii)):
@@ -46,10 +54,12 @@ class Mesh:
             for m in range(segments+1):
                 u=m/segments
                 a=u*tau
-                ridge=sin(a*5+.38*j)+.66*cos(a*7-.42*j)
-                v=p+(across*cos(a)+side*sin(a))*r*(1+.115*ridge)
-                l=(.75+.16*ridge)*(.65+.35*min(1,p.z/.8))
-                k=self.vertex(v,(u*max(.3,radii[0]*4.5),length*.7),(l*1.07,l,l*.86))
+                ridge=sin(a*5+.38*j/rings)+.66*cos(a*7-.42*j/rings)
+                uv=(u*wraps,length*.85)
+                bevel=furrow(*uv) if rings>1 else 0
+                v=p+(across*cos(a)+side*sin(a))*(r*(1+.115*ridge)+.038*bevel)
+                l=(.85+.16*ridge+.29*bevel)*(.65+.35*min(1,p.z/.8))
+                k=self.vertex(v,uv,(l*1.03,l,l*.96))
                 if m and j:
                     b=k-segments-1
                     self.polys.append((b-1,b,k,k-1))
@@ -96,10 +106,20 @@ for j in range(7):
             shoot.leaf(root,axis,blade,hue*(.53+.052*k),Z*.009)
 sprig=shoot.emit("Rameau d'olivier")
 
+# The furrows on the old wood come from the same scan as its PBR maps.
+# Average the height over the footprint of a vertex before displacing it.
+scans=Path.cwd()/'.tools'/'scans'
+height=bpy.data.images.load(str(scans/'Bark015'/'Bark015_1K-JPG_Displacement.jpg'))
+height.colorspace_settings.name='Non-Color'
+height.scale(64,64)
+relief=array('f',[0.])*(64*64*4)
+height.pixels.foreach_get(relief)
+def furrow(u,v):
+    return relief[4*(int(v*64)%64*64+int(u*64)%64)]-.5
 wood=Mesh()
 centre=Vector((.14,.12,1.43))
 wood.limb([Vector((0,0,-.16)),Vector((-.08,.04,.34)),Vector((.04,0,.87)),centre],
-          [.46,.312,.261,.269],22)
+          [.46,.312,.261,.269],72)
 for j in range(9):
     v=radial(j*2.4)
     wood.limb([Vector((-.07,.04,.38)),v*.41+Z*.11,v*.81-Z*.04],[.17,.11,.016],7)
@@ -126,18 +146,32 @@ for i in range(8):
             obj.scale*=rng.uniform(.76,1.29)
 place(wood.emit('Olivier'),'Tronc')
 
-# Sparse curved grass tips blend with the continuous PBR base lawn.
+# Real tuft geometry, authored UVs and atlas from Poly Haven. Keep only
+# the mown varieties and share this square metre across the entire garden.
+bpy.ops.import_scene.gltf(filepath=str(scans/'grass_bermuda_01_1k.gltf'),import_shading='NORMALS')
+imported=list(bpy.context.selected_objects)
+tufts=sorted([o for o in imported if o.type=='MESH' and
+              ('_medium_' in o.name or '_small_' in o.name)],key=lambda o:o.name)
+assert len(tufts)==12
 turf=Mesh()
-for i in range(86):
-    root=Vector((rng.random()-.5,rng.random()-.5,-.002))
-    a=rng.uniform(-.68,.68)
-    w=radial(a+pi/2)*rng.uniform(.0035,.009)
-    h=rng.uniform(.019,.063)
-    tone=Vector((.125,.219,.046))*rng.uniform(.65,1.22)
-    n=turf.vertex(root-w,(0,0),tone*.42)
-    turf.vertex(root+w,(1,0),tone*.53)
-    turf.vertex(root+radial(a)*h*.54+Z*h,(.5,1),tone*1.36)
-    turf.polys.append((n,n+1,n+2))
+for i in range(24):
+    source=tufts[i%len(tufts)].data
+    uv=source.uv_layers.active.data
+    root=Vector(((i%5+rng.uniform(.18,.82))/5-.5,(i//5+rng.uniform(.18,.82))/5-.5,-.001))
+    direction=rng.uniform(-pi,pi)
+    side=radial(direction)*rng.uniform(.87,1.33)
+    up=rng.uniform(.64,.88)
+    tone=Vector((1.13,1.32,1.08))*rng.uniform(.84,1.34)
+    for tri in source.loop_triangles:
+        face=[]
+        for j in tri.loops:
+            x,y,h=source.vertices[source.loops[j].vertex_index].co
+            pos=root+x*side+y*Z.cross(side)+Z*(h*up)
+            shade=.56+min(.96,max(0,h*16))
+            face.append(turf.vertex(pos,tuple(uv[j].uv),tone*shade))
+        turf.polys.append(tuple(face))
+for o in imported:
+    bpy.data.objects.remove(o,do_unlink=True)
 place(turf.emit('Gazon'),'Gazon')
 bpy.ops.export_scene.gltf(filepath=str(Path.cwd()/'assets'/'olea.glb'),
     export_format='GLB',export_materials='NONE',export_vertex_color='ACTIVE',

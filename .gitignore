@@ -17,3 +17,7 @@ next-env.d.ts
 *.blend[0-9]
 
 __pycache__/
+
+/dist-portfolio/
+/ClickHouse-Portfolio.zip
+/.wrangler/
