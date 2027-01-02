@@ -26,7 +26,9 @@ if(portfolio){
   const dir='dist-portfolio';
   const html=template.replace('<html lang="fr">','<html lang="fr" data-portfolio="true">')
     .replace('</head>','<meta name="description" content="Visite 3D de ClickHouse Résidences, des jardins au penthouse.">'+
-      '<link rel="preload" as="image" href="assets/arrival.jpg" fetchpriority="high"></head>')
+      '<link rel="preload" as="image" href="assets/arrival.jpg" fetchpriority="high">'+
+      ['olea','orchard','joinery','architecture','canopy'].map(name=>
+        '<link rel="preload" as="fetch" crossorigin="anonymous" href="assets/'+name+'.glb">').join('')+'</head>')
     .replace('<!--visit-->',()=>markup.exports.replaceAll('/assets/arrival.jpg','assets/arrival.jpg'));
   const entries=new Map([['index.html',html],['style.css',read('style.css')],['app.js',script]]);
   files.push('assets/arrival.jpg');

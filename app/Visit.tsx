@@ -54,9 +54,12 @@ export default function Visit() {
 
   return (
     <main ref={root} aria-busy="true">
-    <div id="arrival" aria-hidden="true" style={{backgroundImage:"url('/assets/arrival.jpg')"}}>
+    <div id="arrival" style={{backgroundImage:"url('/assets/arrival.jpg')"}}>
       <div className="arrivalTitle"><Seal /><strong>ClickHouse</strong><span>Domaine des Collines</span>
-        <div className="arrivalRail" />
+        <div className="arrivalProgress">
+          <div className="loadRow"><span id="loadPhase">Préparation de la visite</span><b id="loadPercent">0 %</b></div>
+          <div id="loadMeter" role="progressbar" aria-label="Chargement de la visite" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}><i /></div>
+        </div>
       </div>
     </div>
     <div id="tour" aria-label="Résidence en 3D"></div>
@@ -123,7 +126,7 @@ export default function Visit() {
       <div id="hint">Glissez pour regarder · Cliquez au sol pour avancer</div>
     </section>
     <nav aria-label="Points de visite"></nav>
-    <div id="status" role="status">Chargement de la résidence…</div>
+    <div id="status" role="status"></div>
     <dialog id="booking" aria-labelledby="stayTitle">
       <div className="stayLayout">
         <aside id="stayCover">

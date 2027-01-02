@@ -11,7 +11,7 @@ s=bpy.data.scenes['Résidence']
 assert s==bpy.context.scene
 s.render.engine='CYCLES'
 s.cycles.device='CPU'
-s.cycles.samples=12
+s.cycles.samples=24
 s.cycles.use_adaptive_sampling=False
 s.cycles.use_denoising=False
 s.cycles.max_bounces=0
@@ -55,10 +55,20 @@ mat=bpy.data.materials.new('Visibilité du ciel')
 mat.use_nodes=True
 tree=mat.node_tree
 ao=tree.nodes.new('ShaderNodeAmbientOcclusion')
-ao.inputs['Distance'].default_value=6.3
-ao.samples=12
+# Broad canopy shade and a short falloff at the roots. Combine offline
+# so the tour still needs just one lookup, independent of the hour.
+ao.inputs['Distance'].default_value=9.8
+ao.samples=16
+contact=tree.nodes.new('ShaderNodeAmbientOcclusion')
+contact.inputs['Distance'].default_value=1.15
+contact.samples=8
+blend=tree.nodes.new('ShaderNodeMixRGB')
+blend.blend_type='MULTIPLY'
+blend.inputs[0].default_value=.56
+tree.links.new(ao.outputs['AO'],blend.inputs[1])
+tree.links.new(contact.outputs['AO'],blend.inputs[2])
 emit=tree.nodes.new('ShaderNodeEmission')
-tree.links.new(ao.outputs['AO'],emit.inputs[0])
+tree.links.new(blend.outputs[0],emit.inputs[0])
 tree.links.new(emit.outputs[0],tree.nodes['Material Output'].inputs[0])
 receiver.data.materials.append(mat)
 bpy.ops.object.camera_add(location=(0,0,70),rotation=(0,0,0))

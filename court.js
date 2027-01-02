@@ -58,11 +58,15 @@ export function lawnFinish(m){
       vec3 litter=texture2D(grassBase,mat2(.71,.32,-.32,.71)*p).rgb;
       float cut=sin(2.32*p.x-.63*p.y+.17*sin(.31*p.y));
       float dry=.5+.24*sin(dot(p,vec2(.64,.32)))+.26*cos(dot(p,vec2(.31,-.67)));
+      dry=clamp(dry*.72+.28*smoothstep(.05,.31,litter.g),0.,1.);
       float detail=dot(diffuseColor.rgb,vec3(.35,.54,.11));
       vec3 turf=mix(vec3(.49,1.06,.31),vec3(.82,1.07,.33),dry);
       float value=max(.021,detail*.75+dot(litter,vec3(.19,.42,.09))-.019);
       value*=.87+.12*dry+.094*sin(.72*p.x+.37*p.y+1.6*dry);
-      diffuseColor.rgb=mix(diffuseColor.rgb,turf*value,.79)*(1.+.056*cut);
+      diffuseColor.rgb=mix(diffuseColor.rgb,turf*value,.79)*(1.+.044*cut);
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor*=.79+.18*dry+.03*cut;
     `);
   };
   groundShade(m);
@@ -114,6 +118,13 @@ function oliveTree(group){
         diffuseColor.rgb*=mix(vec3(.44,.54,.47),vec3(1.12,1.08,.96),outer);
         if(!gl_FrontFacing)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.29,.175),.34);
       `).replace('#include <opaque_fragment>',`
+        #if NUM_DIR_LIGHTS > 0
+          vec3 sunDir=directionalLights[0].direction;
+          float through=max(0.,-dot(normal,sunDir));
+          float rim=max(0.,-dot(normalize(vViewPosition),sunDir));
+          outgoingLight+=diffuseColor.rgb*vec3(.92,1.,.52)*directionalLights[0].color
+            *through*outer*(.035+.15*rim*rim);
+        #endif
         outgoingLight+=diffuseColor.rgb*vec3(.44,.215,.044)*(.28*gold+dark)*(1.-outer);
         #include <opaque_fragment>
       `);

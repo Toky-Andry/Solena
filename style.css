@@ -288,7 +288,7 @@ dialog small {opacity:.75}
 #arrival {
   position:absolute;inset:0;z-index:25;pointer-events:none;
   background:#102c2b 34% center/cover no-repeat;opacity:0;visibility:hidden;
-  transition:opacity .55s,visibility 0s .55s
+  transition:opacity .4s .18s,visibility 0s .58s
 }
 #arrival::before {
   content:"";position:absolute;inset:0;
@@ -303,11 +303,13 @@ main[aria-busy=true] header {visibility:hidden}
 .arrivalTitle {top:47%;display:flex;align-items:center;flex-direction:column}
 .arrivalTitle .seal {width:64px;height:64px}
 .arrivalTitle strong {font:normal clamp(42px,5.8vw,94px)/1.06 Georgia,serif;letter-spacing:-.05em;margin:.12em 0 .23em}
-.arrivalTitle span {text-transform:uppercase;letter-spacing:.32em;font-weight:500;font-size:11px;color:#ffe4af}
-.arrivalRail {position:absolute;top:calc(100% + 38px);width:200px;height:2px;overflow:hidden;background:#fff3}
-.arrivalRail::after {content:"";display:block;background:#ffda98;width:50%;height:100%;animation:arrival 1.7s ease-in-out infinite alternate}
-@keyframes arrival {from{transform:translateX(-65%)}to{transform:translateX(165%)}}
-main[aria-busy=true] #status {z-index:26;top:calc(47% + clamp(155px,12vw,182px));font-size:14px;background:none;padding:0}
+.arrivalTitle>span {text-transform:uppercase;letter-spacing:.32em;font-weight:500;font-size:11px;color:#ffe4af}
+.arrivalProgress {width:min(340px,85%);margin-top:clamp(24px,5vh,54px)}
+.loadRow {display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:14px}
+#loadPercent {font:normal 30px Georgia,serif;color:#ffe0a1;white-space:nowrap;font-variant-numeric:tabular-nums}
+#loadMeter {margin-top:12px;background:#fff3;height:3px;border-radius:3px}
+#loadMeter i {display:block;height:100%;background:linear-gradient(90deg,#bd9356,#ffe4af);transform-origin:left;transform:scaleX(var(--fill,0));transition:transform .08s linear}
+main[aria-busy=true] #status {z-index:26;top:82%;font-size:14px;background:none;padding:0}
 @media(max-aspect-ratio:1/1){
   #arrival::before {background:linear-gradient(#061e271f,#071f2694 40%,#071f26f7 83%)}
   .arrivalTitle,main[aria-busy=true] #status {left:50%;width:92vw}
@@ -317,12 +319,12 @@ main[aria-busy=true] #status {z-index:26;top:calc(47% + clamp(155px,12vw,182px))
 @media(max-height:470px){
   .arrivalTitle .seal {width:40px;height:40px}
   .arrivalTitle strong {font-size:46px}
-  .arrivalRail {top:calc(100% + 18px)}
+  .arrivalProgress {margin-top:15px}
   main[aria-busy=true] #status {top:calc(47% + 102px);font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){
   #arrival {transition:none}
-  .arrivalRail::after {animation:none;width:100%}
+  #loadMeter i {transition:none}
 }
 
 /* Hotel stays share the tour's ivory, pine and champagne palette. */

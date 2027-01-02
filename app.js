@@ -23,9 +23,14 @@ import {illuminate,showFacadeGlow} from './evening.js';
 import {layout,changePlan,adjacentVisible} from './plans.js';
 import {selectInterior} from './interiors.js';
 import {preparePlants,updatePlants} from './plant-detail.js';
-const openingStatus=document.querySelector('main[aria-busy=true] #status');
-if(openingStatus)openingStatus.textContent='Préparation des jardins et des intérieurs…';
+import {progress} from './startup.js';
+progress(86,'Installation des jardins');
+// Let the browser paint between CPU-heavy setup stages.
+const yieldToBrowser=()=>new Promise(resolve=>setTimeout(resolve,0));
+await yieldToBrowser();
 await Promise.all([preparePlants(planting),prepareFurniture(flat)]);
+progress(92,'Préparation de la scène');
+await yieldToBrowser();
 
 /** @param {HTMLElement} main */
 export function mountVisit(main) {
@@ -1057,12 +1062,13 @@ function prepareDoorway(){
     target.dispose();
   }
 }
-status.textContent='Mise en lumière…';
+progress(96,'Mise en lumière');
 resize(false);
 prepareDoorway();
 schedulePool();
 timeOfDay(main.classList.contains('night'),false,true);
 status.textContent='';
+progress(100,'Visite prête');
 main.setAttribute('aria-busy','false');
 const mirrorWarmup=setTimeout(()=>reflection.prepare(),220);
 return () => {

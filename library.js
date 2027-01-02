@@ -4,16 +4,19 @@ import {microfinish} from './microfinish.js';
 import {surface} from './model.js';
 
 // Poly Haven CC0 models retain their original diffuse, normal and material maps.
+import {models,loaded} from './startup.js';
 const loader=new GLTFLoader();
 const cache=new Map();
 export function model(name) {
   if(!cache.has(name)) {
     const path='assets/'+name+'.glb';
     const source=window.embedded?.[path] || path;
-    cache.set(name,loader.loadAsync(source).then(result=>result.scene));
+    cache.set(name,loader.loadAsync(source).then(result=>{loaded();return result.scene}));
   }
   return cache.get(name);
 }
+
+for(const name of models)model(name).catch(()=>{});
 
 const finishes=new Map();
 function finishMap(key){

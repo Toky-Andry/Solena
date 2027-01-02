@@ -8,19 +8,19 @@ export const world = new T.Scene();
 export const flat = new T.Group();
 world.add(flat);
 
+import {textures,loaded} from './startup.js';
 const loader = new T.TextureLoader();
 const images=new Map();
 function source(name){
   if(!images.has(name)){
     const path='assets/'+name+'.webp';
-    images.set(name,loader.loadAsync(window.embedded?.[path] || path));
+    images.set(name,loader.loadAsync(window.embedded?.[path] || path).then(tex=>{loaded();return tex}));
   }
   return images.get(name);
 }
 // Start decoding late dependencies while the scene graph is being built.
 // A clone keeps each material's sampler and UV transform independent.
-for(const name of ['indirect','moonlight','suitesday','suitesnight','grove','woodland','taiga','needles',
-  'walnut','walnutnormal','walnutrough','pavers','deck','flax','bark','leaf']){
+for(const name of textures){
   source(name).catch(()=>{}); // surface() propagates failures to the loader UI.
 }
 export async function surface(name) {
