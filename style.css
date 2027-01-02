@@ -72,7 +72,7 @@ nav { position:absolute; bottom:4vh; left:50%; transform:translateX(-50%); displ
 nav button { white-space:nowrap; border-radius:32px; padding:13px 17px; font-size:14px }
 nav button:hover { background:#ffffff38 }
 nav .active,nav .active:hover { color:#32291f; background:#fffcf3 }
-#points button { position:absolute; transform:translate(-50%,-50%); color:#fff; white-space:nowrap; font-size:14px; background:#1a242ad9; border:1px solid #fffa; box-shadow:0 3px 20px #0002; border-radius:30px; padding:11px 16px; gap:10px }
+#points button { position:absolute; top:0; left:0; transform:translate(-50%,-50%); color:#fff; white-space:nowrap; font-size:14px; background:#1a242ad9; border:1px solid #fffa; box-shadow:0 3px 20px #0002; border-radius:30px; padding:11px 16px; gap:10px }
 #points button:before { content:''; width:8px; height:8px; border-radius:50%; background:#fff; box-shadow:0 0 0 4px #ffffff35 }
 #points button:hover { background:#724126 }
 main:not(.visiting) nav,.moving #points,.moving #hint,.moving #walk,.moving #zoom,.moving .caption { display:none }

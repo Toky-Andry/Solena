@@ -76,6 +76,7 @@ async function measure(browser,file) {
         const tour=document.querySelector('#tour');
         const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
         const times=[];
+        const slow=[];
         let last=await frame();
         for(let j=0;j<135;j++){
           if(!walk) tour.dispatchEvent(new PointerEvent('pointermove',{
@@ -83,18 +84,23 @@ async function measure(browser,file) {
           }));
           if(j===15 && window.renderStats)Object.assign(window.renderStats,{calls:0,triangles:0});
           const now=await frame();
-          if(j>=15) times.push(now-last);
+          if(j>=15){
+            const elapsed=now-last;
+            times.push(elapsed);
+            if(elapsed>24)slow.push([j,+elapsed.toFixed(1)]);
+          }
           if(canvas.width!==width || canvas.height!==height) throw Error('Unexpected canvas size');
           last=now;
         }
         times.sort((a,b)=>a-b);
         const mean=times.reduce((a,b)=>a+b)/times.length;
-        return {stats:window.renderStats,width:canvas.width,meanMs:mean,medianMs:times[60],p90Ms:times[108],fps:1000/mean};
+        return {slow,stats:window.renderStats,width:canvas.width,meanMs:mean,medianMs:times[60],p90Ms:times[108],fps:1000/mean};
       },{walk,...viewport});
       assert.deepEqual(errors,[]);
       if(walk) await p.keyboard.up('w');
       else await p.mouse.up();
       assert.equal(await p.locator('#liftDialog').isVisible(),false,'Unexpected lift call from '+room);
+      if(report.slow.length)console.log(room,'frames >24 ms',report.slow.length,JSON.stringify(report.slow.slice(0,8)));
       if(report.stats)console.log(room,Math.round(report.stats.calls/120),'calls/frame',Math.round(report.stats.triangles/120),'triangles/frame');
       console.log(file,room,Math.round(report.fps*10)/10,'fps',report.width,'px',report.p90Ms.toFixed(1),'ms p90');
     }
