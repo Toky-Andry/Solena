@@ -113,9 +113,8 @@ function blend(a,b,t) {
   result.yaw=a.yaw+Math.atan2(Math.sin(turn),Math.cos(turn))*t;
   return result;
 }
-const projected=new THREE.Vector3();
 function project(x,y,z) {
-  const v=projected.set(x,y,z).project(camera);
+  const v=new THREE.Vector3(x,y,z).project(camera);
   return {x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2,visible:Math.abs(v.z)<1};
 }
 function positionFloors() {
@@ -179,22 +178,19 @@ const anchors=[
 });
 function positionPoints() {
   const placed=[];
-  const noKitchen=plan.hidden.has('kitchen') || plan.hidden.has('eastDoor');
-  const floor=room>=gardenStart?groundLevel:base(level);
-  const w=innerWidth,h=innerHeight;
   for(const {x,y,z,rooms,button} of anchors) {
     const id=button.dataset.target;
-    if(!rooms.includes(room) || (noKitchen && (id==='5'||id==='6'||rooms.includes(5)))){
-      if(!button.hidden)button.hidden=true;
-      continue;
+    if((plan.hidden.has('kitchen') || plan.hidden.has('eastDoor')) && (id==='5'||id==='6'||rooms.includes(5))){
+      button.hidden=true;continue;
     }
-    const point=project(x,floor+y,z);
-    const hide=!point.visible || point.x<64 || point.x>w-64 || point.y<h*.19 || point.y>h*.76 ||
+    const point=project(x,(room>=gardenStart?groundLevel:base(level))+y,z);
+    button.hidden=!rooms.includes(room) || !point.visible || point.x<64 ||
+      point.x>innerWidth-64 || point.y<innerHeight*.19 || point.y>innerHeight*.76 ||
       placed.some(p=>Math.abs(p.x-point.x)<130 && Math.abs(p.y-point.y)<44);
-    if(button.hidden!==hide)button.hidden=hide;
-    if(!hide) {
+    if(!button.hidden) {
       placed.push(point);
-      button.style.transform='translate3d('+point.x+'px,'+point.y+'px,0) translate(-50%,-50%)';
+      button.style.left=point.x+'px';
+      button.style.top=point.y+'px';
     }
   }
 }
@@ -320,10 +316,7 @@ function renderWorld(pose,aspect){
   }
   reflection.update(camera,indoor && !portal && !crossing,
     get('#night').ariaPressed==='true'?'night':get('#sunset').ariaPressed==='true'?'sunset':'day');
-  // A slab hides the same trees as it hides the planting beds. Preserve
-  // full reflection, shadow and stairwell views.
-  const solidFloor=(terrace || indoor) && !plan.stairs && !crossing && !portal;
-  if(estate.visible)forestView(camera,renderer.shadowMap.needsUpdate,solidFloor?base(level):0);
+  if(estate.visible)forestView(camera,renderer.shadowMap.needsUpdate);
   maskRooms=(indoor || terrace) && !crossing;
   renderScene(pose);
 }

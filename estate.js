@@ -1,7 +1,6 @@
 import {MeshoptSimplifier} from 'three/addons/libs/meshopt_simplifier.module.js';
 import {model} from './library.js';
 import {createCourt} from './court.js';
-import {behindSlab} from './plant-detail.js';
 import {wind} from './wind.js';
 import * as T from 'three';
 import {solar,night,sunset,surface,box,part,mat,shadow,batch,canvasMap,black} from './model.js';
@@ -213,7 +212,7 @@ const layers=[],midRange=[];
 const frustum=new T.Frustum(),clip=new T.Matrix4();
 // Copy only the slots whose instance changed. A mirror or a shadow pass
 // must see its own frustum, not the subset visible through the front glass.
-export function forestView(camera,all=false,floor=0){
+export function forestView(camera,all=false){
   if(!all){
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -222,8 +221,7 @@ export function forestView(camera,all=false,floor=0){
     for(const b of batches){b.row.count=0;b.dirty=false;}
     for(let i=0;i<volumes.length;i++){
       const sphere=volumes[i];
-      if(!all && (!frustum.intersectsSphere(sphere) ||
-        (floor && behindSlab(camera.position,sphere,floor))))continue;
+      if(!all && !frustum.intersectsSphere(sphere))continue;
       // Each tree, not the centre of the site, determines the LOD. Both
       // tiers are 3D meshes and share the same wind, pivot and silhouette.
       const range=34+1.75*sphere.radius;

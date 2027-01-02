@@ -55,7 +55,7 @@ export async function preparePlants(group){
 
 // Conservatively project a plant's bounding box through the eye onto the
 // slab. Reject it only when all extreme projections fall inside the slab.
-export function behindSlab(eye,sphere,floor){
+function behindSlab(eye,sphere,floor){
   const r=sphere.radius,c=sphere.center;
   if(eye.y<=floor || c.y+r>=floor || Math.abs(eye.x)>8 || Math.abs(eye.z)>7.1)return false;
   const t=(eye.y-floor)/(eye.y-c.y-r);
