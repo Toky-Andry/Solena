@@ -7,7 +7,7 @@ import {solar,night,sunset,alps,horizonGLSL,surface,flat} from './model.js';
 // reflections per pane against a cylinder through the nearest tree line.
 const landscape={value:null};
 export function captureLandscape(renderer,estate){
-  const target=new T.WebGLCubeRenderTarget(512,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+  const target=new T.WebGLCubeRenderTarget(window.phoneFiles?256:512,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const probe=new T.CubeCamera(.25,330,target);
   probe.position.set(0,11,0);
   const scene=new T.Scene(),parent=estate.parent;

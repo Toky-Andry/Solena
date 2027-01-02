@@ -1,7 +1,10 @@
 import * as T from 'three';
 import {wind} from './wind.js';
-import {shadow} from './model.js';
+import {surface,shadow} from './model.js';
 
+const sprays=await surface('needles');
+sprays.wrapS=sprays.wrapT=T.ClampToEdgeWrapping;
+sprays.anisotropy=2;
 const up=new T.Vector3(0,1,0);
 function geometry(){
   const pos=[],uv=[],tints=[],index=[];
@@ -46,9 +49,9 @@ function specimen(pine){
     const taper=pine?1:1-.86*T.MathUtils.smoothstep(t,.62,1);
     const length=pine?(.56+2.28*Math.sqrt(1-t)):(.22+.54*Math.sin(Math.PI*(.28+.72*t)));
     const r=length*(.88+.18*jitter)*taper;
-    const y=pine?2.6+2.57*t:.43+t*6.24;
+    const y=pine?2.6+2.57*t+.112*jitter:.43+t*6.24;
     const root=point(0,y,0);
-    const elbow=point(.46*r,y+(pine?.43:.16),a+.22);
+    const elbow=point(.46*r,y+(pine?.37+.18*jitter:.16),a+.22);
     const tip=point(r,pine?4.96+1.05*t+.29*jitter:y+.54,a);
     limb(wood,root,elbow,pine?.085:.035,pine?.057:.022);
     limb(wood,elbow,tip,pine?.057:.022,.009);
@@ -57,17 +60,22 @@ function specimen(pine){
     for(let j=0;j<(pine?154:52);j++){
       const q=(j*.618034)%1,b=j*2.39996+a;
       const reach=(pine?.94:.32)*Math.sqrt(q)*taper;
-      const base=elbow.clone().lerp(tip,.24+.76*((j*.4237)%1));
+      const base=elbow.clone().lerp(tip,.14+.86*((j*.4237)%1));
+      if(pine && j%6===0){
+        // Secondary limbs break up the bare underside of the umbrella.
+        base.lerp(root,.45);
+        limb(wood,base,base.clone().add(point(reach*.98,.23,b)),.018,.004,3);
+      }
       base.add(point(reach*.54,.15*Math.sin(j*17),b));
-      const axis=point(reach,pine?.43-.28*q:.4+.21*q,b);
-      const color=new T.Color(pine?0x608140:0x4d7244)
+      const axis=point(reach,pine?.39-.32*q+.2*Math.sin(7*b):.38+.18*q+.12*Math.cos(4*b),b);
+      const color=new T.Color(pine?0xacc295:0x91ad87)
         .multiplyScalar((.61+.59*t+.26*jitter)*(.85+.38*Math.sin(42*j)));
       levels.forEach((mesh,lod)=>{
         if(j%[1,3,9][lod])return;
-        const half=(pine?.123:.068*taper)*[1,1.84,3.55][lod];
+        const half=(pine?.179:.089*taper)*[1,1.84,3.55][lod];
         const side=point(half,.33*half*Math.cos(j),b+Math.PI/2);
         const mid=base.clone().addScaledVector(axis,.54);
-        const k=mesh.vertex(base,0,0,color.clone().multiplyScalar(.47));
+        const k=mesh.vertex(base,.5,0,color.clone().multiplyScalar(.47));
         mesh.vertex(mid.clone().sub(side),0,.5,color);
         mesh.vertex(mid.clone().addScaledVector(up,.065),.5,.5,color);
         mesh.vertex(mid.add(side),1,.5,color);
@@ -80,7 +88,7 @@ function specimen(pine){
 }
 
 export function conifers(group,grounds,sites,bark){
-  const needles=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  const needles=new T.MeshLambertMaterial({map:sprays,alphaTest:.32,vertexColors:true,side:T.DoubleSide});
   needles.customProgramCacheKey=()=>'needles';
   needles.onBeforeCompile=shader=>wind(shader,'leaves');
   for(const pine of [true,false]){

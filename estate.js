@@ -34,12 +34,13 @@ for(let i=0;i<field.count;i++){
   // Patches of dry grass break up the tiled grass texture, especially
   // between stands seen from the upper terraces.
   const dry=.5+.27*Math.cos(.21*x-.15*z)+.23*Math.sin(.31*x+.26*z);
-  const value=.70+.13*Math.sin(.13*x+.22*z)+.16*random();
+  const pool=Math.sin(.19*x-.34*z+.47*Math.sin(.26*z));
+  const value=.76+.12*Math.sin(.13*x+.22*z)+.12*random()+.065*pool;
   colors.push((.69+.36*dry)*value,value,(.85-.20*dry)*value);
 }
 terrain.setAttribute('color',new T.Float32BufferAttribute(colors,3));
 terrain.computeVertexNormals();
-const meadow=new T.MeshLambertMaterial({map:grass,vertexColors:true,color:0xd5eda4});
+const meadow=new T.MeshLambertMaterial({map:grass,vertexColors:true,color:0xbdd68e});
 part(built,terrain,meadow,0,0,0);
 const asphalt=mat(0x5b5a57,canvasMap(256,(ctx,n)=>{
   ctx.fillStyle='#b5b4ae';ctx.fillRect(0,0,n,n);
@@ -78,6 +79,12 @@ box(built,asphalt,0,.694,54.1,56,.075,6.25);
 for(const s of [-1,1]){
   box(built,asphalt,s*25.4,.702,46.5,4.95,.061,15);
   box(built,curb,s*12.6,.80,44.95,21.25,.15,.22);
+  // A continuous planted strip links the tree pits. Keep sight lines
+  // at the two corners clear for drivers entering from the curved road.
+  box(built,0x463c2b,s*12.25,.754,43.88,21,.045,1.82);
+  box(built,curb,s*12.25,.788,42.93,21,.125,.14);
+  box(built,curb,s*27.96,.765,49.91,.18,.14,14.5);
+  box(built,curb,s*14,.77,57.28,28,.145,.17);
   for(let j=0;j<=7;j++){
     const x=s*(2.4+j*2.93);
     box(built,stripe,x,.743,48.18,.075,.012,5.5);
@@ -120,7 +127,10 @@ for(const [i,j] of [0,2,3,5,-1,-3,-4,-7].entries()) car(Math.sign(j+.5)*(2.4+Mat
 const trees=[];
 function tree(x,z,h,y=height(x,z)){
   trees.push({x,z,h,y,angle:random()*Math.PI,hue:random()});
-  if(Math.hypot(x,z)<62) shadow(built,x-h*.22,z-h*.31,h*.82,h*1.02,y+.025);
+  if(Math.hypot(x,z)<62){
+    shadow(built,x+h*.19,z-h*.18,h*.93,h*.87,y+.019);
+    shadow(built,x,z,h*.48,h*.54,y+.014);
+  }
 }
 for(const s of [-1,1]){
   for(let j=0;j<9;j++) {
@@ -132,7 +142,8 @@ for(const s of [-1,1]){
       random();
       random();
     }
-    tree(s*(2.4+j*2.93),43.68,j%4===0?4.8:3.6,.88);
+    if(j<8)tree(s*(2.4+j*2.93),43.68,j%4===0?4.8:3.6+.34*Math.sin(j*3.7+s),j%4===0?.91:.78);
+    else {random();random()} // no trunk in the entry lane
   }
   for(let j=-5;j<=5;j++) tree(s*(36+random()*2.1),j*5.7,6+random()*6);
 }
@@ -165,6 +176,31 @@ for(const {x,z,h} of trees){
       bush.rotation.set(-.26,a,0,'YXZ');
     }
   }
+}
+// Varied low foliage softens the transition from the arrival court
+// to mature woodland. Reuse the existing two vegetation batches.
+function plantingPocket(x,z,size,base){
+  const phase=x*.75+z;
+  for(let i=0;i<3;i++){
+    const shrub=part(thicket,spray,understory,x,base+size*.34,z);
+    shrub.scale.set(size*1.88,size,1);
+    shrub.rotation.set(-.23-.21*i,phase+i*2.1,.16*Math.cos(phase+i),'YXZ');
+  }
+  shadow(built,x,z,1.62*size,1.48*size,base+.012);
+}
+for(const s of [-1,1]){
+  for(let i=0;i<30;i++){
+    const x=s*(2.03+i*.69);
+    plantingPocket(x,43.95+.32*Math.sin(x*4),.72+.28*Math.cos(3.28*x),.781);
+  }
+  for(let i=0;i<40;i++){
+    const z=42.6+.45*i,x=s*(30.4+1.13*Math.cos(i*2.43)+.62*Math.sin(i));
+    plantingPocket(x,z,1.25+.67*Math.cos(i*.62+s)+.36*Math.sin(i*2.21),height(x,z));
+  }
+}
+for(let i=0;i<74;i++){
+  const x=-29+.79*i,z=59.4+.94*Math.sin(i*2.4)+.46*Math.cos(i);
+  plantingPocket(x,z,1.72+.68*Math.cos(i*.41)+.39*Math.sin(3*x),height(x,z));
 }
 batch(thicket);
 site.add(thicket);
@@ -292,7 +328,7 @@ for(const [form,group] of groves.entries()){
   for(const leaves of [true,false]){
     const g=orchard.getObjectByName((leaves?'crown':'timber')+form).geometry;
     if(leaves){
-      const p=g.attributes.position,colors=[];
+      const p=g.attributes.position,skyAccess=g.attributes.color,colors=[];
       for(let k=0;k<p.count;k++){
         const t=T.MathUtils.smoothstep(p.getY(k),3,10);
         const tips=Math.min(1,Math.hypot(p.getX(k),p.getZ(k))*.31);
@@ -300,7 +336,8 @@ for(const [form,group] of groves.entries()){
         // yellow light, independently of the per-tree tint and sun angle.
         const flush=.5+.5*Math.sin(Math.floor(k/5)*2.39+form*2);
         const bud=k%5===2 || k%5===3;
-        const shade=(.42+.59*t+.22*tips)*(bud?1.15:.86);
+        const open=skyAccess.getX(k);
+        const shade=(.58+.38*t+.23*tips)*(bud?1.18:.93)*open;
         colors.push(shade*(.94+.15*flush),shade,shade*(.98-.17*flush));
       }
       g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
@@ -345,7 +382,12 @@ for(const material of [canopy,sprays,trunks]){
       vec3 lightNormal=normalize(mat3(instanceMatrix)*vec3(position.x,position.y-5.,position.z));
       // Soft skylight between branches and warm light on the outer tips.
       float sky=smoothstep(1.8,9.8,position.y);
-      exposure=.56+.43*sky+.63*max(-.42,dot(lightNormal,sunVector));`);
+      float facing=dot(lightNormal,sunVector);
+      exposure=.62+.39*sky+.55*max(-.45,facing);
+      ${kind==='leaves'?`
+        vec3 toEye=normalize(cameraPosition-(instanceMatrix*vec4(transformed,1.)).xyz);
+        float through=max(0.,-dot(toEye,sunVector));
+        exposure+=.27*through*through*sky*(1.-abs(facing));`:''}`);
     shader.fragmentShader='uniform float evening; varying float exposure;\n'+shader.fragmentShader.replace(
       '#include <opaque_fragment>',`
         outgoingLight*=exposure*mix(vec3(1.),vec3(.85,.88,.99),evening);

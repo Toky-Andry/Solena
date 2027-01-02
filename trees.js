@@ -29,8 +29,9 @@ for(const material of Object.values(finishes)){
         #include <lights_fragment_end>
         // The thin leaf transmits warm light when seen against the sun.
         #if NUM_DIR_LIGHTS > 0
-          float backlight=clamp(dot(normalize(-vViewPosition),-directionalLights[0].direction),0.,1.);
-          float rim=backlight*backlight*(.24+.76*abs(dot(normal,directionalLights[0].direction)));
+          float backlight=clamp(dot(normalize(-vViewPosition),directionalLights[0].direction),0.,1.);
+          float incidence=max(0.,-dot(normal,directionalLights[0].direction));
+          float rim=backlight*backlight*(.12+.88*incidence);
           reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*vec3(.31,.24,.085)*rim;
         #endif
       `);
@@ -42,6 +43,23 @@ for(const material of Object.values(finishes)){
 const blades=[[94,95,22,137,17],[209,293,138,300,17],[208,349,151,368,12],
   [105,172,36,199,16],[363,145,416,94,16],[346,181,295,156,13],[363,84,375,29,12]];
 const source=specimen.getObjectByName('foliage').geometry;
+// Local shelter from leaves overhead. Accumulate once for all three LODs.
+// A compact grid keeps nearby shoots together without per-frame ray tests.
+function canopyLight(p){
+  const density=new Float32Array(32*32*32);
+  const cell=x=>Math.max(1,Math.min(30,Math.floor(16+4*x)));
+  const index=i=>cell(p.getX(i))+32*cell(p.getZ(i))+1024*cell(p.getY(i)-3);
+  for(let i=2;i<p.count;i+=5)density[index(i)]++;
+  for(let i=density.length-1025;i>=0;i--)density[i]+=.82*density[i+1024];
+  const light=new Float32Array(p.count/5);
+  for(let i=0;i<light.length;i++){
+    const j=index(i*5+2);
+    const cover=density[j]+.36*(density[j+1]+density[j-1]+density[j+32]+density[j-32]);
+    light[i]=.62+.58*Math.exp(-.024*cover);
+  }
+  return light;
+}
+const shelter=canopyLight(source.attributes.position);
 function crown(count,scale,detailed){
   const pos=[],colors=[],uv=[],indices=[];
   const p=source.attributes.position,c=source.attributes.color;
@@ -53,17 +71,18 @@ function crown(count,scale,detailed){
     const exposure=T.MathUtils.smoothstep(p.getY(mid),1.7,4.1);
     const shade=.49+.56*exposure+.18*Math.min(1,Math.hypot(p.getX(mid),p.getZ(mid))*.47);
     const tint=(.82+.12*Math.sin(i*4.37)+.14*cluster)*shade;
-    const light=Math.min(5.3,1.3+c.getY(mid)*10.8)*tint;
-    const roll=.59*Math.sin(i*2.37);
+    const light=Math.min(5.3,1.3+c.getY(mid)*10.8)*tint*shelter[i];
+    const roll=.83*Math.sin(i*2.37);
     const curl=.52+.43*Math.sin(i*1.34);
     const bias=.16*Math.cos(3.72*i);
+    const size=scale*(1.03+.13*Math.sin(i*7.23));
     function vertex(t,w,bend){
       const mix=(attr)=>((1-t)*attr(first)+t*attr(first+4)+w*.5*(attr(first+3)-attr(first+1)));
       const coord=j=>{
         const f=n=>p.getComponent(n,j);
-        return f(mid)+(mix(f)-f(mid))*scale;
+        return f(mid)+(mix(f)-f(mid))*size;
       };
-      pos.push(coord(0),coord(1)+scale*(bend*curl+w*.042*roll+.023*t*t*bias),coord(2));
+      pos.push(coord(0),coord(1)+size*(bend*curl+w*.042*roll+.023*t*t*bias),coord(2));
       uv.push((x+t*rx-w*ry*k)/512,(y+t*ry+w*rx*k)/512);
       const l=light*(.77+.35*t-.066*Math.abs(w))*(1.+bias);
       // Copper tips, cooler shaded leaves, and a few mature ochre leaves.

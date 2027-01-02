@@ -14,7 +14,7 @@ const images=new Map();
 function source(name){
   if(!images.has(name)){
     const path='assets/'+name+'.webp';
-    images.set(name,loader.loadAsync(window.embedded?.[path] || path).then(tex=>{loaded();return tex}));
+    images.set(name,loader.loadAsync(window.embedded?.[path] || window.phoneFiles?.[path] || path).then(tex=>{loaded();return tex}));
   }
   return images.get(name);
 }
@@ -228,7 +228,7 @@ world.add(ambient);
 export const sun = new T.DirectionalLight(0xffe3bd,2.25);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera,{left:-12,right:12,top:10,bottom:-10,near:.5,far:55});
-sun.shadow.mapSize.set(2048,2048);
+sun.shadow.mapSize.setScalar(window.phoneFiles?1536:2048);
 sun.shadow.normalBias = .015;
 sun.shadow.bias = -.00018;
 world.add(sun,sun.target);

@@ -5,7 +5,7 @@ Run from the project root with blender -b --python architecture/orchard.py.
 import bpy
 from pathlib import Path
 from mathutils import Vector
-from math import sin,cos,pi,sqrt
+from math import sin,cos,pi,sqrt,exp
 from random import Random
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -39,6 +39,19 @@ class Mesh:
             uv.data[loop.index].uv=self.coords[loop.vertex_index]
         for p in mesh.polygons:
             p.use_smooth=True
+        if name.startswith("crown"):
+            # Estimate openness above each vertex from overlapping sprays.
+            # Store once in COLOR_0 so the entire stand shares the same bake.
+            shade=mesh.color_attributes.new(name="Sky",type="BYTE_COLOR",domain="POINT")
+            centres=self.points[4::5]
+            for k,p in enumerate(self.points):
+                cover=0.
+                for centre in centres:
+                    d=centre-p
+                    if d.z>0:
+                        cover+=exp(-.78*(d.x*d.x+d.y*d.y)-.38*d.z)
+                light=.53+.59*exp(-.34*cover)
+                shade.data[k].color=(min(1.,light),)*3+(1.,)
         obj=bpy.data.objects.new(name,mesh)
         bpy.context.scene.collection.objects.link(obj)
 
@@ -64,10 +77,10 @@ def silver_fir():
         cross=direction(a+pi*.5)*(.64*length)
         roll=Z*rng.uniform(-.21,.21)*length
         wood.branch(root,root+.68*axis,.042-.028*t,.008,3)
-        k=canopy.add(root-cross-roll,0,0)
-        canopy.add(root+cross+roll,1,0)
-        canopy.add(root+axis+cross+roll,1,1)
-        canopy.add(root+axis-cross-roll,0,1)
+        k=canopy.add(root-cross-roll,0,1)
+        canopy.add(root+cross+roll,1,1)
+        canopy.add(root+axis+cross+roll,1,0)
+        canopy.add(root+axis-cross-roll,0,0)
         canopy.add(root+.5*axis+Z*(.13*length),.5,.5)
         for j in range(4):
             canopy.faces.append((k+j,k+(j+1)%4,k+4))
@@ -119,20 +132,27 @@ for form in range(3):
                 rise+=.48*t-.13
             axis=(direction(b)*[1,.82,.73,.38][j]+Z*rise).normalized()*length
             cross=direction(b+pi*.5)*((.60+.085*cos(3*b))*length)
-            arch=axis.normalized().cross(cross)*.34
+            # Roll lateral branches and droop the tips of older low limbs.
+            cross+=Z*(length*.23*sin(3*a+2.7*j))
+            axis.z-=.33*(1-t)*(.6+.4*cos(5*b))
+            arch=axis.normalized().cross(cross)*(.31+.14*sin(7*b))
+            if j in (0,2):
+                knee=start+axis*.33+arch*.58
+                wood.branch(start,knee,.028,.016,3)
+                wood.branch(knee,knee+axis*.29+cross*.28,.016,.005,3)
             v=start-axis*.23
             # Sample the crown silhouette instead of cutting a rectangle
             # through its centre. Alternate the sprig grain on each fork.
             u=.535+.027*cos(a+b)
             du=.249 if (i+j)%2 else -.249
-            k=canopy.add(v-cross*.82,u-du,.69)
-            canopy.add(v+cross*.82,u+du,.69)
-            canopy.add(v+axis*1.14+cross,u+du,.245)
-            canopy.add(v+axis*1.14-cross,u-du,.245)
+            k=canopy.add(v-cross*.82,u-du,.81)
+            canopy.add(v+cross*.82,u+du,.81)
+            canopy.add(v+axis*1.14+cross,u+du,.23)
+            canopy.add(v+axis*1.14-cross,u-du,.23)
             canopy.add(v+axis*.56+arch,u,.485)
             for m in range(4):
                 canopy.faces.append((k+m,k+(m+1)%4,k+4))
     wood.emit('timber'+str(form))
     canopy.emit('crown'+str(form))
 bpy.ops.export_scene.gltf(filepath=str(Path.cwd()/'assets'/'orchard.glb'),export_format='GLB',
-    export_materials='NONE',export_yup=True,export_texcoords=True)
+    export_materials='NONE',export_yup=True,export_texcoords=True,export_vertex_color="ACTIVE",export_active_vertex_color_when_no_material=True)

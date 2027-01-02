@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: clickhouse-portfolio-production
+  group: clickhouse-production
   cancel-in-progress: false
 
 jobs:
@@ -36,6 +36,7 @@ jobs:
           npm run portfolio
           test -s dist-portfolio/index.html
           test -s dist-portfolio/assets/architecture.glb
+          test -s dist-portfolio/assets/mobile/architecture.bin
       - name: Préparer Wrangler
         run: npm install --prefix "$RUNNER_TEMP/cf" --ignore-scripts --no-audit --no-fund wrangler@4.177.0
       - name: Publier uniquement le dossier dist-portfolio
@@ -48,7 +49,7 @@ jobs:
           "$RUNNER_TEMP/cf/node_modules/.bin/wrangler" deploy --config wrangler.jsonc --message "Solena main $GITHUB_SHA"
       - name: Vérifier la page et le moteur de visite en production
         run: |
-          url="https://clickhouse-portfolio.oneclic.workers.dev"
+          url="https://clickhouse.oneclic.workers.dev"
           for attempt in {1..10}; do
             if curl -fsS --max-time 20 "$url/" | cmp -s - dist-portfolio/index.html &&
                curl -fsS --max-time 20 "$url/app.js" | cmp -s - dist-portfolio/app.js; then

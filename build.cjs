@@ -23,27 +23,49 @@ new Function('require','module',ui)(require,markup);
 const template=read('offline-template.html')
   .replace('</head>',()=>'<link rel="icon" href="data:image/svg+xml;base64,'+fs.readFileSync('app/icon.svg','base64')+'"></head>');
 if(portfolio){
+  buildPortfolio().catch(error=>{console.error(error);process.exitCode=1});
+  return;
+}
+async function buildPortfolio(){
+  const mobile=require('./architecture/mobile-assets.cjs');
   const dir='dist-portfolio';
   const html=template.replace('<html lang="fr">','<html lang="fr" data-portfolio="true">')
     .replace('</head>','<meta name="description" content="Visite 3D de ClickHouse Résidences, des jardins au penthouse.">'+
       '<link rel="preload" as="image" href="assets/arrival.jpg" fetchpriority="high">'+
-      ['olea','orchard','joinery','architecture','canopy'].map(name=>
-        '<link rel="preload" as="fetch" crossorigin="anonymous" href="assets/'+name+'.glb">').join('')+'</head>')
+      '<script>('+selectAssets.toString()+')(__PHONE_FILES__)</script></head>')
     .replace('<!--visit-->',()=>markup.exports.replaceAll('/assets/arrival.jpg','assets/arrival.jpg'));
   const entries=new Map([['index.html',html],['style.css',read('style.css')],['app.js',script]]);
-  files.push('assets/arrival.jpg');
-  const expected=new Set([...files,...entries.keys()]);
+  // Only request one variant of each asset. A landscape phone gets the
+  // same selection as a portrait phone, including after a rotation.
+  function selectAssets(phone){
+    if('DecompressionStream' in window && (navigator.connection?.saveData ||
+        matchMedia('(max-width: 600px), (pointer: coarse) and (max-height: 600px)').matches))
+      window.phoneFiles=phone;
+    for(const name of ['olea','orchard','joinery','architecture','canopy']){
+      const path='assets/'+name+'.glb';
+      const link=document.createElement('link');
+      link.rel='preload'; link.as='fetch'; link.crossOrigin='anonymous';
+      link.href=window.phoneFiles?.[path]||path;
+      document.head.appendChild(link);
+    }
+  }
+  const variants=files.map(mobile.phonePath);
+  entries.set('_headers','/assets/mobile/*\n  Cache-Control: public, max-age=31536000, immutable\n');
+  const expected=new Set([...files,...variants,'assets/arrival.jpg',...entries.keys()]);
   // Only the public site belongs here. Refuse stale files and symlinks.
   fs.mkdirSync(dir,{recursive:true});
   function checkFolder(sub=''){
     for(const item of fs.readdirSync(dir+'/'+sub,{withFileTypes:true})){
       const path=sub+item.name;
-      if(path==='assets'&&item.isDirectory())checkFolder('assets/');
+      if((path==='assets'||path==='assets/mobile')&&item.isDirectory())checkFolder(path+'/');
       else if(!item.isFile()||!expected.has(path))throw Error('Unexpected output: '+path);
     }
   }
   checkFolder();
-  fs.mkdirSync(dir+'/assets',{recursive:true});
+  fs.mkdirSync(dir+'/assets/mobile',{recursive:true});
+  const manifest=await mobile.build(dir,files);
+  entries.set('index.html',html.replace('__PHONE_FILES__',()=>JSON.stringify(manifest)));
+  files.push('assets/arrival.jpg');
   for(const [path,data] of entries)fs.writeFileSync(dir+'/'+path,data);
   for(const path of files)fs.copyFileSync(path,dir+'/'+path);
   const sizes=[...expected].map(path=>fs.statSync(dir+'/'+path).size);

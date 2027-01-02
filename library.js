@@ -7,11 +7,18 @@ import {surface} from './model.js';
 import {models,loaded} from './startup.js';
 const loader=new GLTFLoader();
 const cache=new Map();
+async function readModel(path){
+  const compact=window.phoneFiles?.[path];
+  if(!compact)return loader.loadAsync(window.embedded?.[path] || path);
+  const response=await fetch(compact);
+  if(!response.ok)throw Error('Model unavailable: '+response.status);
+  const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
+  return loader.parseAsync(await new Response(stream).arrayBuffer(),'assets/');
+}
 export function model(name) {
   if(!cache.has(name)) {
     const path='assets/'+name+'.glb';
-    const source=window.embedded?.[path] || path;
-    cache.set(name,loader.loadAsync(source).then(result=>{loaded();return result.scene}));
+    cache.set(name,readModel(path).then(result=>{loaded();return result.scene}));
   }
   return cache.get(name);
 }

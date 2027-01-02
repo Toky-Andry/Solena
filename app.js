@@ -1064,7 +1064,10 @@ function prepareDoorway(){
 }
 progress(96,'Mise en lumière');
 resize(false);
-prepareDoorway();
+// A phone should draw the tower before paying for hidden interior and
+// corridor shader variants. The normal navigation path builds them on use.
+if(window.phoneFiles)selectLevel(level,false);
+else prepareDoorway();
 schedulePool();
 timeOfDay(main.classList.contains('night'),false,true);
 status.textContent='';
