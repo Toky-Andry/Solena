@@ -1,0 +1,60 @@
+name: Publier ClickHouse
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clickhouse-portfolio-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Toky-Andry/Solena'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/architecture/ClickHouse.blend
+            !/ClickHouse.html
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Construire la visite statique
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run portfolio
+          test -s dist-portfolio/index.html
+          test -s dist-portfolio/assets/architecture.glb
+      - name: Préparer Wrangler
+        run: npm install --prefix "$RUNNER_TEMP/cf" --ignore-scripts --no-audit --no-fund wrangler@4.177.0
+      - name: Publier uniquement le dossier dist-portfolio
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" || exit 1
+          "$RUNNER_TEMP/cf/node_modules/.bin/wrangler" deploy --config wrangler.jsonc --message "Solena main $GITHUB_SHA"
+      - name: Vérifier la page et le moteur de visite en production
+        run: |
+          url="https://clickhouse-portfolio.oneclic.workers.dev"
+          for attempt in {1..10}; do
+            if curl -fsS --max-time 20 "$url/" | cmp -s - dist-portfolio/index.html &&
+               curl -fsS --max-time 20 "$url/app.js" | cmp -s - dist-portfolio/app.js; then
+              echo "Visite disponible sur $url/" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
